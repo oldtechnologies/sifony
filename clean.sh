@@ -98,7 +98,12 @@ PYEOF
   log "cleaned oldtecky.sift entry from $antigravity_ext_json"
 fi
 
-# ── remove ~/.sift ──────────────────────────────────────────────
+# ── remove ~/.sift and ~/.local/bin/sift ────────────────────────
+
+if [[ -f "$HOME/.local/bin/sift" ]]; then
+  rm -f "$HOME/.local/bin/sift"
+  log "removed $HOME/.local/bin/sift"
+fi
 
 if [[ -d "$INSTALL_DIR" ]]; then
   rm -rf "$INSTALL_DIR"

@@ -863,8 +863,14 @@ show_summary() {
     echo ""
     echo "Installed at:"
     echo "  Core:         $INSTALL_DIR/sift_core.py"
+    echo "  CLI:          $HOME/.local/bin/sift"
     echo "  Adapters:     $INSTALL_DIR/adapters/"
     echo "  Hermes plugin: $HOME/.hermes/plugins/sift/  (if Hermes was selected)"
+    if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+      echo ""
+      echo "Add ~/.local/bin to your PATH to run 'sift' directly:"
+      echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
+    fi
     echo ""
     echo "To re-run the installer later:"
     echo "  curl -fsSL $REPO_RAW/install.sh | bash"
@@ -902,11 +908,21 @@ main() {
     exit 1
   fi
 
-  # Always install core module to ~/.sift/sift_core.py
+  # Always install core and CLI modules to ~/.sift/
   if ! provide_file "sift_core.py" "$INSTALL_DIR/sift_core.py"; then
     err "core file not available locally or on GitHub — check $LOG"
     show_summary 1
     exit 1
+  fi
+  if provide_file "sift_cli.py" "$INSTALL_DIR/sift_cli.py"; then
+    mkdir -p "$HOME/.local/bin"
+    cat > "$HOME/.local/bin/sift" <<'CLIEOF'
+#!/usr/bin/env bash
+exec python3 "$HOME/.sift/sift_cli.py" "$@"
+CLIEOF
+    chmod +x "$HOME/.local/bin/sift"
+  else
+    warn "sift_cli.py could not be fetched — CLI wrapper skipped"
   fi
 
   # Initialize default config.json if absent (never overwrite user settings)

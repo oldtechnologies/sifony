@@ -68,7 +68,7 @@ Add to `~/.claude/settings.json` to automatically capture Claude Code tool activ
 
 ## CLI Commands
 
-Install locally with `uv pip install -e .` (or `pip install -e .`), then run:
+`install.sh` installs the `sift` CLI automatically to `~/.local/bin/sift` (for local development, you can also run `uv pip install -e .`):
 
 | Command | Description |
 |---------|-------------|

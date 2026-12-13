@@ -87,6 +87,12 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertTrue((target / "plugin.yaml").is_file())
         self.assertTrue((target / "sift_core.py").is_file())
         self.assertTrue((self.sandbox_home / ".sift" / "sift_core.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sift" / "sift_cli.py").is_file())
+        cli_bin = self.sandbox_home / ".local" / "bin" / "sift"
+        self.assertTrue(cli_bin.is_file())
+        cli_res = _run_script(cli_bin, self.sandbox_home, args=["version"])
+        self.assertEqual(cli_res.returncode, 0, msg=cli_res.stdout + cli_res.stderr)
+        self.assertIn("sift 0.1.0", cli_res.stdout)
 
     def test_openclaw_not_detected_without_path(self) -> None:
         res = _run_script(INSTALL_SH, self.sandbox_home, args=["--yes"])
@@ -160,8 +166,13 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             encoding="utf-8",
         )
 
+        cli_bin = self.sandbox_home / ".local" / "bin" / "sift"
+        cli_bin.parent.mkdir(parents=True, exist_ok=True)
+        cli_bin.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+
         res = _run_script(CLEAN_SH, self.sandbox_home)
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+        self.assertFalse(cli_bin.exists())
         self.assertFalse(sift_dir.exists())
         self.assertFalse(hermes_dir.exists())
         self.assertFalse(ext_dir.exists())
