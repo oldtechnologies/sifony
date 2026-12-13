@@ -179,6 +179,16 @@ class TestRecordRecallAndDigest(unittest.TestCase):
             res = sift_core.record_event("hermes", "edit_file", {"path": "x.py"}, config=cfg)
             self.assertIsNotNone(res)
 
+    def test_secret_redaction_in_targets(self) -> None:
+        ev = sift_core.build_event(
+            "codex",
+            "bash",
+            {"command": "OPENROUTER_API_KEY=sk-secret1234567890 curl -H 'Authorization: Bearer tok_abcdef123456' https://example.com"},
+        )
+        self.assertNotIn("sk-secret1234567890", ev["x"])
+        self.assertNotIn("tok_abcdef123456", ev["x"])
+        self.assertIn("[REDACTED]", ev["x"])
+
     def test_memory_adapter_protocol(self) -> None:
         class DummyAdapter:
             def pre_tool(self, tool_name: str, args: object) -> None:

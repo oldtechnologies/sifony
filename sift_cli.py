@@ -11,6 +11,7 @@ import datetime as _dt
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -274,6 +275,10 @@ def run_install(hosts: Sequence[str], *, install_all: bool = False) -> int:
     cmd_args = ["--yes"]
 
     cleaned = [h.strip().lower() for h in hosts if h.strip()]
+    for host_name in cleaned:
+        if not re.fullmatch(r"[a-z0-9_-]+", host_name):
+            print(f"[sift] ERROR: invalid host name '{host_name}'", file=sys.stderr)
+            return 1
     if cleaned and not install_all:
         csv = ",".join(dict.fromkeys(cleaned))
         cmd_args.extend(["--only", csv])

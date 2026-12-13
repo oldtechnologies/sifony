@@ -56,6 +56,9 @@ function recordSaveEvent(doc) {
     if (nowMs - prevMs < SAVE_DEBOUNCE_MS) {
       return;
     }
+    if (lastSaveByFile.size >= 500) {
+      lastSaveByFile.clear();
+    }
     lastSaveByFile.set(filePath, nowMs);
 
     const workspaceFolder = vscode.workspace.getWorkspaceFolder(doc.uri);

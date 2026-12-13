@@ -126,6 +126,10 @@ class TestSiftCli(unittest.TestCase):
         self.assertEqual(called_cmd[called_cmd.index("--only") + 1], "hermes,claude")
         self.assertIn("hermes,claude", called_env["SIFT_INCLUDE_HOSTS"])
 
+    def test_install_rejects_invalid_host_name(self) -> None:
+        rc = sift_cli.main(["install", "--hosts", "hermes;rm -rf /"])
+        self.assertEqual(rc, 1)
+
     def test_uninstall_and_clean_alias_remove_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

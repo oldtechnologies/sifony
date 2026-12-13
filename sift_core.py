@@ -12,6 +12,7 @@ import datetime as _dt
 import json
 import logging
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -69,6 +70,13 @@ _READ_ONLY_TOOLS: frozenset[str] = frozenset({
 _TERMINAL_TOOLS: frozenset[str] = frozenset({
     "terminal", "bash", "shell", "run_command", "exec", "execute_command",
 })
+
+# Patterns for redacting common credentials before persisting command/arg targets.
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{8,}"), r"\1[REDACTED]"),
+    (re.compile(r"\b(sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{20,})\b"), "[REDACTED]"),
+    (re.compile(r"(?i)\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD)\s*=\s*)([^\s\"']+|\"[^\"]*\"|'[^']*')"), r"\1[REDACTED]"),
+)
 
 
 @dataclass(frozen=True)
@@ -279,6 +287,8 @@ def _extract_target(tool_name: str, args: Any, max_len: int) -> str:
         text = str(args)
 
     collapsed = " ".join(text.split())
+    for pattern, repl in _SECRET_PATTERNS:
+        collapsed = pattern.sub(repl, collapsed)
     if len(collapsed) > max_len:
         return collapsed[: max_len - 1] + "…"
     return collapsed
@@ -348,6 +358,7 @@ def _lock_file(fh: Any) -> None:
         _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX)
     elif _msvcrt is not None:
         try:
+            fh.seek(0)
             _msvcrt.locking(fh.fileno(), _msvcrt.LK_LOCK, 1)
         except OSError:
             pass
@@ -359,6 +370,7 @@ def _unlock_file(fh: Any) -> None:
         _fcntl.flock(fh.fileno(), _fcntl.LOCK_UN)
     elif _msvcrt is not None:
         try:
+            fh.seek(0)
             _msvcrt.locking(fh.fileno(), _msvcrt.LK_UNLCK, 1)
         except OSError:
             pass
