@@ -123,10 +123,10 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 | `sifony version` | Show installed Sifony version |
 | `sifony status [--json]` | Show detected hosts, active sink/channel, and installed adapters |
 | `sifony doctor [--fix] [--json]` | Check dependencies & critical files, and auto-repair issues with `--fix` |
-| `sifony config [--sink jsonl\|obsidian\|both] [--vault PATH] [--folder NAME] [--ignore-reads true\|false] [--channel stable\|beta]` | View or update storage and channel settings |
+| `sifony config [--sink jsonl\|obsidian\|both] [--vault PATH] [--folder NAME] [--ignore-reads true\|false] [--channel stable\|beta] [--json]` | View or update storage and channel settings |
 | `sifony recall [--last N] [--project P] [--host H] [--days D] [--json]` | Show recent cross-agent memory events |
 | `sifony digest [--date YYYY-MM-DD] [--json]` | Show today's (or a specific date's) work summary |
-| `sifony record --host H --tool T [--args A] [--project P] [--status ok\|err]` | Record an event from custom shell hooks or scripts |
+| `sifony record --host H --tool T [--args A] [--project P] [--status ok\|err] [--json]` | Record an event from custom shell hooks or scripts |
 | `sifony install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--beta\|--stable] [--all]` | Install or reinstall adapters for specific hosts |
 | `sifony update [--check] [--status] [--force] [--channel stable\|beta] [--json]` | Check for updates, switch channels, or update everything |
 | `sifony uninstall [-y\|--yes]` (alias: `sifony clean`) | Remove all Sifony files, adapters, and CLI wrapper |
@@ -142,7 +142,7 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 | `--beta` / `--stable` | `SIFONY_CHANNEL` | Choose `beta` or `stable` (default) | `./install.sh --beta` |
 | `-y, --yes` | — | Non-interactive mode (auto-installs all detected) | `./install.sh --yes` |
 | `—` | `SIFONY_INCLUDE_HOSTS` | Force-include hosts not on `PATH` | `SIFONY_INCLUDE_HOSTS="codex" ./install.sh` |
-| `—` | `SIFONY_VERSION` | Override extension version tag | `SIFONY_VERSION="0.1.0" ./clean.sh` |
+| `—` | `SIFONY_VERSION` | Override extension version tag | `SIFONY_VERSION="0.1.0" ./install.sh` |
 | `-v, --version` | — | Print installer version and exit | `./install.sh --version` |
 | `-h, --help` | — | Print installer help and exit | `./install.sh --help` |
 
@@ -162,7 +162,7 @@ Or via `curl`:
 curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/clean.sh | bash
 ```
 
-Removes `~/.sifony/`, `~/.local/bin/sifony`, `~/.hermes/plugins/sifony/`, Antigravity IDE extension + `extensions.json` entry, and disables the Hermes plugin.
+Removes `~/.sifony/`, `~/.local/bin/sifony`, `~/.hermes/plugins/sifony/`, `~/.hermes/skills/sifony/`, Antigravity IDE extension + `extensions.json` entry, and disables the Hermes plugin.
 
 ---
 
