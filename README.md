@@ -193,6 +193,26 @@ Each line in `~/.sift/logs/YYYY-MM-DD.jsonl` uses short keys:
 3. Add detection & install functions in `install.sh`
 4. Add unit/sandbox tests in `tests/`
 
+### Code & Commit Hygiene
+
+- **Code hygiene:**
+  - Keep `sift_core.py` and `sift_cli.py` dependency-free (Python 3.8+ stdlib only) and fail-open.
+  - Document classes, functions (`@param`, `@return`, `@throws`), and module/class variables cleanly.
+  - Before committing, run:
+    ```bash
+    uv run python -m unittest discover -s tests -v
+    bash -n install.sh clean.sh
+    node -c adapters/vscode/extension.js
+    ```
+- **Commit hygiene:**
+  - Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `hardening:`, `chore:`).
+  - Keep commits small, focused, and never commit secrets, `.sift/logs/`, or local `.vsix` artifacts.
+
+### Releasing to Customers
+
+1. **Beta release (`beta` branch):** Set `VERSION` to `X.Y.Z-beta.N` in `sift_core.py`, `pyproject.toml`, `install.sh`, and `clean.sh`, then push to `beta` (`git push origin HEAD:beta`). Testers verify with `sift update --channel beta`.
+2. **Stable release (`master` branch):** Once verified, set `VERSION` to `X.Y.Z`, run the full test suite, tag (`git tag -a vX.Y.Z -m "vX.Y.Z"`), and push `git push origin master --tags` (and sync `beta` with `master`).
+
 ---
 
 ## License
