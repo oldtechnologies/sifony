@@ -74,7 +74,7 @@ Add to `~/.claude/settings.json` to automatically capture Claude Code tool activ
 |---------|-------------|
 | `sift version` | Print the installed sift version |
 | `sift status [--json]` | Show detected hosts, active sink config, and installed adapters |
-| `sift doctor [--json]` | Verify Python, download tools, `unzip`, and Obsidian vault path |
+| `sift doctor [--fix] [--json]` | Verify dependencies & critical files, and auto-repair issues with `--fix` |
 | `sift config [--sink jsonl\|obsidian\|both] [--vault PATH] [--ignore-reads true\|false]` | View or update storage settings |
 | `sift recall [--last N] [--project P] [--host H] [--days D] [--json]` | Tail-read recent cross-agent memory events |
 | `sift digest [--date YYYY-MM-DD] [--json]` | Zero-token daily summary of recorded work |

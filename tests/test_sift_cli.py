@@ -180,6 +180,31 @@ class TestSiftCli(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertFalse(json.loads(buf.getvalue())["ok"])
 
+    def test_doctor_detects_and_fixes_broken_installation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".sift").mkdir()
+            (home / ".sift" / "config.json").write_text("{corrupt", encoding="utf-8")
+            (home / ".hermes" / "plugins" / "sift").mkdir(parents=True)
+
+            with patch.dict(os.environ, {"HOME": str(home)}), patch("shutil.which", return_value="/usr/bin/curl"):
+                buf_bad = io.StringIO()
+                with redirect_stdout(buf_bad):
+                    rc_bad = sift_cli.main(["doctor", "--json"])
+                self.assertEqual(rc_bad, 1)
+                self.assertFalse(json.loads(buf_bad.getvalue())["ok"])
+
+                buf_fix = io.StringIO()
+                with redirect_stdout(buf_fix):
+                    rc_fix = sift_cli.main(["doctor", "--fix", "--json"])
+                self.assertEqual(rc_fix, 0)
+                fixed_data = json.loads(buf_fix.getvalue())
+                self.assertTrue(fixed_data["ok"])
+                self.assertGreaterEqual(len(fixed_data["fixed"]), 4)
+                self.assertTrue((home / ".sift" / "sift_core.py").is_file())
+                self.assertTrue((home / ".local" / "bin" / "sift").is_file())
+                self.assertTrue((home / ".hermes" / "plugins" / "sift" / "sift_core.py").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -149,15 +149,121 @@ def collect_status(
     }
 
 
-def run_doctor(home: Optional[Path] = None) -> dict[str, Any]:
-    """Run local environment and dependency diagnostics.
+def _restore_project_file(rel_name: str, dest: Path) -> bool:
+    """Restore a project file from local checkout or GitHub raw."""
+    local_src = Path(__file__).resolve().parent / rel_name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if local_src.is_file():
+            if local_src.resolve() != dest.resolve():
+                shutil.copy2(local_src, dest)
+            return True
+        url = f"https://raw.githubusercontent.com/oldtecky/sift/master/{rel_name}"
+        with urllib.request.urlopen(url, timeout=15) as resp:
+            dest.write_bytes(resp.read())
+        return True
+    except Exception:
+        return False
+
+
+def _is_valid_json_file(path: Path) -> bool:
+    """Return True if ``path`` exists and contains valid JSON."""
+    if not path.is_file():
+        return False
+    try:
+        json.loads(path.read_text(encoding="utf-8"))
+        return True
+    except Exception:
+        return False
+
+
+def _repair_installation(base_home: Path) -> list[str]:
+    """Attempt to repair missing or corrupted critical sift files.
+
+    @param base_home: Active user home directory.
+    @return: List of human-readable descriptions of repairs performed.
+    """
+    fixed: list[str] = []
+    install_dir = base_home / DEFAULT_INSTALL_DIR_NAME
+    logs_dir = install_dir / "logs"
+
+    if not install_dir.is_dir():
+        install_dir.mkdir(parents=True, exist_ok=True)
+        fixed.append(f"created {install_dir}")
+    if not logs_dir.is_dir():
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        fixed.append(f"created {logs_dir}")
+
+    core_dest = install_dir / "sift_core.py"
+    if not core_dest.is_file() or core_dest.stat().st_size == 0:
+        if _restore_project_file("sift_core.py", core_dest):
+            fixed.append(f"restored {core_dest}")
+
+    cli_dest = install_dir / "sift_cli.py"
+    if not cli_dest.is_file() or cli_dest.stat().st_size == 0:
+        if _restore_project_file("sift_cli.py", cli_dest):
+            fixed.append(f"restored {cli_dest}")
+
+    cfg_file = sift_core.config_path(base_home)
+    if not _is_valid_json_file(cfg_file):
+        sift_core.save_config(sift_core.load_config(home=base_home), home=base_home)
+        fixed.append(f"repaired {cfg_file}")
+
+    cli_bin = base_home / ".local" / "bin" / "sift"
+    if not cli_bin.is_file() or not os.access(cli_bin, os.X_OK):
+        cli_bin.parent.mkdir(parents=True, exist_ok=True)
+        cli_bin.write_text('#!/usr/bin/env bash\nexec python3 "$HOME/.sift/sift_cli.py" "$@"\n', encoding="utf-8")
+        cli_bin.chmod(0o755)
+        fixed.append(f"restored {cli_bin}")
+
+    if core_dest.is_file():
+        for adapter_dir in (
+            base_home / ".hermes" / "plugins" / "sift",
+            install_dir / "adapters" / "openclaw",
+            install_dir / "adapters" / "codex",
+            install_dir / "adapters" / "claude-code",
+        ):
+            if adapter_dir.is_dir() and not (adapter_dir / "sift_core.py").is_file():
+                shutil.copy2(core_dest, adapter_dir / "sift_core.py")
+                fixed.append(f"synced sift_core.py to {adapter_dir}")
+
+    ext_json = base_home / ".antigravity-ide" / "extensions" / "extensions.json"
+    if ext_json.is_file() and not _is_valid_json_file(ext_json):
+        ext_json.write_text("[]", encoding="utf-8")
+        fixed.append(f"reset corrupt {ext_json}")
+
+    return fixed
+
+
+def run_doctor(home: Optional[Path] = None, *, fix: bool = False) -> dict[str, Any]:
+    """Run local environment and critical-file diagnostics, optionally repairing issues.
 
     @param home: Optional home directory override.
-    @return: Dictionary containing individual check results and overall ``ok`` boolean.
+    @param fix: When True, repair missing/corrupt critical files and directories.
+    @return: Dictionary containing check results, repairs performed, and ``ok`` boolean.
     """
-    status = collect_status(home=home)
-    cfg = sift_core.load_config(home=home)
+    base_home = home or _home_dir()
+    fixed: list[str] = _repair_installation(base_home) if fix else []
+
+    status = collect_status(home=base_home)
+    cfg = sift_core.load_config(home=base_home)
+    install_dir = base_home / DEFAULT_INSTALL_DIR_NAME
+    installed = install_dir.is_dir()
+    cfg_file = sift_core.config_path(base_home)
+    cli_bin = base_home / ".local" / "bin" / "sift"
+    ext_json = base_home / ".antigravity-ide" / "extensions" / "extensions.json"
     vault_ok = bool(cfg.obsidian_vault and Path(cfg.obsidian_vault).is_dir())
+
+    missing_adapter_core = [
+        str(d) for d in (
+            base_home / ".hermes" / "plugins" / "sift",
+            install_dir / "adapters" / "openclaw",
+            install_dir / "adapters" / "codex",
+            install_dir / "adapters" / "claude-code",
+        )
+        if d.is_dir() and not (d / "sift_core.py").is_file()
+    ]
+
     checks: dict[str, dict[str, Any]] = {
         "python3": {
             "ok": sys.version_info >= (3, 8),
@@ -172,6 +278,31 @@ def run_doctor(home: Optional[Path] = None) -> dict[str, Any]:
             "detail": shutil.which("unzip") or "missing (needed for VSCode extension)",
             "optional": True,
         },
+        "core_files": {
+            "ok": (install_dir / "sift_core.py").is_file() and (install_dir / "sift_cli.py").is_file(),
+            "detail": "present" if ((install_dir / "sift_core.py").is_file() and (install_dir / "sift_cli.py").is_file()) else "missing core/cli in ~/.sift",
+            "optional": not installed,
+        },
+        "config_json": {
+            "ok": _is_valid_json_file(cfg_file),
+            "detail": "valid" if _is_valid_json_file(cfg_file) else "missing or corrupt config.json",
+            "optional": not installed,
+        },
+        "cli_wrapper": {
+            "ok": cli_bin.is_file() and os.access(cli_bin, os.X_OK),
+            "detail": str(cli_bin) if (cli_bin.is_file() and os.access(cli_bin, os.X_OK)) else "missing or not executable",
+            "optional": not installed,
+        },
+        "adapter_core_sync": {
+            "ok": len(missing_adapter_core) == 0,
+            "detail": "ok" if not missing_adapter_core else f"missing sift_core.py in {', '.join(missing_adapter_core)}",
+            "optional": not installed,
+        },
+        "antigravity_extensions_json": {
+            "ok": (not ext_json.is_file()) or _is_valid_json_file(ext_json),
+            "detail": "ok" if ((not ext_json.is_file()) or _is_valid_json_file(ext_json)) else "corrupt JSON",
+            "optional": not ext_json.is_file(),
+        },
         "obsidian_vault": {
             "ok": vault_ok if cfg.sink in {"obsidian", "both"} else True,
             "detail": cfg.obsidian_vault if cfg.obsidian_vault else "not configured (jsonl mode)",
@@ -184,6 +315,7 @@ def run_doctor(home: Optional[Path] = None) -> dict[str, Any]:
     )
     return {
         "ok": required_ok,
+        "fixed": fixed,
         "checks": checks,
         "status": status,
     }
@@ -215,7 +347,8 @@ def build_parser() -> argparse.ArgumentParser:
     status_parser = subparsers.add_parser("status", help="Show detected hosts, config, and installed adapters.")
     status_parser.add_argument("--json", action="store_true", help="Output status as JSON.")
 
-    doctor_parser = subparsers.add_parser("doctor", help="Verify local dependencies and installation health.")
+    doctor_parser = subparsers.add_parser("doctor", help="Verify and optionally repair local dependencies and critical files.")
+    doctor_parser.add_argument("--fix", action="store_true", help="Automatically repair missing or corrupt sift files.")
     doctor_parser.add_argument("--json", action="store_true", help="Output diagnostics as JSON.")
 
     cfg_parser = subparsers.add_parser("config", help="View or update sift sink and memory settings.")
@@ -500,10 +633,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "doctor":
-        report = run_doctor()
+        report = run_doctor(fix=bool(args.fix))
         if args.json:
             print(json.dumps(report, indent=2))
         else:
+            for item in report["fixed"]:
+                print(f"[FIXED] {item}")
             for name, info in report["checks"].items():
                 mark = "PASS" if info["ok"] else ("WARN" if info.get("optional") else "FAIL")
                 print(f"[{mark}] {name}: {info['detail']}")
