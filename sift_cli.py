@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import glob
 import json
 import os
 import shutil
@@ -250,6 +251,13 @@ def build_parser() -> argparse.ArgumentParser:
             help=f"Install {spec.name} adapter.",
         )
 
+    uninst_parser = subparsers.add_parser(
+        "uninstall",
+        aliases=["clean"],
+        help="Remove sift artifacts, adapters, and CLI wrapper from this machine.",
+    )
+    uninst_parser.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt.")
+
     return parser
 
 
@@ -294,6 +302,70 @@ def run_install(hosts: Sequence[str], *, install_all: bool = False) -> int:
                 tmp_path.unlink()
             except OSError:
                 pass
+
+
+def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
+    """Remove all sift artifacts, adapters, and CLI wrapper offline.
+
+    @param yes: When True, skip interactive confirmation prompt.
+    @param home: Optional home directory override.
+    @return: Process exit code (0 on success or user abort).
+    """
+    if not yes and sys.stdin.isatty():
+        reply = input("Remove all sift files, adapters, and CLI? [y/N] ").strip().lower()
+        if reply not in {"y", "yes"}:
+            print("[sift] Uninstall aborted.")
+            return 0
+
+    base_home = home or _home_dir()
+    removed: list[str] = []
+
+    # Remove Antigravity IDE extension directories & extensions.json entry
+    ext_root = base_home / ".antigravity-ide" / "extensions"
+    if ext_root.is_dir():
+        for match in glob.glob(str(ext_root / "oldtecky.sift-*-universal")):
+            p = Path(match)
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+                removed.append(str(p))
+        ext_json = ext_root / "extensions.json"
+        if ext_json.is_file():
+            try:
+                data = json.loads(ext_json.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    filtered = [
+                        e for e in data
+                        if not (isinstance(e, dict) and e.get("identifier", {}).get("id") == "oldtecky.sift")
+                    ]
+                    if len(filtered) != len(data):
+                        ext_json.write_text(json.dumps(filtered, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+
+    for target in (
+        base_home / ".local" / "bin" / "sift",
+        base_home / DEFAULT_INSTALL_DIR_NAME,
+        base_home / ".hermes" / "plugins" / "sift",
+    ):
+        if target.is_dir():
+            shutil.rmtree(target, ignore_errors=True)
+            removed.append(str(target))
+        elif target.is_file() or target.is_symlink():
+            target.unlink(missing_ok=True)
+            removed.append(str(target))
+
+    if shutil.which("hermes"):
+        try:
+            subprocess.run(["hermes", "plugins", "disable", "sift"], capture_output=True, timeout=10, check=False)
+        except Exception:
+            pass
+
+    if removed:
+        for item in removed:
+            print(f"[sift] removed {item}")
+    else:
+        print("[sift] nothing to remove.")
+    return 0
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -408,6 +480,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.hosts:
             selected.extend(h.strip() for h in args.hosts.split(",") if h.strip())
         return run_install(selected, install_all=bool(args.install_all))
+
+    if args.command in {"uninstall", "clean"}:
+        return run_uninstall(yes=bool(args.yes))
 
     parser.print_help()
     return 0

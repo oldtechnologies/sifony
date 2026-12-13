@@ -126,6 +126,29 @@ class TestSiftCli(unittest.TestCase):
         self.assertEqual(called_cmd[called_cmd.index("--only") + 1], "hermes,claude")
         self.assertIn("hermes,claude", called_env["SIFT_INCLUDE_HOSTS"])
 
+    def test_uninstall_and_clean_alias_remove_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            sift_dir = home / ".sift"
+            hermes_dir = home / ".hermes" / "plugins" / "sift"
+            cli_bin = home / ".local" / "bin" / "sift"
+            ext_dir = home / ".antigravity-ide" / "extensions" / "oldtecky.sift-0.1.0-universal"
+            for d in (sift_dir, hermes_dir, ext_dir):
+                d.mkdir(parents=True)
+                (d / "dummy").write_text("x", encoding="utf-8")
+            cli_bin.parent.mkdir(parents=True, exist_ok=True)
+            cli_bin.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+
+            with patch.dict(os.environ, {"HOME": str(home)}), patch("shutil.which", return_value=None):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = sift_cli.main(["clean", "--yes"])
+            self.assertEqual(rc, 0)
+            self.assertFalse(sift_dir.exists())
+            self.assertFalse(hermes_dir.exists())
+            self.assertFalse(cli_bin.exists())
+            self.assertFalse(ext_dir.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
