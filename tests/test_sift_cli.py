@@ -180,6 +180,21 @@ class TestSiftCli(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertFalse(json.loads(buf.getvalue())["ok"])
 
+    def test_update_switches_to_beta_channel_and_persists(self) -> None:
+        fake_resp = MagicMock()
+        fake_resp.__enter__.return_value.read.return_value = b"#!/usr/bin/env bash\necho ok\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}), \
+                 patch("sift_cli.fetch_remote_version", return_value=sift_core.VERSION) as mock_ver, \
+                 patch("urllib.request.urlopen", return_value=fake_resp), \
+                 patch("subprocess.run") as mock_run:
+                mock_run.return_value.returncode = 0
+                rc = sift_cli.main(["update", "--beta"])
+            self.assertEqual(rc, 0)
+            self.assertIn("/beta/sift_core.py", mock_ver.call_args.args[0])
+            self.assertIn("--beta", mock_run.call_args.args[0])
+            self.assertEqual(sift_core.load_config(home=Path(tmp)).channel, "beta")
+
     def test_doctor_detects_and_fixes_broken_installation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

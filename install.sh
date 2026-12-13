@@ -3,7 +3,13 @@
 # curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/install.sh | bash
 set -uo pipefail
 
-REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sift/master}"
+CHANNEL="${SIFT_CHANNEL:-stable}"
+if [[ "$CHANNEL" == "beta" ]]; then
+  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sift/beta}"
+else
+  CHANNEL="stable"
+  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sift/master}"
+fi
 INSTALL_DIR="$HOME/.sift"
 LOG="$INSTALL_DIR/install.log"
 VERSION="${SIFT_VERSION:-0.1.0}"
@@ -55,11 +61,14 @@ Usage:
 Options:
   --skip <hosts>       Comma-separated hosts to skip (e.g. openclaw,codex)
   --only <hosts>       Comma-separated hosts to install exclusively
+  --stable             Install from the stable channel (master branch, default)
+  --beta               Install from the beta channel (beta branch, for testers/devs)
   -y, --yes            Non-interactive mode (auto-select ALL detected hosts)
   -v, --version        Print version and exit
   -h, --help           Show this help message and exit
 
 Environment Variables:
+  SIFT_CHANNEL         Release channel: stable (default) or beta
   SIFT_SKIP_HOSTS      Comma-separated hosts to skip
   SIFT_INCLUDE_HOSTS   Comma-separated hosts to force-include
   SIFT_ONLY_HOSTS      Comma-separated hosts to install exclusively
@@ -92,6 +101,16 @@ parse_args() {
         ;;
       --only=*)
         SIFT_ONLY_HOSTS="${1#*=}"
+        shift
+        ;;
+      --beta)
+        CHANNEL="beta"
+        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sift/beta"
+        shift
+        ;;
+      --stable)
+        CHANNEL="stable"
+        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sift/master"
         shift
         ;;
       -y|--yes|--non-interactive)
@@ -935,7 +954,8 @@ CLIEOF
   "obsidian_vault": "",
   "obsidian_folder": "Sift",
   "ignore_reads": true,
-  "max_target_len": 160
+  "max_target_len": 160,
+  "channel": "$CHANNEL"
 }
 CFGEOF
   fi

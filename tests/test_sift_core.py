@@ -76,6 +76,11 @@ class TestConfig(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sift_core.save_config(sift_core.SiftConfig(sink="postgres"), home=Path(tmp))
 
+    def test_invalid_channel_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                sift_core.save_config(sift_core.SiftConfig(channel="nightly"), home=Path(tmp))
+
 
 class TestRecordRecallAndDigest(unittest.TestCase):
     """Tests for O(1) append, Obsidian sink, concurrency, tail recall, and digest."""

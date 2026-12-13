@@ -26,11 +26,21 @@ import sift_core
 # Default directory where sift adapters and logs are installed.
 DEFAULT_INSTALL_DIR_NAME: str = ".sift"
 
+# Base GitHub raw URL template per release channel.
+REPO_RAW_BASE: str = "https://raw.githubusercontent.com/oldtecky/sift"
+
+
+def channel_raw_base(channel: str = "stable") -> str:
+    """Return the GitHub raw base URL for ``stable`` (master) or ``beta``."""
+    branch = "beta" if str(channel).strip().lower() == "beta" else "master"
+    return f"{REPO_RAW_BASE}/{branch}"
+
+
 # Remote installer URL used when sift_cli runs outside a local git checkout.
-DEFAULT_INSTALL_URL: str = "https://raw.githubusercontent.com/oldtecky/sift/master/install.sh"
+DEFAULT_INSTALL_URL: str = f"{REPO_RAW_BASE}/master/install.sh"
 
 # Remote core file URL used by `sift update` to inspect the latest version.
-DEFAULT_CORE_URL: str = "https://raw.githubusercontent.com/oldtecky/sift/master/sift_core.py"
+DEFAULT_CORE_URL: str = f"{REPO_RAW_BASE}/master/sift_core.py"
 
 
 @dataclass(frozen=True)
@@ -356,6 +366,7 @@ def build_parser() -> argparse.ArgumentParser:
     cfg_parser.add_argument("--vault", help="Path to Obsidian vault directory.")
     cfg_parser.add_argument("--folder", help="Subfolder inside Obsidian vault (default: Sift).")
     cfg_parser.add_argument("--ignore-reads", type=_parse_bool, help="Skip read-only tools/commands (true/false).")
+    cfg_parser.add_argument("--channel", choices=sorted(sift_core.VALID_CHANNELS), help="Release channel: stable or beta.")
     cfg_parser.add_argument("--json", action="store_true", help="Output config as JSON.")
 
     recall_parser = subparsers.add_parser("recall", help="Recall recent cross-agent memory events.")
@@ -380,6 +391,9 @@ def build_parser() -> argparse.ArgumentParser:
     inst_parser = subparsers.add_parser("install", help="Install or update sift adapters for one or more hosts.")
     inst_parser.add_argument("--all", action="store_true", dest="install_all", help="Install all detected hosts non-interactively.")
     inst_parser.add_argument("--hosts", default="", help="Comma-separated host list (e.g. hermes,claude).")
+    inst_ch = inst_parser.add_mutually_exclusive_group()
+    inst_ch.add_argument("--beta", action="store_const", const="beta", dest="channel", help="Use beta channel.")
+    inst_ch.add_argument("--stable", action="store_const", const="stable", dest="channel", help="Use stable channel.")
     for spec in HOST_REGISTRY:
         inst_parser.add_argument(
             f"--{spec.name}",
@@ -401,22 +415,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     upd_parser.add_argument("--check", action="store_true", help="Only check if an update is available.")
     upd_parser.add_argument("--force", action="store_true", help="Reinstall even if already on the latest version.")
+    upd_ch = upd_parser.add_mutually_exclusive_group()
+    upd_ch.add_argument("--beta", action="store_const", const="beta", dest="channel", help="Switch to and update from beta channel.")
+    upd_ch.add_argument("--stable", action="store_const", const="stable", dest="channel", help="Switch to and update from stable channel.")
     upd_parser.add_argument("--json", action="store_true", help="Output update status as JSON.")
 
     return parser
 
 
-def run_install(hosts: Sequence[str], *, install_all: bool = False) -> int:
+def run_install(
+    hosts: Sequence[str],
+    *,
+    install_all: bool = False,
+    channel: Optional[str] = None,
+) -> int:
     """Invoke ``install.sh`` locally or from GitHub for the requested hosts.
 
     @param hosts: List of host names to install exclusively (force-included).
     @param install_all: When True, install all detected hosts non-interactively.
+    @param channel: Optional release channel override (``stable`` or ``beta``).
     @return: Process exit code from ``install.sh``.
     """
     bash_bin = shutil.which("bash") or "bash"
     local_installer = Path(__file__).resolve().parent / "install.sh"
+    active_channel = channel or sift_core.load_config().channel
     env = dict(os.environ)
-    cmd_args = ["--yes"]
+    env["SIFT_CHANNEL"] = active_channel
+    cmd_args = ["--yes", f"--{active_channel}"]
 
     cleaned = [h.strip().lower() for h in hosts if h.strip()]
     for host_name in cleaned:
@@ -434,8 +459,9 @@ def run_install(hosts: Sequence[str], *, install_all: bool = False) -> int:
         if local_installer.is_file():
             script_path = local_installer
         else:
+            install_url = f"{channel_raw_base(active_channel)}/install.sh"
             with tempfile.NamedTemporaryFile("wb", suffix=".sh", delete=False) as tmp:
-                with urllib.request.urlopen(DEFAULT_INSTALL_URL, timeout=15) as resp:
+                with urllib.request.urlopen(install_url, timeout=15) as resp:
                     tmp.write(resp.read())
                 tmp_path = Path(tmp.name)
             script_path = tmp_path
@@ -541,52 +567,79 @@ def fetch_remote_version(url: str = DEFAULT_CORE_URL) -> str:
     return match.group(1).strip()
 
 
-def run_update(*, check_only: bool = False, force: bool = False, emit_json: bool = False) -> int:
+def run_update(
+    *,
+    check_only: bool = False,
+    force: bool = False,
+    channel: Optional[str] = None,
+    emit_json: bool = False,
+) -> int:
     """Check GitHub for a newer sift version and run the remote installer if needed.
 
     @param check_only: When True, report availability without modifying anything.
     @param force: When True, run the remote installer even if versions match.
+    @param channel: Optional release channel override (``stable`` or ``beta``).
     @param emit_json: When True, print machine-readable JSON output.
     @return: Process exit code (0 on success, 1 on network/installer error).
     """
+    cfg = sift_core.load_config()
+    active_channel = channel or cfg.channel
+    switching_channel = bool(channel and channel != cfg.channel)
     local_ver = sift_core.VERSION
+    core_url = f"{channel_raw_base(active_channel)}/sift_core.py"
+    install_url = f"{channel_raw_base(active_channel)}/install.sh"
+
     try:
-        remote_ver = fetch_remote_version()
+        remote_ver = fetch_remote_version(core_url)
     except Exception as exc:
         if emit_json:
-            print(json.dumps({"ok": False, "error": str(exc), "current": local_ver}, indent=2))
+            print(json.dumps({"ok": False, "error": str(exc), "current": local_ver, "channel": active_channel}, indent=2))
         else:
-            print(f"[sift] ERROR: update check failed: {exc}", file=sys.stderr)
+            print(f"[sift] ERROR: update check failed ({active_channel}): {exc}", file=sys.stderr)
         return 1
 
     update_available = _parse_version_tuple(remote_ver) > _parse_version_tuple(local_ver)
-    if check_only or (not update_available and not force):
+    if check_only or (not update_available and not force and not switching_channel):
         if emit_json:
             print(json.dumps({
                 "ok": True,
+                "channel": active_channel,
                 "current": local_ver,
                 "latest": remote_ver,
                 "update_available": update_available,
                 "updated": False,
             }, indent=2))
         elif update_available:
-            print(f"Update available: {local_ver} -> {remote_ver} (run: sift update)")
+            print(f"Update available on {active_channel}: {local_ver} -> {remote_ver} (run: sift update --{active_channel})")
         else:
-            print(f"sift {local_ver} is up to date.")
+            print(f"sift {local_ver} ({active_channel}) is up to date.")
         return 0
 
     bash_bin = shutil.which("bash") or "bash"
     tmp_path: Optional[Path] = None
     try:
         with tempfile.NamedTemporaryFile("wb", suffix=".sh", delete=False) as tmp:
-            with urllib.request.urlopen(DEFAULT_INSTALL_URL, timeout=15) as resp:
+            with urllib.request.urlopen(install_url, timeout=15) as resp:
                 tmp.write(resp.read())
             tmp_path = Path(tmp.name)
-        res = subprocess.run([bash_bin, str(tmp_path), "--yes"], check=False)
+        env = dict(os.environ)
+        env["SIFT_CHANNEL"] = active_channel
+        res = subprocess.run([bash_bin, str(tmp_path), "--yes", f"--{active_channel}"], env=env, check=False)
         rc = int(res.returncode)
+        if rc == 0 and channel:
+            sift_core.save_config(sift_core.SiftConfig(
+                sink=cfg.sink,
+                log_dir=cfg.log_dir,
+                obsidian_vault=cfg.obsidian_vault,
+                obsidian_folder=cfg.obsidian_folder,
+                ignore_reads=cfg.ignore_reads,
+                max_target_len=cfg.max_target_len,
+                channel=active_channel,
+            ))
         if emit_json:
             print(json.dumps({
                 "ok": rc == 0,
+                "channel": active_channel,
                 "current": local_ver,
                 "latest": remote_ver,
                 "update_available": update_available,
@@ -595,7 +648,7 @@ def run_update(*, check_only: bool = False, force: bool = False, emit_json: bool
         return rc
     except Exception as exc:
         if emit_json:
-            print(json.dumps({"ok": False, "error": str(exc), "current": local_ver}, indent=2))
+            print(json.dumps({"ok": False, "error": str(exc), "current": local_ver, "channel": active_channel}, indent=2))
         else:
             print(f"[sift] ERROR: update failed: {exc}", file=sys.stderr)
         return 1
@@ -627,6 +680,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         else:
             print(f"sift {status['version']} ({status['install_dir']})")
             print(f"Core installed: {'yes' if status['core_installed'] else 'no'}")
+            print(f"Channel: {status['config']['channel']}")
             print(f"Sink: {status['config']['sink']} (log_dir={status['config']['log_dir']})")
             print(f"Detected hosts: [{', '.join(status['detected_hosts'])}]")
             print(f"Installed adapters: [{', '.join(status['installed_adapters'])}]")
@@ -647,7 +701,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "config":
         current = sift_core.load_config()
         changed = any(
-            v is not None for v in (args.sink, args.vault, args.folder, args.ignore_reads)
+            v is not None for v in (args.sink, args.vault, args.folder, args.ignore_reads, args.channel)
         )
         if changed:
             updated = sift_core.SiftConfig(
@@ -657,6 +711,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 obsidian_folder=args.folder if args.folder is not None else current.obsidian_folder,
                 ignore_reads=args.ignore_reads if args.ignore_reads is not None else current.ignore_reads,
                 max_target_len=current.max_target_len,
+                channel=args.channel if args.channel is not None else current.channel,
             )
             sift_core.save_config(updated)
             current = updated
@@ -720,7 +775,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ]
         if args.hosts:
             selected.extend(h.strip() for h in args.hosts.split(",") if h.strip())
-        return run_install(selected, install_all=bool(args.install_all))
+        return run_install(selected, install_all=bool(args.install_all), channel=args.channel)
 
     if args.command in {"uninstall", "clean"}:
         return run_uninstall(yes=bool(args.yes))
@@ -729,6 +784,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return run_update(
             check_only=bool(args.check),
             force=bool(args.force),
+            channel=args.channel,
             emit_json=bool(args.json),
         )
 

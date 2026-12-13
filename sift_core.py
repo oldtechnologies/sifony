@@ -41,6 +41,9 @@ DEFAULT_MAX_TARGET_LEN: int = 160
 # Valid sink modes for storing captured work events.
 VALID_SINKS: frozenset[str] = frozenset({"jsonl", "obsidian", "both"})
 
+# Valid release channels for installs and updates.
+VALID_CHANNELS: frozenset[str] = frozenset({"stable", "beta"})
+
 # Shared logger for all sift modules and adapters.
 logger: logging.Logger = logging.getLogger("sift")
 
@@ -89,6 +92,7 @@ class SiftConfig:
     @param obsidian_folder: Subfolder inside the Obsidian vault for daily notes.
     @param ignore_reads: When True, skip read-only tools/commands to save space.
     @param max_target_len: Maximum character length for stored target/command text.
+    @param channel: Release channel (``stable`` or ``beta``).
     """
 
     sink: str = "jsonl"
@@ -97,6 +101,7 @@ class SiftConfig:
     obsidian_folder: str = "Sift"
     ignore_reads: bool = True
     max_target_len: int = DEFAULT_MAX_TARGET_LEN
+    channel: str = "stable"
 
 
 @runtime_checkable
@@ -200,6 +205,10 @@ def load_config(home: Optional[Path] = None) -> SiftConfig:
     raw_max_len = raw.get("max_target_len", DEFAULT_MAX_TARGET_LEN)
     max_target_len = raw_max_len if isinstance(raw_max_len, int) and raw_max_len >= 20 else DEFAULT_MAX_TARGET_LEN
 
+    channel = str(raw.get("channel", "stable")).strip().lower()
+    if channel not in VALID_CHANNELS:
+        channel = "stable"
+
     return SiftConfig(
         sink=sink,
         log_dir=log_dir,
@@ -207,6 +216,7 @@ def load_config(home: Optional[Path] = None) -> SiftConfig:
         obsidian_folder=obsidian_folder,
         ignore_reads=ignore_reads,
         max_target_len=max_target_len,
+        channel=channel,
     )
 
 
@@ -220,6 +230,8 @@ def save_config(config: SiftConfig, home: Optional[Path] = None) -> Path:
     """
     if config.sink not in VALID_SINKS:
         raise ValueError(f"Invalid sink '{config.sink}'; expected one of {sorted(VALID_SINKS)}")
+    if config.channel not in VALID_CHANNELS:
+        raise ValueError(f"Invalid channel '{config.channel}'; expected one of {sorted(VALID_CHANNELS)}")
 
     cfg_file = config_path(home)
     cfg_file.parent.mkdir(parents=True, exist_ok=True)
@@ -230,6 +242,7 @@ def save_config(config: SiftConfig, home: Optional[Path] = None) -> Path:
         "obsidian_folder": config.obsidian_folder or "Sift",
         "ignore_reads": bool(config.ignore_reads),
         "max_target_len": int(config.max_target_len),
+        "channel": config.channel,
     }
 
     tmp_file = cfg_file.with_name(f".config.{os.getpid()}.{threading.get_ident()}.tmp")
