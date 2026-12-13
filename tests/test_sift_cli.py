@@ -189,7 +189,7 @@ class TestSiftCli(unittest.TestCase):
                  patch("urllib.request.urlopen", return_value=fake_resp), \
                  patch("subprocess.run") as mock_run:
                 mock_run.return_value.returncode = 0
-                rc = sift_cli.main(["update", "--beta"])
+                rc = sift_cli.main(["update", "--channel", "beta"])
             self.assertEqual(rc, 0)
             self.assertIn("/beta/sift_core.py", mock_ver.call_args.args[0])
             self.assertIn("--beta", mock_run.call_args.args[0])

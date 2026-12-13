@@ -416,10 +416,7 @@ def build_parser() -> argparse.ArgumentParser:
     upd_parser.add_argument("--check", action="store_true", help="Only check if an update is available.")
     upd_parser.add_argument("--status", action="store_true", dest="show_status", help="Show current version, channel, and remote status.")
     upd_parser.add_argument("--force", action="store_true", help="Reinstall even if already on the latest version.")
-    upd_ch = upd_parser.add_mutually_exclusive_group()
-    upd_ch.add_argument("--channel", choices=sorted(sift_core.VALID_CHANNELS), dest="channel", help="Target release channel (stable or beta).")
-    upd_ch.add_argument("--beta", action="store_const", const="beta", dest="channel", help="Switch to and update from beta channel.")
-    upd_ch.add_argument("--stable", action="store_const", const="stable", dest="channel", help="Switch to and update from stable channel.")
+    upd_parser.add_argument("--channel", choices=sorted(sift_core.VALID_CHANNELS), dest="channel", help="Target release channel (stable or beta).")
     upd_parser.add_argument("--json", action="store_true", help="Output update status as JSON.")
 
     return parser
