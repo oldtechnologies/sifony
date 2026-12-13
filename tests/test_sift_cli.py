@@ -195,6 +195,19 @@ class TestSiftCli(unittest.TestCase):
             self.assertIn("--beta", mock_run.call_args.args[0])
             self.assertEqual(sift_core.load_config(home=Path(tmp)).channel, "beta")
 
+    def test_update_status_and_channel_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}), \
+                 patch("sift_cli.fetch_remote_version", return_value="0.2.0"):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = sift_cli.main(["update", "--status", "--channel", "stable", "--json"])
+                self.assertEqual(rc, 0)
+                data = json.loads(buf.getvalue())
+                self.assertEqual(data["channel"], "stable")
+                self.assertEqual(data["latest"], "0.2.0")
+                self.assertTrue(data["update_available"])
+
     def test_doctor_detects_and_fixes_broken_installation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

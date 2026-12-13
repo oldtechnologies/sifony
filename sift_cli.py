@@ -414,8 +414,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Check for updates and update sift core, CLI, and all host integrations.",
     )
     upd_parser.add_argument("--check", action="store_true", help="Only check if an update is available.")
+    upd_parser.add_argument("--status", action="store_true", dest="show_status", help="Show current version, channel, and remote status.")
     upd_parser.add_argument("--force", action="store_true", help="Reinstall even if already on the latest version.")
     upd_ch = upd_parser.add_mutually_exclusive_group()
+    upd_ch.add_argument("--channel", choices=sorted(sift_core.VALID_CHANNELS), dest="channel", help="Target release channel (stable or beta).")
     upd_ch.add_argument("--beta", action="store_const", const="beta", dest="channel", help="Switch to and update from beta channel.")
     upd_ch.add_argument("--stable", action="store_const", const="stable", dest="channel", help="Switch to and update from stable channel.")
     upd_parser.add_argument("--json", action="store_true", help="Output update status as JSON.")
@@ -570,6 +572,7 @@ def fetch_remote_version(url: str = DEFAULT_CORE_URL) -> str:
 def run_update(
     *,
     check_only: bool = False,
+    show_status: bool = False,
     force: bool = False,
     channel: Optional[str] = None,
     emit_json: bool = False,
@@ -599,6 +602,25 @@ def run_update(
         return 1
 
     update_available = _parse_version_tuple(remote_ver) > _parse_version_tuple(local_ver)
+    if show_status:
+        if emit_json:
+            print(json.dumps({
+                "ok": True,
+                "channel": active_channel,
+                "configured_channel": cfg.channel,
+                "current": local_ver,
+                "latest": remote_ver,
+                "update_available": update_available,
+                "source": channel_raw_base(active_channel),
+            }, indent=2))
+        else:
+            print(f"Current version: {local_ver}")
+            print(f"Active channel:  {cfg.channel}")
+            print(f"Target channel:  {active_channel} ({channel_raw_base(active_channel)})")
+            print(f"Latest version:  {remote_ver}")
+            print(f"Update status:   {'update available' if update_available else 'up to date'}")
+        return 0
+
     if check_only or (not update_available and not force and not switching_channel):
         if emit_json:
             print(json.dumps({
@@ -783,6 +805,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.command == "update":
         return run_update(
             check_only=bool(args.check),
+            show_status=bool(args.show_status),
             force=bool(args.force),
             channel=args.channel,
             emit_json=bool(args.json),
