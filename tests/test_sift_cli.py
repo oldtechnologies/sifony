@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
@@ -152,6 +152,33 @@ class TestSiftCli(unittest.TestCase):
             self.assertFalse(hermes_dir.exists())
             self.assertFalse(cli_bin.exists())
             self.assertFalse(ext_dir.exists())
+
+    def test_update_check_and_run(self) -> None:
+        with patch("sift_cli.fetch_remote_version", return_value=sift_core.VERSION):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = sift_cli.main(["update", "--check", "--json"])
+            self.assertEqual(rc, 0)
+            data = json.loads(buf.getvalue())
+            self.assertFalse(data["update_available"])
+
+        fake_resp = MagicMock()
+        fake_resp.__enter__.return_value.read.return_value = b"#!/usr/bin/env bash\necho ok\n"
+        with patch("sift_cli.fetch_remote_version", return_value="9.9.9"), \
+             patch("urllib.request.urlopen", return_value=fake_resp), \
+             patch("subprocess.run") as mock_run:
+            mock_run.return_value.returncode = 0
+            rc = sift_cli.main(["update"])
+        self.assertEqual(rc, 0)
+        self.assertIn("--yes", mock_run.call_args.args[0])
+
+    def test_update_handles_network_error(self) -> None:
+        with patch("sift_cli.fetch_remote_version", side_effect=OSError("offline")):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = sift_cli.main(["update", "--json"])
+        self.assertEqual(rc, 1)
+        self.assertFalse(json.loads(buf.getvalue())["ok"])
 
 
 if __name__ == "__main__":

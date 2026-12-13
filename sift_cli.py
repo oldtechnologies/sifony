@@ -29,6 +29,9 @@ DEFAULT_INSTALL_DIR_NAME: str = ".sift"
 # Remote installer URL used when sift_cli runs outside a local git checkout.
 DEFAULT_INSTALL_URL: str = "https://raw.githubusercontent.com/oldtecky/sift/master/install.sh"
 
+# Remote core file URL used by `sift update` to inspect the latest version.
+DEFAULT_CORE_URL: str = "https://raw.githubusercontent.com/oldtecky/sift/master/sift_core.py"
+
 
 @dataclass(frozen=True)
 class HostSpec:
@@ -259,6 +262,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     uninst_parser.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt.")
 
+    upd_parser = subparsers.add_parser(
+        "update",
+        help="Check for updates and update sift core, CLI, and all host integrations.",
+    )
+    upd_parser.add_argument("--check", action="store_true", help="Only check if an update is available.")
+    upd_parser.add_argument("--force", action="store_true", help="Reinstall even if already on the latest version.")
+    upd_parser.add_argument("--json", action="store_true", help="Output update status as JSON.")
+
     return parser
 
 
@@ -371,6 +382,96 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
     else:
         print("[sift] nothing to remove.")
     return 0
+
+
+def _parse_version_tuple(version: str) -> tuple[int, ...]:
+    """Parse a dotted semantic version string into an integer tuple for comparison."""
+    parts: list[int] = []
+    for piece in version.strip().lstrip("v").split("."):
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def fetch_remote_version(url: str = DEFAULT_CORE_URL) -> str:
+    """Fetch and parse ``VERSION`` from the remote ``sift_core.py``.
+
+    @param url: Raw URL to ``sift_core.py``.
+    @return: Version string (e.g. ``0.1.0``).
+    @throws RuntimeError: If the remote version cannot be fetched or parsed.
+    """
+    with urllib.request.urlopen(url, timeout=15) as resp:
+        text = resp.read().decode("utf-8", errors="replace")
+    match = re.search(r'^VERSION(?:\s*:\s*str)?\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    if not match:
+        raise RuntimeError("Could not parse VERSION from remote sift_core.py")
+    return match.group(1).strip()
+
+
+def run_update(*, check_only: bool = False, force: bool = False, emit_json: bool = False) -> int:
+    """Check GitHub for a newer sift version and run the remote installer if needed.
+
+    @param check_only: When True, report availability without modifying anything.
+    @param force: When True, run the remote installer even if versions match.
+    @param emit_json: When True, print machine-readable JSON output.
+    @return: Process exit code (0 on success, 1 on network/installer error).
+    """
+    local_ver = sift_core.VERSION
+    try:
+        remote_ver = fetch_remote_version()
+    except Exception as exc:
+        if emit_json:
+            print(json.dumps({"ok": False, "error": str(exc), "current": local_ver}, indent=2))
+        else:
+            print(f"[sift] ERROR: update check failed: {exc}", file=sys.stderr)
+        return 1
+
+    update_available = _parse_version_tuple(remote_ver) > _parse_version_tuple(local_ver)
+    if check_only or (not update_available and not force):
+        if emit_json:
+            print(json.dumps({
+                "ok": True,
+                "current": local_ver,
+                "latest": remote_ver,
+                "update_available": update_available,
+                "updated": False,
+            }, indent=2))
+        elif update_available:
+            print(f"Update available: {local_ver} -> {remote_ver} (run: sift update)")
+        else:
+            print(f"sift {local_ver} is up to date.")
+        return 0
+
+    bash_bin = shutil.which("bash") or "bash"
+    tmp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile("wb", suffix=".sh", delete=False) as tmp:
+            with urllib.request.urlopen(DEFAULT_INSTALL_URL, timeout=15) as resp:
+                tmp.write(resp.read())
+            tmp_path = Path(tmp.name)
+        res = subprocess.run([bash_bin, str(tmp_path), "--yes"], check=False)
+        rc = int(res.returncode)
+        if emit_json:
+            print(json.dumps({
+                "ok": rc == 0,
+                "current": local_ver,
+                "latest": remote_ver,
+                "update_available": update_available,
+                "updated": rc == 0,
+            }, indent=2))
+        return rc
+    except Exception as exc:
+        if emit_json:
+            print(json.dumps({"ok": False, "error": str(exc), "current": local_ver}, indent=2))
+        else:
+            print(f"[sift] ERROR: update failed: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -488,6 +589,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.command in {"uninstall", "clean"}:
         return run_uninstall(yes=bool(args.yes))
+
+    if args.command == "update":
+        return run_update(
+            check_only=bool(args.check),
+            force=bool(args.force),
+            emit_json=bool(args.json),
+        )
 
     parser.print_help()
     return 0

@@ -80,6 +80,7 @@ Add to `~/.claude/settings.json` to automatically capture Claude Code tool activ
 | `sift digest [--date YYYY-MM-DD] [--json]` | Zero-token daily summary of recorded work |
 | `sift record --host H --tool T [--args A] [--status ok\|err]` | Record an event from shell hooks or scripts |
 | `sift install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--all]` | Install or update sift adapters via CLI |
+| `sift update [--check] [--force] [--json]` | Check GitHub and update core, CLI, and all host integrations |
 | `sift uninstall [-y\|--yes]` (alias: `sift clean`) | Remove all sift files, adapters, and CLI wrapper |
 
 ### Compact `.jsonl` Event Schema
