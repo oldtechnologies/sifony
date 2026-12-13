@@ -4,32 +4,78 @@
 
 # Sift — One Memory for All Your AI Agents
 
-Sift is a **zero-token, fail-open cross-agent work collector**. It captures what your AI agents and IDEs actually do (file edits, saves, commands, commits) into tiny append-only `.jsonl` logs and optional Obsidian Markdown notes — so every agent can recall recent work across tools, and you can sync one clean daily log to your VPS or notes.
+Sift is a **free, zero-token activity log** shared across all your AI coding tools. Whenever Hermes, Claude Code, Codex, OpenClaw, or your IDE (VSCode, Antigravity, Cursor, Windsurf) edits a file or runs a command, Sift saves a tiny note locally (`.jsonl` and/or Obsidian Markdown) — so your tools remember what the others did, and you can sync one clean daily log to your VPS or notes.
 
 ---
 
-## One-Command Install
+## Quick Start (End Users)
+
+Install with one command:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/install.sh | bash
 ```
 
-What this does:
+What this sets up automatically:
 
-1. Detects installed AI hosts (Hermes Agent, VSCode / Antigravity / Cursor / Windsurf, OpenClaw, Codex CLI, Claude Code)
-2. Installs `sift_core.py` to `~/.sift/sift_core.py` and creates default `~/.sift/config.json`
-3. Installs host adapters and enables the Hermes plugin if Hermes is present
-4. Builds and installs the VSCode extension (`.vsix`) to capture workspace file saves
+1. Detects your installed AI tools and IDEs
+2. Installs `sift` CLI to `~/.local/bin/sift` and core files to `~/.sift/`
+3. Enables the Hermes plugin (if Hermes is installed)
+4. Installs the VSCode/Antigravity/Cursor/Windsurf extension to capture file saves
+
+### Common Everyday Commands
+
+```bash
+# Check what Sift detected and installed
+sift status
+
+# See the last 20 things your AI agents did
+sift recall --last 20
+
+# See today's work summary (0 LLM tokens)
+sift digest
+
+# Save notes to your Obsidian vault as well as .jsonl
+sift config --sink both --vault ~/Documents/MyVault
+
+# Check for problems and auto-fix missing/broken files
+sift doctor --fix
+
+# Update Sift to the latest version
+sift update
+```
+
+---
+
+## For Testers (`beta` Channel)
+
+Want to test upcoming features before they reach `stable`?
+
+```bash
+# Fresh install from beta
+curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/beta/install.sh | bash -s -- --beta
+
+# Or switch an existing install between channels
+sift update --channel beta
+sift update --channel stable
+
+# Check your current version & channel status
+sift update --status
+```
+
+### Release Versioning
+- **Stable (`master` branch):** `X.Y.Z` (e.g., `0.1.0`, `0.1.1`, `0.2.0`) — end users receive both feature updates and bugfixes.
+- **Beta (`beta` branch):** `X.Y.Z-beta.N` (e.g., `0.2.0-beta.1`) — testers receive pre-release builds before they graduate to `stable`.
 
 ---
 
 ## Why Sift?
 
-- **0 LLM tokens:** Pure Python / Node.js capture and tail-read recall — zero API calls, zero prompt bloat.
-- **O(1) memory & tiny disk footprint:** Appends one compact `.jsonl` line per meaningful action (`~100 bytes`), filtering noisy read-only calls (`ls`, `cat`, `read_file`) by default.
-- **Cross-agent memory callbacks:** Any agent can run `sift recall --project <name> --last 20` to see what another agent or IDE just changed.
-- **Concurrency-safe & fail-open:** Uses thread + advisory file locks (`fcntl` / `msvcrt`) across macOS, Linux, and Windows, and never blocks or slows down your agent loop.
-- **Obsidian & VPS ready:** Choose `jsonl` (default), `obsidian`, or `both` in `~/.sift/config.json`.
+- **0 LLM tokens:** Pure Python / Node.js — never calls an AI API or bloats your prompts.
+- **Tiny & fast (`O(1)` memory):** Appends one compact `.jsonl` line (`~100 bytes`) per meaningful action and skips noisy read-only calls (`ls`, `cat`, `read_file`) by default.
+- **Safe under concurrent agents:** Uses thread + file locks (`fcntl` on macOS/Linux, `msvcrt` on Windows) and always fails open so your agents never stall.
+- **Automatic secret redaction:** Masks `Bearer` tokens, API keys (`sk-...`, `ghp_...`, `AIza...`), and `PASSWORD=`/`TOKEN=` values before saving.
+- **Obsidian & VPS ready:** Choose `jsonl` (default), `obsidian`, or `both`. Sync `.jsonl` to your VPS incrementally with `rsync -az ~/.sift/logs/ user@your-vps:~/sift-logs/`.
 
 ---
 
@@ -45,7 +91,7 @@ What this does:
 
 ### Claude Code Hook Setup
 
-Add to `~/.claude/settings.json` to automatically capture Claude Code tool activity:
+Add this to `~/.claude/settings.json` to capture Claude Code tool activity automatically:
 
 ```json
 {
@@ -66,26 +112,68 @@ Add to `~/.claude/settings.json` to automatically capture Claude Code tool activ
 
 ---
 
-## CLI Commands
+## All CLI Commands
 
-`install.sh` installs the `sift` CLI automatically to `~/.local/bin/sift` (for local development, you can also run `uv pip install -e .`):
+| Command | What It Does |
+|---------|--------------|
+| `sift version` | Show installed Sift version |
+| `sift status [--json]` | Show detected hosts, active sink/channel, and installed adapters |
+| `sift doctor [--fix] [--json]` | Check dependencies & critical files, and auto-repair issues with `--fix` |
+| `sift config [--sink jsonl\|obsidian\|both] [--vault PATH] [--folder NAME] [--ignore-reads true\|false] [--channel stable\|beta]` | View or update storage and channel settings |
+| `sift recall [--last N] [--project P] [--host H] [--days D] [--json]` | Show recent cross-agent memory events |
+| `sift digest [--date YYYY-MM-DD] [--json]` | Show today's (or a specific date's) work summary |
+| `sift record --host H --tool T [--args A] [--project P] [--status ok\|err]` | Record an event from custom shell hooks or scripts |
+| `sift install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--beta\|--stable] [--all]` | Install or reinstall adapters for specific hosts |
+| `sift update [--check] [--status] [--force] [--channel stable\|beta] [--json]` | Check for updates, switch channels, or update everything |
+| `sift uninstall [-y\|--yes]` (alias: `sift clean`) | Remove all Sift files, adapters, and CLI wrapper |
 
-| Command | Description |
-|---------|-------------|
-| `sift version` | Print the installed sift version |
-| `sift status [--json]` | Show detected hosts, active sink config, and installed adapters |
-| `sift doctor [--fix] [--json]` | Verify dependencies & critical files, and auto-repair issues with `--fix` |
-| `sift config [--sink jsonl\|obsidian\|both] [--vault PATH] [--ignore-reads true\|false] [--channel stable\|beta]` | View or update storage and channel settings |
-| `sift recall [--last N] [--project P] [--host H] [--days D] [--json]` | Tail-read recent cross-agent memory events |
-| `sift digest [--date YYYY-MM-DD] [--json]` | Zero-token daily summary of recorded work |
-| `sift record --host H --tool T [--args A] [--status ok\|err]` | Record an event from shell hooks or scripts |
-| `sift install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--beta\|--stable] [--all]` | Install or update sift adapters via CLI |
-| `sift update [--check] [--status] [--force] [--channel stable\|beta] [--json]` | Check GitHub, inspect update status, or switch/update channels |
-| `sift uninstall [-y\|--yes]` (alias: `sift clean`) | Remove all sift files, adapters, and CLI wrapper |
+---
+
+## `install.sh` Options & Environment Variables
+
+| Flag | Env Variable | Purpose | Example |
+|------|-------------|---------|---------|
+| `--skip <hosts>` | `SIFT_SKIP_HOSTS` | Skip listed hosts | `./install.sh --skip openclaw,codex` |
+| `--only <hosts>` | `SIFT_ONLY_HOSTS` | Install only listed hosts | `./install.sh --only hermes` |
+| `--beta` / `--stable` | `SIFT_CHANNEL` | Choose `beta` or `stable` (default) | `./install.sh --beta` |
+| `-y, --yes` | — | Non-interactive mode (auto-installs all detected) | `./install.sh --yes` |
+| `—` | `SIFT_INCLUDE_HOSTS` | Force-include hosts not on `PATH` | `SIFT_INCLUDE_HOSTS="codex" ./install.sh` |
+| `—` | `SIFT_VERSION` | Override extension version tag | `SIFT_VERSION="0.1.0" ./clean.sh` |
+| `-v, --version` | — | Print installer version and exit | `./install.sh --version` |
+| `-h, --help` | — | Print installer help and exit | `./install.sh --help` |
+
+---
+
+## Uninstall
+
+Using the CLI:
+
+```bash
+sift uninstall
+```
+
+Or via `curl`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/clean.sh | bash
+```
+
+Removes `~/.sift/`, `~/.local/bin/sift`, `~/.hermes/plugins/sift/`, Antigravity IDE extension + `extensions.json` entry, and disables the Hermes plugin.
+
+---
+
+## For Developers
+
+### Local Setup & Tests
+
+```bash
+uv pip install -e .
+uv run python -m unittest discover -s tests -v
+```
 
 ### Compact `.jsonl` Event Schema
 
-Each line in `~/.sift/logs/YYYY-MM-DD.jsonl` uses short keys to minimize size:
+Each line in `~/.sift/logs/YYYY-MM-DD.jsonl` uses short keys:
 
 ```json
 {"t":1797128258,"h":"hermes","p":"sift","a":"edit_file","x":"sift_core.py","s":"ok"}
@@ -95,57 +183,18 @@ Each line in `~/.sift/logs/YYYY-MM-DD.jsonl` uses short keys to minimize size:
 - `h`: Host (`hermes`, `claude-code`, `codex`, `openclaw`, `vscode`)
 - `p`: Project name
 - `a`: Tool / action name
-- `x`: Concise target (file path or command, capped at `max_target_len`)
+- `x`: Redacted, length-capped target (file path or command)
 - `s`: Status (`ok` or `err`)
 
-### Sync to Your VPS
+### Adding a New Host
 
-Because `.jsonl` is append-only, `rsync` transfers only new lines:
-
-```bash
-rsync -az ~/.sift/logs/ user@your-vps:~/sift-logs/
-```
-
----
-
-## `install.sh` Options & Environment Variables
-
-| Flag | Env Variable | Purpose | Example |
-|------|-------------|---------|---------|
-| `--skip <hosts>` | `SIFT_SKIP_HOSTS` | Comma-separated hosts to skip | `./install.sh --skip openclaw,codex` |
-| `--only <hosts>` | `SIFT_ONLY_HOSTS` | Install only the listed hosts | `./install.sh --only hermes` |
-| `--beta` / `--stable` | `SIFT_CHANNEL` | Select beta (`beta`) or stable (`master`) channel | `curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/beta/install.sh \| bash -s -- --beta` |
-
-### Release Channels & Versioning
-
-- **Stable (`master` branch):** Uses `X.Y.Z` (e.g., `0.1.0`, `0.1.1`, `0.2.0`). Checks full `X.Y.Z` so end users receive both feature updates and patch/hotfix releases.
-- **Beta (`beta` branch):** Uses `X.Y.Z-beta.N` (e.g., `0.2.0-beta.1`, `0.2.0-beta.2`). Testers and developers get every pre-release build (`0.1.0 < 0.2.0-beta.1 < 0.2.0-beta.2 < 0.2.0`) before it graduates to `master`.
-| `-y, --yes` | — | Non-interactive mode (installs all detected) | `./install.sh --yes` |
-| `—` | `SIFT_INCLUDE_HOSTS` | Force-include hosts even if not in PATH | `SIFT_INCLUDE_HOSTS="codex" ./install.sh` |
-| `—` | `SIFT_VERSION` | Version tag for extension naming | `SIFT_VERSION="0.1.0" ./clean.sh` |
-| `-v, --version` | — | Print installer version and exit | `./install.sh --version` |
-| `-h, --help` | — | Print installer help and exit | `./install.sh --help` |
-
----
-
-## Uninstall / Clean
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/clean.sh | bash
-```
-
-Removes `~/.sift/`, `~/.hermes/plugins/sift/`, Antigravity IDE extension + `extensions.json` registration, and disables the Hermes plugin.
-
----
-
-## Development
-
-```bash
-uv run python -m unittest discover -s tests -v
-```
+1. Add `adapters/<host>/adapter.py` calling `sift_core.record_event(...)`
+2. Add a `HostSpec` entry to `HOST_REGISTRY` in `sift_cli.py`
+3. Add detection & install functions in `install.sh`
+4. Add unit/sandbox tests in `tests/`
 
 ---
 
 ## License
 
-MIT License — Copyright (c) Old Technologies
+MIT License — Copyright (c) 2026 Old Technologies ([LICENSE](LICENSE))
