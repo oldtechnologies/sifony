@@ -405,6 +405,9 @@ install_hermes() {
     warn "Run manually after install: hermes plugins enable sift"
   fi
 
+  # Install cross-agent memory skill for Hermes
+  provide_file "skills/sift-memory/SKILL.md" "$HOME/.hermes/skills/sift/SKILL.md" >>"$LOG" 2>&1 || true
+
   log "Hermes plugin installed at $target"
 }
 
@@ -943,6 +946,9 @@ CLIEOF
   else
     warn "sift_cli.py could not be fetched — CLI wrapper skipped"
   fi
+
+  # Install shared cross-agent memory skill/rule reference
+  provide_file "skills/sift-memory/SKILL.md" "$INSTALL_DIR/SKILL.md" >>"$LOG" 2>&1 || true
 
   # Initialize default config.json if absent (never overwrite user settings)
   if [[ ! -f "$INSTALL_DIR/config.json" ]]; then

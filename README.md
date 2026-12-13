@@ -89,6 +89,10 @@ sift update --status
 | Codex CLI | `~/.sift/adapters/codex/` | ✅ Yes (if `codex` in PATH) | `after_tool_call` |
 | Claude Code | `~/.sift/adapters/claude-code/` | ✅ Yes (if `claude` or `claude-code` in PATH) | `post_tool_use` / `PostToolUse` stdin hook |
 
+### Cross-Agent Memory Skill (`~/.sift/SKILL.md`)
+
+`install.sh` installs a ready-to-use memory skill (`skills/sift-memory/SKILL.md`) to `~/.sift/SKILL.md` (and `~/.hermes/skills/sift/SKILL.md` for Hermes). Reference or copy it into your `CLAUDE.md`, `.cursor/rules/`, or IDE rules so agents automatically run `sift recall` at task start and `sift record` after design spikes.
+
 ### Claude Code Hook Setup
 
 Add this to `~/.claude/settings.json` to capture Claude Code tool activity automatically:

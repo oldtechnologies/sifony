@@ -520,6 +520,7 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
         base_home / ".local" / "bin" / "sift",
         base_home / DEFAULT_INSTALL_DIR_NAME,
         base_home / ".hermes" / "plugins" / "sift",
+        base_home / ".hermes" / "skills" / "sift",
     ):
         if target.is_dir():
             shutil.rmtree(target, ignore_errors=True)

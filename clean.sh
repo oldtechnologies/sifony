@@ -112,13 +112,18 @@ else
   log "$INSTALL_DIR not found — skipping"
 fi
 
-# ── remove ~/.hermes/plugins/sift ───────────────────────────────
+# ── remove ~/.hermes/plugins/sift & skills/sift ─────────────────
 
 if [[ -d "$HERMES_PLUGIN_DIR" ]]; then
   rm -rf "$HERMES_PLUGIN_DIR"
   log "removed $HERMES_PLUGIN_DIR"
 else
   log "$HERMES_PLUGIN_DIR not found — skipping"
+fi
+
+if [[ -d "$HOME/.hermes/skills/sift" ]]; then
+  rm -rf "$HOME/.hermes/skills/sift"
+  log "removed $HOME/.hermes/skills/sift"
 fi
 
 # ── disable sift in Hermes (if enabled) ─────────────────────────

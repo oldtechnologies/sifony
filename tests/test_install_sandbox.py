@@ -88,6 +88,8 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertTrue((target / "sift_core.py").is_file())
         self.assertTrue((self.sandbox_home / ".sift" / "sift_core.py").is_file())
         self.assertTrue((self.sandbox_home / ".sift" / "sift_cli.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sift" / "SKILL.md").is_file())
+        self.assertTrue((self.sandbox_home / ".hermes" / "skills" / "sift" / "SKILL.md").is_file())
         cli_bin = self.sandbox_home / ".local" / "bin" / "sift"
         self.assertTrue(cli_bin.is_file())
         cli_res = _run_script(cli_bin, self.sandbox_home, args=["version"])
@@ -151,9 +153,10 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
     def test_clean_sh_removes_artifacts_and_extensions_json_entry(self) -> None:
         sift_dir = self.sandbox_home / ".sift"
         hermes_dir = self.sandbox_home / ".hermes" / "plugins" / "sift"
+        hermes_skill_dir = self.sandbox_home / ".hermes" / "skills" / "sift"
         ext_root = self.sandbox_home / ".antigravity-ide" / "extensions"
         ext_dir = ext_root / "oldtecky.sift-0.1.0-universal"
-        for d in (sift_dir, hermes_dir, ext_dir):
+        for d in (sift_dir, hermes_dir, hermes_skill_dir, ext_dir):
             d.mkdir(parents=True)
             (d / "dummy.txt").write_text("x", encoding="utf-8")
 
@@ -175,6 +178,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertFalse(cli_bin.exists())
         self.assertFalse(sift_dir.exists())
         self.assertFalse(hermes_dir.exists())
+        self.assertFalse(hermes_skill_dir.exists())
         self.assertFalse(ext_dir.exists())
 
         remaining = json.loads(ext_json.read_text(encoding="utf-8"))
