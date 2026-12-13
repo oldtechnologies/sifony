@@ -3,7 +3,7 @@
 # curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/clean.sh | bash
 set -uo pipefail
 
-VERSION="${SIFT_VERSION:-0.0.1}"
+VERSION="${SIFT_VERSION:-0.1.0}"
 INSTALL_DIR="$HOME/.sift"
 HERMES_PLUGIN_DIR="$HOME/.hermes/plugins/sift"
 LOG="$INSTALL_DIR/install.log"
@@ -60,12 +60,18 @@ echo "=========================================="
 # ── remove Antigravity IDE sift extension & registration ─────────
 
 antigravity_ext_root="$HOME/.antigravity-ide/extensions"
-antigravity_ext_dir="$antigravity_ext_root/oldtecky.sift-${VERSION}-universal"
-if [[ -d "$antigravity_ext_dir" ]]; then
-  rm -rf "$antigravity_ext_dir"
-  log "removed $antigravity_ext_dir"
-else
-  log "$antigravity_ext_dir not found — skipping"
+removed_antigravity=0
+if [[ -d "$antigravity_ext_root" ]]; then
+  for antigravity_ext_dir in "$antigravity_ext_root"/oldtecky.sift-*-universal; do
+    if [[ -d "$antigravity_ext_dir" ]]; then
+      rm -rf "$antigravity_ext_dir"
+      log "removed $antigravity_ext_dir"
+      removed_antigravity=1
+    fi
+  done
+fi
+if [[ "$removed_antigravity" -eq 0 ]]; then
+  log "$antigravity_ext_root/oldtecky.sift-*-universal not found — skipping"
 fi
 
 antigravity_ext_json="$antigravity_ext_root/extensions.json"

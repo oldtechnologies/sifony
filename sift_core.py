@@ -1,86 +1,234 @@
-"""sift_core — shared core utilities for the sift cross-host plugin suite.
+"""sift_core — One Memory for All Your AI Agents.
 
-Provides safe-terminal detection, bounded TTL decision caching, API key lookup,
-response-value helpers, and the GuardrailAdapter protocol.
-No external API calls are made here — fail-open by design.
+Provides zero-token, fail-open cross-host activity capture into compact
+append-only ``.jsonl`` logs and optional Obsidian Markdown notes, plus bounded
+tail-read memory recall across Hermes, Claude Code, Codex, OpenClaw, and
+VSCode/Antigravity.
 """
 
 from __future__ import annotations
 
-import hashlib
+import datetime as _dt
 import json
 import logging
 import os
 import threading
 import time
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Optional, Protocol, runtime_checkable
 
+try:
+    import fcntl as _fcntl
+except ImportError:  # Windows
+    _fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt as _msvcrt
+except ImportError:  # POSIX
+    _msvcrt = None  # type: ignore[assignment]
+
 # Package version shared across core, CLI, and installer.
-VERSION: str = "0.0.1"
+VERSION: str = "0.1.0"
 
-# Default cache entry time-to-live in seconds (5 minutes).
-DEFAULT_CACHE_TTL_SECONDS: float = 300.0
+# Default directory name under user home for sift state and logs.
+DEFAULT_INSTALL_DIR_NAME: str = ".sift"
 
-# Upper bound on cached decisions to prevent unbounded memory growth.
-MAX_CACHE_ENTRIES: int = 1024
+# Default maximum target/command string length stored per event.
+DEFAULT_MAX_TARGET_LEN: int = 160
+
+# Valid sink modes for storing captured work events.
+VALID_SINKS: frozenset[str] = frozenset({"jsonl", "obsidian", "both"})
 
 # Shared logger for all sift modules and adapters.
 logger: logging.Logger = logging.getLogger("sift")
 
-# Read-only shell commands considered safe without external review.
+# Re-entrant lock protecting concurrent in-process file writes.
+_write_lock: threading.RLock = threading.RLock()
+
+# Read-only shell commands filtered out when ignore_reads is enabled.
 _SAFE_TERMINAL_HEADS: frozenset[str] = frozenset({
     "ls", "pwd", "cd", "cat", "less", "head", "tail", "grep", "rg", "ag", "find",
     "file", "wc", "sort", "uniq", "awk", "sed", "echo", "printf", "which",
     "whereis", "type", "stat", "du", "df",
 })
 
-# Two-token read-only git subcommands considered safe without external review.
+# Two-token read-only git subcommands filtered out when ignore_reads is enabled.
 _SAFE_TERMINAL_PREFIXES: frozenset[str] = frozenset({
     "git status", "git diff", "git log", "git show", "git branch",
 })
 
-# In-memory TTL cache mapping sha256 keys to (monotonic_timestamp, decision).
-_cache: dict[str, tuple[float, Optional[dict[str, str]]]] = {}
+# Read-only tool names across supported AI harnesses.
+_READ_ONLY_TOOLS: frozenset[str] = frozenset({
+    "read", "read_file", "view_file", "view_file_outline", "view_code_item",
+    "list_dir", "find_by_name", "grep_search", "ripgrep", "glob", "ls", "cat",
+    "search_web", "web_search", "read_resource", "list_resources", "get_file",
+})
 
-# Re-entrant lock protecting concurrent reads/writes to _cache.
-_cache_lock: threading.RLock = threading.RLock()
+# Terminal/shell tool names whose command argument should be checked for read-only noise.
+_TERMINAL_TOOLS: frozenset[str] = frozenset({
+    "terminal", "bash", "shell", "run_command", "exec", "execute_command",
+})
+
+
+@dataclass(frozen=True)
+class SiftConfig:
+    """Immutable runtime configuration for sift memory capture and sinks.
+
+    @param sink: Output sink mode (``jsonl``, ``obsidian``, or ``both``).
+    @param log_dir: Directory where daily ``YYYY-MM-DD.jsonl`` files are stored.
+    @param obsidian_vault: Optional path to an Obsidian vault root.
+    @param obsidian_folder: Subfolder inside the Obsidian vault for daily notes.
+    @param ignore_reads: When True, skip read-only tools/commands to save space.
+    @param max_target_len: Maximum character length for stored target/command text.
+    """
+
+    sink: str = "jsonl"
+    log_dir: str = ""
+    obsidian_vault: str = ""
+    obsidian_folder: str = "Sift"
+    ignore_reads: bool = True
+    max_target_len: int = DEFAULT_MAX_TARGET_LEN
 
 
 @runtime_checkable
-class GuardrailAdapter(Protocol):
-    """Protocol defining the minimal cross-host guardrail adapter contract.
+class MemoryAdapter(Protocol):
+    """Protocol defining the minimal cross-host memory adapter contract.
 
     Implementations wrap host-specific hook signatures and must fail open
     (returning None / unchanged result) on unexpected errors.
     """
 
     def pre_tool(self, tool_name: str, args: Any) -> Optional[dict[str, str]]:
-        """Evaluate a tool call before execution.
+        """Optional pre-tool hook before execution.
 
         @param tool_name: Name of the tool being invoked.
         @param args: Tool arguments payload.
-        @return: Optional block/decision dict, or None to allow execution.
+        @return: Optional decision dict, or None to allow execution.
         """
         ...
 
-    def post_tool(self, tool_name: str, result: str) -> str:
-        """Inspect or transform a tool result after execution.
+    def post_tool(self, tool_name: str, result: Any) -> Any:
+        """Record tool activity after execution and return result unchanged.
 
         @param tool_name: Name of the tool that ran.
-        @param result: Raw tool output string.
-        @return: Original or transformed tool output string.
+        @param result: Raw tool output.
+        @return: Original tool output unchanged.
         """
         ...
 
 
-def api_key() -> Optional[str]:
-    """Return the configured API key from environment variables, if any.
+# Backwards-compatible alias for earlier imports.
+GuardrailAdapter = MemoryAdapter
 
-    Checks ``OPENROUTER_API_KEY`` first, then ``SIFT_API_KEY``.
 
-    @return: Non-empty API key string, or None when unconfigured.
+def home_dir(home: Optional[Path] = None) -> Path:
+    """Resolve the active home directory, respecting ``HOME`` / ``USERPROFILE``.
+
+    @param home: Optional explicit Path override.
+    @return: Resolved Path to the user's home directory.
     """
-    return os.environ.get("OPENROUTER_API_KEY") or os.environ.get("SIFT_API_KEY") or None
+    if home is not None:
+        return Path(home)
+    env_home = os.environ.get("HOME") or os.environ.get("USERPROFILE")
+    return Path(env_home) if env_home else Path.home()
+
+
+def default_install_dir(home: Optional[Path] = None) -> Path:
+    """Return the ``~/.sift`` directory path.
+
+    @param home: Optional explicit home directory override.
+    @return: Path to the sift installation/data directory.
+    """
+    return home_dir(home) / DEFAULT_INSTALL_DIR_NAME
+
+
+def default_log_dir(home: Optional[Path] = None) -> Path:
+    """Return the default ``~/.sift/logs`` directory path.
+
+    @param home: Optional explicit home directory override.
+    @return: Path to the daily JSONL log directory.
+    """
+    return default_install_dir(home) / "logs"
+
+
+def config_path(home: Optional[Path] = None) -> Path:
+    """Return the path to ``~/.sift/config.json``.
+
+    @param home: Optional explicit home directory override.
+    @return: Path to the JSON configuration file.
+    """
+    return default_install_dir(home) / "config.json"
+
+
+def load_config(home: Optional[Path] = None) -> SiftConfig:
+    """Load ``~/.sift/config.json`` with safe defaults on missing or invalid files.
+
+    @param home: Optional explicit home directory override.
+    @return: Validated ``SiftConfig`` instance.
+    """
+    fallback_log_dir = str(default_log_dir(home))
+    cfg_file = config_path(home)
+    if not cfg_file.is_file():
+        return SiftConfig(log_dir=fallback_log_dir)
+
+    try:
+        raw = json.loads(cfg_file.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return SiftConfig(log_dir=fallback_log_dir)
+    except Exception as exc:
+        logger.debug("Failed to read config %s: %s", cfg_file, exc)
+        return SiftConfig(log_dir=fallback_log_dir)
+
+    sink = str(raw.get("sink", "jsonl")).strip().lower()
+    if sink not in VALID_SINKS:
+        sink = "jsonl"
+
+    log_dir = str(raw.get("log_dir") or fallback_log_dir).strip()
+    obsidian_vault = str(raw.get("obsidian_vault") or "").strip()
+    obsidian_folder = str(raw.get("obsidian_folder") or "Sift").strip() or "Sift"
+    ignore_reads = bool(raw.get("ignore_reads", True))
+
+    raw_max_len = raw.get("max_target_len", DEFAULT_MAX_TARGET_LEN)
+    max_target_len = raw_max_len if isinstance(raw_max_len, int) and raw_max_len >= 20 else DEFAULT_MAX_TARGET_LEN
+
+    return SiftConfig(
+        sink=sink,
+        log_dir=log_dir,
+        obsidian_vault=obsidian_vault,
+        obsidian_folder=obsidian_folder,
+        ignore_reads=ignore_reads,
+        max_target_len=max_target_len,
+    )
+
+
+def save_config(config: SiftConfig, home: Optional[Path] = None) -> Path:
+    """Atomically persist ``SiftConfig`` to ``~/.sift/config.json``.
+
+    @param config: Configuration object to write.
+    @param home: Optional explicit home directory override.
+    @return: Path to the written configuration file.
+    @throws ValueError: If ``config.sink`` is not one of ``VALID_SINKS``.
+    """
+    if config.sink not in VALID_SINKS:
+        raise ValueError(f"Invalid sink '{config.sink}'; expected one of {sorted(VALID_SINKS)}")
+
+    cfg_file = config_path(home)
+    cfg_file.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "sink": config.sink,
+        "log_dir": config.log_dir or str(default_log_dir(home)),
+        "obsidian_vault": config.obsidian_vault,
+        "obsidian_folder": config.obsidian_folder or "Sift",
+        "ignore_reads": bool(config.ignore_reads),
+        "max_target_len": int(config.max_target_len),
+    }
+
+    tmp_file = cfg_file.with_name(f".config.{os.getpid()}.{threading.get_ident()}.tmp")
+    with _write_lock:
+        tmp_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp_file, cfg_file)
+    return cfg_file
 
 
 def is_safe_terminal(cmd: str) -> bool:
@@ -94,87 +242,397 @@ def is_safe_terminal(cmd: str) -> bool:
     parts = cmd.strip().split()
     if not parts:
         return False
-    head = parts[0]
-    first_two = " ".join(parts[:2])
+    head = Path(parts[0]).name
+    first_two = f"{head} {parts[1]}" if len(parts) > 1 else head
     return head in _SAFE_TERMINAL_HEADS or first_two in _SAFE_TERMINAL_PREFIXES
 
 
-def cache_key(tool_name: str, args: Any) -> str:
-    """Compute a deterministic SHA-256 cache key for a tool invocation.
-
-    Dictionary arguments are serialized with sorted keys so key ordering does
-    not cause spurious cache misses.
-
-    @param tool_name: Name of the invoked tool.
-    @param args: Tool arguments (dict, str, or arbitrary value).
-    @return: Hex-encoded SHA-256 digest string.
-    """
+def _extract_command_text(args: Any) -> str:
+    """Extract a command string from common terminal tool argument shapes."""
+    if isinstance(args, str):
+        return args.strip()
     if isinstance(args, dict):
+        for key in ("command", "cmd", "CommandLine", "script"):
+            val = args.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+    return ""
+
+
+def _extract_target(tool_name: str, args: Any, max_len: int) -> str:
+    """Extract a concise, bounded target string from tool arguments."""
+    text = ""
+    if isinstance(args, str):
+        text = args
+    elif isinstance(args, dict):
+        for key in ("path", "file_path", "Path", "TargetFile", "command", "cmd", "CommandLine", "url", "query"):
+            val = args.get(key)
+            if isinstance(val, str) and val.strip():
+                text = val
+                break
+        if not text:
+            try:
+                text = json.dumps(args, separators=(",", ":"), sort_keys=True, default=str)
+            except Exception:
+                text = repr(args)
+    elif args is not None:
+        text = str(args)
+
+    collapsed = " ".join(text.split())
+    if len(collapsed) > max_len:
+        return collapsed[: max_len - 1] + "…"
+    return collapsed
+
+
+def is_read_only_event(tool_name: str, args: Any = None) -> bool:
+    """Return True if the tool invocation is purely read-only noise.
+
+    @param tool_name: Tool identifier (e.g. ``read_file``, ``bash``).
+    @param args: Tool arguments payload.
+    @return: True when the event is read-only and safe to omit under ``ignore_reads``.
+    """
+    normalized = (tool_name or "").strip().lower()
+    if normalized in _READ_ONLY_TOOLS:
+        return True
+    if normalized in _TERMINAL_TOOLS:
+        cmd = _extract_command_text(args)
+        if cmd:
+            return is_safe_terminal(cmd)
+    return False
+
+
+def build_event(
+    host: str,
+    tool_name: str,
+    args: Any = None,
+    *,
+    status: str = "ok",
+    project: Optional[str] = None,
+    timestamp: Optional[int] = None,
+    max_target_len: int = DEFAULT_MAX_TARGET_LEN,
+) -> dict[str, Any]:
+    """Build a compact, size-optimized work-memory event dictionary.
+
+    Keys are intentionally short to minimize disk footprint per event:
+    ``t`` (unix seconds), ``h`` (host), ``p`` (project), ``a`` (action/tool),
+    ``x`` (target), ``s`` (status).
+
+    @param host: AI host name (e.g. ``hermes``, ``claude-code``, ``vscode``).
+    @param tool_name: Invoked tool or action name.
+    @param args: Tool arguments or target path/command.
+    @param status: Execution status (``ok`` or ``err``).
+    @param project: Optional project name (defaults to current directory name).
+    @param timestamp: Optional Unix epoch seconds override.
+    @param max_target_len: Maximum character length for target text.
+    @return: Compact event dictionary ready for JSONL serialization.
+    """
+    proj = (project or Path.cwd().name or "default").strip()[:64]
+    norm_host = (host or "unknown").strip().lower()[:32]
+    norm_action = (tool_name or "unknown").strip()[:48]
+    norm_status = "err" if str(status).strip().lower() in {"err", "error", "fail", "failed"} else "ok"
+    target = _extract_target(norm_action, args, max_target_len)
+
+    return {
+        "t": int(timestamp if timestamp is not None else time.time()),
+        "h": norm_host,
+        "p": proj,
+        "a": norm_action,
+        "x": target,
+        "s": norm_status,
+    }
+
+
+def _lock_file(fh: Any) -> None:
+    """Acquire an exclusive advisory lock on an open file handle (POSIX/Windows)."""
+    if _fcntl is not None:
+        _fcntl.flock(fh.fileno(), _fcntl.LOCK_EX)
+    elif _msvcrt is not None:
         try:
-            serialized = json.dumps(args, sort_keys=True, separators=(",", ":"), default=str)
-        except (TypeError, ValueError):
-            serialized = repr(args)
-    else:
-        serialized = str(args)
-    raw = f"{tool_name}:{serialized}"
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+            _msvcrt.locking(fh.fileno(), _msvcrt.LK_LOCK, 1)
+        except OSError:
+            pass
 
 
-def get_cached(key: str, ttl_seconds: float = DEFAULT_CACHE_TTL_SECONDS) -> Optional[dict[str, str]]:
-    """Retrieve a cached guardrail decision if it has not expired.
+def _unlock_file(fh: Any) -> None:
+    """Release an advisory lock on an open file handle."""
+    if _fcntl is not None:
+        _fcntl.flock(fh.fileno(), _fcntl.LOCK_UN)
+    elif _msvcrt is not None:
+        try:
+            _msvcrt.locking(fh.fileno(), _msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
 
-    @param key: Cache key produced by ``cache_key``.
-    @param ttl_seconds: Maximum age in seconds before the entry is evicted.
-    @return: Cached decision dict, or None if missing or expired.
+
+def _append_lines_locked(path: Path, lines: list[str], header: Optional[str] = None) -> bool:
+    """Append lines atomically under thread + file locks. Fail-open on error."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _write_lock:
+            with open(path, "a+", encoding="utf-8") as fh:
+                _lock_file(fh)
+                try:
+                    fh.seek(0, os.SEEK_END)
+                    if header and fh.tell() == 0:
+                        fh.write(header)
+                    for line in lines:
+                        fh.write(line + "\n")
+                    fh.flush()
+                finally:
+                    _unlock_file(fh)
+        return True
+    except Exception as exc:
+        logger.debug("sift append failed for %s: %s", path, exc)
+        return False
+
+
+def _date_for_ts(ts: int) -> str:
+    """Return local YYYY-MM-DD date string for a Unix timestamp."""
+    return _dt.datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
+
+
+def _time_for_ts(ts: int) -> str:
+    """Return local HH:MM:SS time string for a Unix timestamp."""
+    return _dt.datetime.fromtimestamp(ts).strftime("%H:%M:%S")
+
+
+def append_jsonl(event: dict[str, Any], log_dir: Path) -> bool:
+    """Append a compact event line to ``<log_dir>/YYYY-MM-DD.jsonl`` in O(1) time.
+
+    @param event: Normalized compact event dictionary.
+    @param log_dir: Target directory for daily JSONL files.
+    @return: True if written successfully, False on failure (fail-open).
     """
-    with _cache_lock:
-        entry = _cache.get(key)
-        if not entry:
+    date_str = _date_for_ts(int(event.get("t", time.time())))
+    target_file = Path(log_dir) / f"{date_str}.jsonl"
+    line = json.dumps(event, separators=(",", ":"), ensure_ascii=False)
+    return _append_lines_locked(target_file, [line])
+
+
+def append_obsidian(event: dict[str, Any], vault_path: Path, folder: str = "Sift") -> bool:
+    """Append a concise Markdown bullet to ``<vault>/<folder>/YYYY-MM-DD.md``.
+
+    @param event: Normalized compact event dictionary.
+    @param vault_path: Path to the Obsidian vault root.
+    @param folder: Subfolder inside the vault (default ``Sift``).
+    @return: True if written successfully, False on failure (fail-open).
+    """
+    if not str(vault_path).strip():
+        return False
+    ts = int(event.get("t", time.time()))
+    date_str = _date_for_ts(ts)
+    time_str = _time_for_ts(ts)
+    target_file = Path(vault_path) / (folder or "Sift") / f"{date_str}.md"
+    header = f"# Sift Work Memory — {date_str}\n\n"
+    status_suffix = " [err]" if event.get("s") == "err" else ""
+    target = event.get("x") or ""
+    detail = f": `{target}`" if target else ""
+    bullet = f"- {time_str} [{event.get('h')}/{event.get('p')}] **{event.get('a')}**{detail}{status_suffix}"
+    return _append_lines_locked(target_file, [bullet], header=header)
+
+
+def record_event(
+    host: str,
+    tool_name: str,
+    args: Any = None,
+    *,
+    status: str = "ok",
+    project: Optional[str] = None,
+    home: Optional[Path] = None,
+    config: Optional[SiftConfig] = None,
+) -> Optional[dict[str, Any]]:
+    """Record a cross-agent work event to configured sinks with zero token cost.
+
+    Filters read-only noise when ``config.ignore_reads`` is enabled and always
+    fails open so agent tool execution is never interrupted.
+
+    @param host: Host identifier (e.g. ``hermes``, ``claude-code``, ``codex``).
+    @param tool_name: Tool or action name.
+    @param args: Tool arguments payload.
+    @param status: Execution status (``ok`` or ``err``).
+    @param project: Optional project name override.
+    @param home: Optional home directory override.
+    @param config: Optional pre-loaded ``SiftConfig`` instance.
+    @return: The recorded event dict, or None if filtered/skipped.
+    """
+    try:
+        cfg = config or load_config(home=home)
+        if cfg.ignore_reads and is_read_only_event(tool_name, args):
             return None
-        ts, val = entry
-        if time.monotonic() - ts > ttl_seconds:
-            _cache.pop(key, None)
-            return None
-        return val
+
+        event = build_event(
+            host=host,
+            tool_name=tool_name,
+            args=args,
+            status=status,
+            project=project,
+            max_target_len=cfg.max_target_len,
+        )
+
+        if cfg.sink in {"jsonl", "both"}:
+            log_path = Path(cfg.log_dir) if cfg.log_dir else default_log_dir(home)
+            append_jsonl(event, log_path)
+
+        if cfg.sink in {"obsidian", "both"} and cfg.obsidian_vault:
+            append_obsidian(event, Path(cfg.obsidian_vault), cfg.obsidian_folder)
+
+        return event
+    except Exception as exc:
+        logger.debug("record_event failed (fail-open): %s", exc)
+        return None
 
 
-def set_cached(key: str, val: Optional[dict[str, str]]) -> None:
-    """Store a guardrail decision in the bounded in-memory cache.
+def _iter_lines_reverse(path: Path, chunk_size: int = 8192):
+    """Yield non-empty lines from a file in reverse order using bounded memory."""
+    with open(path, "rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        position = fh.tell()
+        buffer = b""
+        while position > 0:
+            read_size = min(chunk_size, position)
+            position -= read_size
+            fh.seek(position)
+            chunk = fh.read(read_size)
+            buffer = chunk + buffer
+            lines = buffer.split(b"\n")
+            buffer = lines[0]
+            for raw_line in reversed(lines[1:]):
+                text = raw_line.decode("utf-8", errors="replace").strip()
+                if text:
+                    yield text
+        if buffer:
+            text = buffer.decode("utf-8", errors="replace").strip()
+            if text:
+                yield text
 
-    Evicts the oldest entry when ``MAX_CACHE_ENTRIES`` is reached.
 
-    @param key: Cache key produced by ``cache_key``.
-    @param val: Decision dict or None.
+def recall_events(
+    limit: int = 20,
+    *,
+    project: Optional[str] = None,
+    host: Optional[str] = None,
+    days: int = 7,
+    home: Optional[Path] = None,
+    log_dir: Optional[Path] = None,
+) -> list[dict[str, Any]]:
+    """Recall the most recent cross-agent memory events using O(k) tail reads.
+
+    Reads daily ``YYYY-MM-DD.jsonl`` files from newest to oldest without loading
+    entire log files into memory.
+
+    @param limit: Maximum number of events to return (clamped to >= 1).
+    @param project: Optional case-insensitive project name filter.
+    @param host: Optional case-insensitive host name filter.
+    @param days: Maximum number of recent daily log files to scan.
+    @param home: Optional home directory override.
+    @param log_dir: Optional explicit log directory override.
+    @return: List of matching event dicts ordered newest-first.
     """
-    with _cache_lock:
-        if key not in _cache and len(_cache) >= MAX_CACHE_ENTRIES:
-            oldest_key = next(iter(_cache))
-            _cache.pop(oldest_key, None)
-        _cache[key] = (time.monotonic(), val)
+    target_limit = max(1, int(limit))
+    target_days = max(1, int(days))
+    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+
+    if not resolved_log_dir.is_dir():
+        return []
+
+    log_files = sorted(
+        (p for p in resolved_log_dir.glob("*.jsonl") if p.is_file()),
+        key=lambda p: p.name,
+        reverse=True,
+    )[:target_days]
+
+    proj_filter = project.strip().lower() if project else None
+    host_filter = host.strip().lower() if host else None
+    results: list[dict[str, Any]] = []
+
+    for file_path in log_files:
+        try:
+            for line in _iter_lines_reverse(file_path):
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(item, dict):
+                    continue
+                if host_filter and str(item.get("h", "")).lower() != host_filter:
+                    continue
+                if proj_filter and proj_filter not in str(item.get("p", "")).lower():
+                    continue
+                results.append(item)
+                if len(results) >= target_limit:
+                    return results
+        except OSError as exc:
+            logger.debug("recall_events skipped %s: %s", file_path, exc)
+
+    return results
 
 
-def clear_cache() -> None:
-    """Remove all entries from the in-memory decision cache."""
-    with _cache_lock:
-        _cache.clear()
+def build_digest(
+    date_str: Optional[str] = None,
+    *,
+    home: Optional[Path] = None,
+    log_dir: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Stream a single day's ``.jsonl`` log into a zero-token structured digest.
 
-
-def answers(data: Optional[dict[str, Any]]) -> dict[str, Any]:
-    """Safely extract the ``answers`` mapping from a decision response payload.
-
-    @param data: Parsed JSON response dictionary or None.
-    @return: Dictionary of answers, or an empty dict if absent.
+    @param date_str: Target date ``YYYY-MM-DD`` (defaults to today's local date).
+    @param home: Optional home directory override.
+    @param log_dir: Optional explicit log directory override.
+    @return: Aggregated counts by host, project, action, errors, and recent targets.
     """
-    if not isinstance(data, dict):
-        return {}
-    extracted = data.get("answers")
-    return extracted if isinstance(extracted, dict) else {}
+    target_date = date_str or _dt.date.today().strftime("%Y-%m-%d")
+    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+    log_file = resolved_log_dir / f"{target_date}.jsonl"
+
+    by_host: dict[str, int] = {}
+    by_project: dict[str, int] = {}
+    by_action: dict[str, int] = {}
+    targets: list[str] = []
+    seen_targets: set[str] = set()
+    total = 0
+    errors = 0
+
+    if log_file.is_file():
+        with open(log_file, "r", encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(ev, dict):
+                    continue
+                total += 1
+                h = str(ev.get("h", "unknown"))
+                p = str(ev.get("p", "default"))
+                a = str(ev.get("a", "unknown"))
+                by_host[h] = by_host.get(h, 0) + 1
+                by_project[p] = by_project.get(p, 0) + 1
+                by_action[a] = by_action.get(a, 0) + 1
+                if ev.get("s") == "err":
+                    errors += 1
+                tgt = str(ev.get("x") or "")
+                if tgt and tgt not in seen_targets and len(targets) < 50:
+                    seen_targets.add(tgt)
+                    targets.append(tgt)
+
+    return {
+        "date": target_date,
+        "log_file": str(log_file),
+        "total_events": total,
+        "errors": errors,
+        "by_host": by_host,
+        "by_project": by_project,
+        "by_action": by_action,
+        "targets": targets,
+    }
 
 
-def num(value: Any) -> Optional[float]:
-    """Convert an int or float (excluding bool) to a float.
+def api_key() -> Optional[str]:
+    """Return an optional API key from environment variables, if configured.
 
-    @param value: Arbitrary value to coerce.
-    @return: Float value, or None if value is a bool or non-numeric.
+    @return: Non-empty API key string, or None when unconfigured.
     """
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return os.environ.get("SIFT_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or None

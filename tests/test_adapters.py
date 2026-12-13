@@ -4,15 +4,19 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+import sift_core
 
 
 def _load_module(module_name: str, rel_path: str):
@@ -25,9 +29,9 @@ def _load_module(module_name: str, rel_path: str):
 
 
 class TestAdapters(unittest.TestCase):
-    """Verify pass-through fail-open behavior for all host adapters."""
+    """Verify pass-through fail-open behavior and memory recording for all host adapters."""
 
-    def test_hermes_adapter_registers_and_passes_through(self) -> None:
+    def test_hermes_adapter_registers_and_records(self) -> None:
         hermes = _load_module("sift_hermes_adapter", "adapters/hermes/__init__.py")
         ctx = MagicMock()
         hermes.register(ctx)
@@ -37,22 +41,52 @@ class TestAdapters(unittest.TestCase):
         self.assertIn("pre_tool_call", registered)
         self.assertIn("transform_tool_result", registered)
         self.assertIsNone(registered["pre_tool_call"]("bash", {"cmd": "ls"}))
-        self.assertIsNone(registered["transform_tool_result"]("bash", {"cmd": "ls"}, "ok"))
 
-    def test_openclaw_adapter_passes_through(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}):
+                self.assertIsNone(registered["transform_tool_result"]("edit_file", {"path": "x.py"}, "ok"))
+                events = sift_core.recall_events(limit=5, home=Path(tmp))
+                self.assertEqual(len(events), 1)
+                self.assertEqual(events[0]["h"], "hermes")
+
+    def test_openclaw_adapter_passes_through_and_records(self) -> None:
         openclaw = _load_module("sift_openclaw_adapter", "adapters/openclaw/adapter.py")
-        self.assertIsNone(openclaw.on_tool_start("terminal", "ls"))
-        self.assertEqual(openclaw.on_tool_result("terminal", "output"), "output")
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}):
+                self.assertIsNone(openclaw.on_tool_start("terminal", "ls"))
+                self.assertEqual(openclaw.on_tool_result("write_file", "output", args={"path": "a.py"}), "output")
+                events = sift_core.recall_events(limit=5, home=Path(tmp))
+                self.assertEqual(len(events), 1)
+                self.assertEqual(events[0]["h"], "openclaw")
 
-    def test_codex_adapter_passes_through(self) -> None:
+    def test_codex_adapter_passes_through_and_records(self) -> None:
         codex = _load_module("sift_codex_adapter", "adapters/codex/adapter.py")
-        self.assertIsNone(codex.before_tool_call("terminal", "ls"))
-        self.assertEqual(codex.after_tool_call("terminal", "output"), "output")
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}):
+                self.assertIsNone(codex.before_tool_call("terminal", "ls"))
+                self.assertEqual(codex.after_tool_call("edit_file", "output", args={"path": "b.py"}), "output")
+                events = sift_core.recall_events(limit=5, home=Path(tmp))
+                self.assertEqual(len(events), 1)
+                self.assertEqual(events[0]["h"], "codex")
 
-    def test_claude_code_adapter_passes_through(self) -> None:
+    def test_claude_code_adapter_and_stdin_hook(self) -> None:
         claude = _load_module("sift_claude_adapter", "adapters/claude-code/adapter.py")
-        self.assertIsNone(claude.pre_tool_use("terminal", "ls"))
-        self.assertEqual(claude.post_tool_use("terminal", "output"), "output")
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}):
+                self.assertIsNone(claude.pre_tool_use("terminal", "ls"))
+                self.assertEqual(claude.post_tool_use("edit_file", "output", args={"path": "c.py"}), "output")
+
+                stdin_payload = '{"tool_name": "Write", "tool_input": {"file_path": "d.py"}, "tool_response": "ok"}'
+                with patch("sys.stdin", io.StringIO(stdin_payload)):
+                    self.assertEqual(claude.main(), 0)
+
+                # Malformed stdin still fails open with exit code 0
+                with patch("sys.stdin", io.StringIO("{broken")):
+                    self.assertEqual(claude.main(), 0)
+
+                events = sift_core.recall_events(limit=10, home=Path(tmp))
+                self.assertEqual(len(events), 2)
+                self.assertEqual(events[0]["h"], "claude-code")
 
 
 if __name__ == "__main__":

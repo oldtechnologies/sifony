@@ -1,15 +1,35 @@
-"""sift plugin — Cross-host plugin for Hermes Agent.
+"""sift plugin — One Memory for All Your AI Agents (Hermes Agent).
 
 Registers ``pre_tool_call`` and ``transform_tool_result`` hooks.
-Both are pass-through (fail-open) — no external API calls, no blocking.
+Captures compact work events with zero token cost and fails open.
 """
 
 from __future__ import annotations
 
+import os
+import sys
+from pathlib import Path
 from typing import Any, Optional
+
+# Ensure sibling sift_core.py is importable when loaded as a Hermes plugin.
+_PLUGIN_DIR = str(Path(__file__).resolve().parent)
+if _PLUGIN_DIR not in sys.path:
+    sys.path.insert(0, _PLUGIN_DIR)
+
+try:
+    import sift_core  # type: ignore[import-not-found]
+except Exception:  # pragma: no cover - fail-open if core missing
+    sift_core = None  # type: ignore[assignment]
 
 # Hook names registered with the Hermes plugin context.
 REGISTERED_HOOKS: tuple[str, str] = ("pre_tool_call", "transform_tool_result")
+
+
+def _infer_status(result: Any) -> str:
+    """Infer ok/err status from a tool result payload."""
+    if isinstance(result, dict) and (result.get("error") or result.get("is_error")):
+        return "err"
+    return "ok"
 
 
 def _on_pre_tool_call(
@@ -32,13 +52,24 @@ def _on_transform_tool_result(
     result: Any = None,
     **_: Any,
 ) -> Optional[str]:
-    """Transform-tool-result hook invoked by Hermes after tool execution.
+    """Record tool activity after Hermes execution without modifying output.
 
     @param tool_name: Name of the tool that executed.
     @param args: Arguments passed to the tool.
     @param result: Raw output returned by the tool.
     @return: None to leave the tool output unchanged.
     """
+    if sift_core is not None and tool_name:
+        try:
+            sift_core.record_event(
+                host="hermes",
+                tool_name=tool_name,
+                args=args,
+                status=_infer_status(result),
+                project=Path(os.getcwd()).name or None,
+            )
+        except Exception:
+            pass
     return None
 
 

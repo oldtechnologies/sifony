@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sift-guard"
-version = "0.0.1"
-description = "Cross-tool AI guardrails (pre_tool_call + transform_tool_result) — fail-open by design"
+version = "0.1.0"
+description = "One Memory for All Your AI Agents — zero-token cross-host work collector"
 readme = "README.md"
 requires-python = ">=3.8"
 authors = [{ name = "Old Technologies" }]

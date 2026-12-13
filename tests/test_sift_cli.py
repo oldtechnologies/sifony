@@ -48,6 +48,7 @@ class TestSiftCli(unittest.TestCase):
             self.assertTrue(payload["core_installed"])
             self.assertTrue(payload["adapters_installed"]["hermes"])
             self.assertFalse(payload["adapters_installed"]["codex"])
+            self.assertEqual(payload["config"]["sink"], "jsonl")
 
     def test_doctor_passes_when_required_tools_present(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -68,29 +69,44 @@ class TestSiftCli(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("[FAIL] curl_or_wget", buf.getvalue())
 
-    def test_check_safe_and_unsafe_terminal(self) -> None:
-        buf_safe = io.StringIO()
-        with redirect_stdout(buf_safe):
-            rc_safe = sift_cli.main(["check", "bash", "ls", "-la", "--json"])
-        self.assertEqual(rc_safe, 0)
-        safe_data = json.loads(buf_safe.getvalue())
-        self.assertEqual(safe_data["decision"], "allow")
-        self.assertTrue(safe_data["safe_terminal"])
+    def test_config_record_recall_and_digest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            vault = home / "ObsidianVault"
+            vault.mkdir()
+            with patch.dict(os.environ, {"HOME": str(home)}):
+                cfg_buf = io.StringIO()
+                with redirect_stdout(cfg_buf):
+                    rc_cfg = sift_cli.main([
+                        "config", "--sink", "both", "--vault", str(vault), "--ignore-reads", "true", "--json",
+                    ])
+                self.assertEqual(rc_cfg, 0)
+                cfg_data = json.loads(cfg_buf.getvalue())
+                self.assertEqual(cfg_data["sink"], "both")
 
-        buf_unsafe = io.StringIO()
-        with redirect_stdout(buf_unsafe):
-            rc_unsafe = sift_cli.main(["check", "bash", "rm", "-rf", "/", "--json"])
-        self.assertEqual(rc_unsafe, 0)
-        unsafe_data = json.loads(buf_unsafe.getvalue())
-        self.assertEqual(unsafe_data["decision"], "review")
-        self.assertFalse(unsafe_data["safe_terminal"])
+                rec_buf = io.StringIO()
+                with redirect_stdout(rec_buf):
+                    rc_rec = sift_cli.main([
+                        "record", "--host", "hermes", "--tool", "edit_file", "--args", "README.md", "--project", "sift", "--json",
+                    ])
+                self.assertEqual(rc_rec, 0)
+                self.assertTrue(json.loads(rec_buf.getvalue())["recorded"])
 
-    def test_check_non_terminal_tool(self) -> None:
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = sift_cli.main(["check", "read_file", "README.md"])
-        self.assertEqual(rc, 0)
-        self.assertIn("decision=allow", buf.getvalue())
+                recall_buf = io.StringIO()
+                with redirect_stdout(recall_buf):
+                    rc_recall = sift_cli.main(["recall", "--last", "5", "--project", "sift", "--json"])
+                self.assertEqual(rc_recall, 0)
+                recalled = json.loads(recall_buf.getvalue())
+                self.assertEqual(recalled["count"], 1)
+                self.assertEqual(recalled["events"][0]["x"], "README.md")
+
+                digest_buf = io.StringIO()
+                with redirect_stdout(digest_buf):
+                    rc_digest = sift_cli.main(["digest", "--json"])
+                self.assertEqual(rc_digest, 0)
+                digest_data = json.loads(digest_buf.getvalue())
+                self.assertEqual(digest_data["total_events"], 1)
+                self.assertEqual(digest_data["by_host"], {"hermes": 1})
 
 
 if __name__ == "__main__":

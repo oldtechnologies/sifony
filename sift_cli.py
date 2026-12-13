@@ -1,17 +1,18 @@
-"""sift_cli — command-line interface for inspecting and verifying sift.
+"""sift_cli — CLI for Sift (One Memory for All Your AI Agents).
 
-Provides ``status``, ``doctor``, ``check``, and ``version`` subcommands
-for local diagnostics without making external network calls.
+Provides ``version``, ``status``, ``doctor``, ``config``, ``recall``,
+``digest``, and ``record`` subcommands with zero external API calls.
 """
 
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import datetime as _dt
 import json
 import os
 import shutil
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -20,7 +21,7 @@ import sift_core
 # Default directory where sift adapters and logs are installed.
 DEFAULT_INSTALL_DIR_NAME: str = ".sift"
 
-# Expected host adapter directories relative to ~/.sift/adapters/.
+# Expected host adapter paths relative to ~/.sift/.
 HOST_ADAPTER_PATHS: dict[str, str] = {
     "openclaw": "adapters/openclaw/adapter.py",
     "codex": "adapters/codex/adapter.py",
@@ -30,18 +31,18 @@ HOST_ADAPTER_PATHS: dict[str, str] = {
 
 
 def _home_dir() -> Path:
-    """Resolve the current user's home directory, respecting ``HOME`` overrides.
+    """Resolve the current user's home directory, respecting ``HOME`` / ``USERPROFILE``.
 
     @return: Path object pointing to the active home directory.
     """
-    return Path(os.environ.get("HOME") or Path.home())
+    return sift_core.home_dir()
 
 
 def collect_status(home: Optional[Path] = None) -> dict[str, Any]:
-    """Collect installation status for sift core, hosts, and adapters.
+    """Collect installation status for sift core, hosts, adapters, and config.
 
     @param home: Optional home directory override (defaults to user home).
-    @return: Dictionary summarizing version, install paths, and detected hosts.
+    @return: Dictionary summarizing version, install paths, config, and detected hosts.
     """
     base_home = home or _home_dir()
     install_dir = base_home / DEFAULT_INSTALL_DIR_NAME
@@ -70,10 +71,12 @@ def collect_status(home: Optional[Path] = None) -> dict[str, Any]:
     adapters_installed["hermes"] = (hermes_dir / "__init__.py").is_file()
     adapters_installed["antigravity_extension"] = (antigravity_ext / "package.json").is_file()
 
+    cfg = sift_core.load_config(home=base_home)
     return {
         "version": sift_core.VERSION,
         "install_dir": str(install_dir),
         "core_installed": (install_dir / "sift_core.py").is_file(),
+        "config": asdict(cfg),
         "hosts_detected": hosts_detected,
         "adapters_installed": adapters_installed,
     }
@@ -86,6 +89,8 @@ def run_doctor(home: Optional[Path] = None) -> dict[str, Any]:
     @return: Dictionary containing individual check results and overall ``ok`` boolean.
     """
     status = collect_status(home=home)
+    cfg = sift_core.load_config(home=home)
+    vault_ok = bool(cfg.obsidian_vault and Path(cfg.obsidian_vault).is_dir())
     checks: dict[str, dict[str, Any]] = {
         "python3": {
             "ok": sys.version_info >= (3, 8),
@@ -100,10 +105,10 @@ def run_doctor(home: Optional[Path] = None) -> dict[str, Any]:
             "detail": shutil.which("unzip") or "missing (needed for VSCode extension)",
             "optional": True,
         },
-        "httpx": {
-            "ok": importlib.util.find_spec("httpx") is not None,
-            "detail": "installed" if importlib.util.find_spec("httpx") is not None else "not installed (fail-open)",
-            "optional": True,
+        "obsidian_vault": {
+            "ok": vault_ok if cfg.sink in {"obsidian", "both"} else True,
+            "detail": cfg.obsidian_vault if cfg.obsidian_vault else "not configured (jsonl mode)",
+            "optional": cfg.sink == "jsonl",
         },
     }
 
@@ -117,26 +122,14 @@ def run_doctor(home: Optional[Path] = None) -> dict[str, Any]:
     }
 
 
-def evaluate_tool_check(tool_name: str, args_text: str) -> dict[str, Any]:
-    """Evaluate a tool call locally using ``sift_core`` fail-open heuristics.
-
-    @param tool_name: Name of the tool (e.g. ``terminal``, ``bash``).
-    @param args_text: Command or argument string to evaluate.
-    @return: Structured evaluation result with cache key and safety classification.
-    """
-    normalized = tool_name.strip().lower()
-    terminal_tools = {"terminal", "bash", "shell", "run_command", "exec"}
-    is_terminal = normalized in terminal_tools
-    safe = sift_core.is_safe_terminal(args_text) if is_terminal else None
-
-    return {
-        "tool": tool_name,
-        "args": args_text,
-        "is_terminal": is_terminal,
-        "safe_terminal": safe,
-        "decision": "allow" if (safe is True or not is_terminal) else "review",
-        "cache_key": sift_core.cache_key(tool_name, args_text),
-    }
+def _parse_bool(raw: str) -> bool:
+    """Parse common boolean flag strings."""
+    val = raw.strip().lower()
+    if val in {"1", "true", "yes", "on"}:
+        return True
+    if val in {"0", "false", "no", "off"}:
+        return False
+    raise argparse.ArgumentTypeError(f"Expected boolean value, got '{raw}'")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -146,22 +139,43 @@ def build_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="sift",
-        description="Sift — Cross-Host AI Guardrail CLI",
+        description="Sift — One Memory for All Your AI Agents",
     )
     subparsers = parser.add_subparsers(dest="command")
 
     subparsers.add_parser("version", help="Print the sift version.")
 
-    status_parser = subparsers.add_parser("status", help="Show detected hosts and installed adapters.")
+    status_parser = subparsers.add_parser("status", help="Show detected hosts, config, and installed adapters.")
     status_parser.add_argument("--json", action="store_true", help="Output status as JSON.")
 
     doctor_parser = subparsers.add_parser("doctor", help="Verify local dependencies and installation health.")
     doctor_parser.add_argument("--json", action="store_true", help="Output diagnostics as JSON.")
 
-    check_parser = subparsers.add_parser("check", help="Evaluate a tool call locally (fail-open dry run).")
-    check_parser.add_argument("--json", action="store_true", help="Output evaluation as JSON.")
-    check_parser.add_argument("tool_name", help="Tool name (e.g., terminal, bash, read_file).")
-    check_parser.add_argument("args", nargs=argparse.REMAINDER, help="Command or argument string.")
+    cfg_parser = subparsers.add_parser("config", help="View or update sift sink and memory settings.")
+    cfg_parser.add_argument("--sink", choices=sorted(sift_core.VALID_SINKS), help="Storage sink: jsonl, obsidian, or both.")
+    cfg_parser.add_argument("--vault", help="Path to Obsidian vault directory.")
+    cfg_parser.add_argument("--folder", help="Subfolder inside Obsidian vault (default: Sift).")
+    cfg_parser.add_argument("--ignore-reads", type=_parse_bool, help="Skip read-only tools/commands (true/false).")
+    cfg_parser.add_argument("--json", action="store_true", help="Output config as JSON.")
+
+    recall_parser = subparsers.add_parser("recall", help="Recall recent cross-agent memory events.")
+    recall_parser.add_argument("--last", type=int, default=20, help="Number of recent events to return (default: 20).")
+    recall_parser.add_argument("--project", help="Filter by project name substring.")
+    recall_parser.add_argument("--host", help="Filter by host (hermes, claude-code, codex, openclaw, vscode).")
+    recall_parser.add_argument("--days", type=int, default=7, help="Number of daily log files to scan (default: 7).")
+    recall_parser.add_argument("--json", action="store_true", help="Output recalled events as JSON.")
+
+    digest_parser = subparsers.add_parser("digest", help="Show a zero-token daily summary of recorded work.")
+    digest_parser.add_argument("--date", help="Date in YYYY-MM-DD format (default: today).")
+    digest_parser.add_argument("--json", action="store_true", help="Output digest as JSON.")
+
+    rec_parser = subparsers.add_parser("record", help="Record a tool event into sift memory (for hooks/scripts).")
+    rec_parser.add_argument("--host", required=True, help="Host name (e.g. claude-code, codex, hermes).")
+    rec_parser.add_argument("--tool", required=True, help="Tool or action name.")
+    rec_parser.add_argument("--args", default="", help="Target file, command, or JSON arguments.")
+    rec_parser.add_argument("--project", default=None, help="Project name override.")
+    rec_parser.add_argument("--status", default="ok", choices=["ok", "err"], help="Execution status.")
+    rec_parser.add_argument("--json", action="store_true", help="Output recorded event as JSON.")
 
     return parser
 
@@ -186,6 +200,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         else:
             print(f"sift {status['version']} ({status['install_dir']})")
             print(f"Core installed: {'yes' if status['core_installed'] else 'no'}")
+            print(f"Sink: {status['config']['sink']} (log_dir={status['config']['log_dir']})")
             print("Detected hosts:")
             for host, found in status["hosts_detected"].items():
                 print(f"  - {host}: {'yes' if found else 'no'}")
@@ -204,20 +219,74 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 print(f"[{mark}] {name}: {info['detail']}")
         return 0 if report["ok"] else 1
 
-    if args.command == "check":
-        raw_args = list(args.args)
-        emit_json = bool(args.json)
-        if "--json" in raw_args:
-            emit_json = True
-            raw_args = [item for item in raw_args if item != "--json"]
-        if raw_args and raw_args[0] == "--":
-            raw_args = raw_args[1:]
-        args_text = " ".join(raw_args)
-        result = evaluate_tool_check(args.tool_name, args_text)
-        if emit_json:
-            print(json.dumps(result, indent=2))
+    if args.command == "config":
+        current = sift_core.load_config()
+        changed = any(
+            v is not None for v in (args.sink, args.vault, args.folder, args.ignore_reads)
+        )
+        if changed:
+            updated = sift_core.SiftConfig(
+                sink=args.sink if args.sink is not None else current.sink,
+                log_dir=current.log_dir,
+                obsidian_vault=args.vault if args.vault is not None else current.obsidian_vault,
+                obsidian_folder=args.folder if args.folder is not None else current.obsidian_folder,
+                ignore_reads=args.ignore_reads if args.ignore_reads is not None else current.ignore_reads,
+                max_target_len=current.max_target_len,
+            )
+            sift_core.save_config(updated)
+            current = updated
+
+        if args.json:
+            print(json.dumps(asdict(current), indent=2))
         else:
-            print(f"tool={result['tool']} decision={result['decision']} safe_terminal={result['safe_terminal']}")
+            for k, v in asdict(current).items():
+                print(f"{k}: {v}")
+        return 0
+
+    if args.command == "recall":
+        events = sift_core.recall_events(
+            limit=args.last,
+            project=args.project,
+            host=args.host,
+            days=args.days,
+        )
+        if args.json:
+            print(json.dumps({"count": len(events), "events": events}, indent=2))
+        elif not events:
+            print("No recorded events found.")
+        else:
+            for ev in events:
+                ts = _dt.datetime.fromtimestamp(int(ev.get("t", 0))).strftime("%Y-%m-%d %H:%M:%S")
+                suffix = " [err]" if ev.get("s") == "err" else ""
+                print(f"{ts} [{ev.get('h')}/{ev.get('p')}] {ev.get('a')}: {ev.get('x')}{suffix}")
+        return 0
+
+    if args.command == "digest":
+        summary = sift_core.build_digest(date_str=args.date)
+        if args.json:
+            print(json.dumps(summary, indent=2))
+        else:
+            print(f"Sift Digest — {summary['date']} ({summary['total_events']} events, {summary['errors']} errors)")
+            if summary["by_host"]:
+                print("By host: " + ", ".join(f"{k}={v}" for k, v in sorted(summary["by_host"].items())))
+            if summary["by_project"]:
+                print("By project: " + ", ".join(f"{k}={v}" for k, v in sorted(summary["by_project"].items())))
+            if summary["targets"]:
+                print("Targets:")
+                for tgt in summary["targets"][:15]:
+                    print(f"  - {tgt}")
+        return 0
+
+    if args.command == "record":
+        event = sift_core.record_event(
+            host=args.host,
+            tool_name=args.tool,
+            args=args.args,
+            status=args.status,
+            project=args.project,
+        )
+        if args.json:
+            print(json.dumps({"recorded": event is not None, "event": event}, indent=2))
         return 0
 
     parser.print_help()

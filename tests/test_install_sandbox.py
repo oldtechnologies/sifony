@@ -146,7 +146,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         sift_dir = self.sandbox_home / ".sift"
         hermes_dir = self.sandbox_home / ".hermes" / "plugins" / "sift"
         ext_root = self.sandbox_home / ".antigravity-ide" / "extensions"
-        ext_dir = ext_root / "oldtecky.sift-0.0.1-universal"
+        ext_dir = ext_root / "oldtecky.sift-0.1.0-universal"
         for d in (sift_dir, hermes_dir, ext_dir):
             d.mkdir(parents=True)
             (d / "dummy.txt").write_text("x", encoding="utf-8")

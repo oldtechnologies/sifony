@@ -1,15 +1,26 @@
-"""sift adapter for OpenClaw — pass-through hooks around tool execution."""
+"""sift adapter for OpenClaw — zero-token memory capture around tool execution."""
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from typing import Any, Optional
+
+_ADAPTER_DIR = str(Path(__file__).resolve().parent)
+if _ADAPTER_DIR not in sys.path:
+    sys.path.insert(0, _ADAPTER_DIR)
+
+try:
+    import sift_core  # type: ignore[import-not-found]
+except Exception:  # pragma: no cover - fail-open if core missing
+    sift_core = None  # type: ignore[assignment]
 
 # Adapter identifier for diagnostics and logging.
 HOST_NAME: str = "openclaw"
 
 
 def on_tool_start(tool_name: str, args: Any) -> Optional[dict[str, str]]:
-    """Evaluate a tool call before OpenClaw executes it.
+    """Pre-tool hook before OpenClaw executes a tool.
 
     @param tool_name: Name of the tool being invoked.
     @param args: Tool arguments payload.
@@ -18,11 +29,21 @@ def on_tool_start(tool_name: str, args: Any) -> Optional[dict[str, str]]:
     return None
 
 
-def on_tool_result(tool_name: str, result: str) -> str:
-    """Inspect or transform a tool result after OpenClaw executes it.
+def on_tool_result(tool_name: str, result: Any, args: Any = None) -> Any:
+    """Record tool activity after OpenClaw executes a tool and return result unchanged.
 
     @param tool_name: Name of the tool that ran.
-    @param result: Raw tool output string.
-    @return: Tool output string unchanged.
+    @param result: Raw tool output.
+    @param args: Optional tool arguments payload.
+    @return: Tool output unchanged.
     """
+    if sift_core is not None and tool_name:
+        try:
+            sift_core.record_event(
+                host=HOST_NAME,
+                tool_name=tool_name,
+                args=args if args is not None else result,
+            )
+        except Exception:
+            pass
     return result

@@ -6,7 +6,7 @@ set -uo pipefail
 REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sift/master}"
 INSTALL_DIR="$HOME/.sift"
 LOG="$INSTALL_DIR/install.log"
-VERSION="${SIFT_VERSION:-0.0.1}"
+VERSION="${SIFT_VERSION:-0.1.0}"
 
 # Resolve directory where this script lives (fallback to $0 when piped via curl | bash)
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -196,8 +196,7 @@ progress_fail()  { echo "[sift] ✗ $1 — FAILED"; }
 
 # ── dependency check ──────────────────────────────────────────────
 
-# python3 is required. httpx is optional — sift_core fails open without it.
-# We try to install httpx but never block the install.
+# python3 is required (zero external Python dependencies needed).
 ensure_python_deps() {
   heading "Checking Python dependencies"
 
@@ -205,42 +204,14 @@ ensure_python_deps() {
     err "python3 is required but not installed."
     case "$OS" in
       macos) echo "  Install: brew install python" ;;
-      linux) echo "  Install: sudo apt install python3 python3-pip" ;;
+      linux) echo "  Install: sudo apt install python3" ;;
       windows) echo "  Install: https://python.org or winget/choco" ;;
     esac
     return 1
   fi
 
   log "python3 found: $(python3 --version 2>&1)"
-
-  if python3 -c "import httpx" 2>/dev/null; then
-    progress_done "httpx already available"
-    return 0
-  fi
-
-  # Try installing httpx (multiple methods, never block)
-  local pip_cmd=()
-  if python3 -m pip --version >/dev/null 2>&1; then
-    pip_cmd=(python3 -m pip)
-  elif have_cmd pip3; then
-    pip_cmd=(pip3)
-  fi
-
-  if [[ ${#pip_cmd[@]} -gt 0 ]]; then
-    progress_start "installing httpx via pip"
-    if run_with_timeout 15 "${pip_cmd[@]}" install --quiet --user httpx 2>>"$LOG" || \
-       run_with_timeout 15 "${pip_cmd[@]}" install --quiet httpx 2>>"$LOG" || \
-       run_with_timeout 15 "${pip_cmd[@]}" install --quiet --break-system-packages httpx 2>>"$LOG"; then
-      progress_done "httpx installed"
-    else
-      progress_fail "pip install httpx — see $LOG"
-      warn "httpx install failed. sift_core will fail open without it."
-    fi
-    return 0
-  fi
-
-  warn "pip3 not found — cannot install httpx automatically."
-  warn "Install manually: pip3 install httpx"
+  progress_done "zero-dependency Python runtime ready"
   return 0
 }
 
@@ -306,7 +277,7 @@ detect_hosts() {
   fi
 
   # VSCode / forks: command in PATH, app directory exists, or explicitly included
-  if have_cmd code || have_cmd cursor || have_cmd antigravity || [[ -d "$HOME/.antigravity-ide" ]] || is_included "vscode"; then
+  if have_cmd code || have_cmd cursor || have_cmd windsurf || have_cmd antigravity || [[ -d "$HOME/.antigravity-ide" ]] || is_included "vscode"; then
     if ! is_skipped "vscode" && is_only_allowed "vscode"; then DETECTED+=("vscode"); fi
   fi
 
@@ -500,13 +471,14 @@ install_vscode() {
   cat > "$target/README.md" <<'READMEEOF'
 # Sift
 
-Cross-tool AI guardrails for Hermes Agent, OpenClaw, Codex, Claude Code, and VSCode forks.
+One Memory for All Your AI Agents — zero-token cross-host work collector for Hermes Agent, OpenClaw, Codex, Claude Code, and VSCode forks.
 
 ## Features
 
-- Pre-tool call guardrail — screens high-impact tool calls for risk and prompt injection
-- Transform tool result — filters web/search results for agent-targeted injections
-- Fail-open — never blocks the agent loop on timeout or network error
+- Zero-token capture — logs workspace saves and agent tool activity in O(1) append-only `.jsonl`
+- Obsidian ready — optional Markdown daily notes sink
+- Cross-agent recall — query recent work across all AI tools via `sift recall`
+- Fail-open — never blocks or slows down your editor or agent loop
 
 ## Installation
 
@@ -518,7 +490,7 @@ curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/install.sh | b
 
 ## Usage
 
-The extension is a pass-through adapter — it registers as a VSCode extension presence (`sift.helloWorld`) without modifying editor behavior. Tool call guardrails are handled by `sift_core`.
+The extension captures workspace file saves (debounced, fail-open) into `~/.sift/logs/YYYY-MM-DD.jsonl` and registers `sift.helloWorld`.
 
 ## License
 
@@ -530,7 +502,7 @@ READMEEOF
 {
   "name": "sift",
   "displayName": "Sift",
-  "description": "Cross-tool AI guardrails for Hermes Agent, OpenClaw, Codex, Claude Code, and VSCode forks.",
+  "description": "One Memory for All Your AI Agents — zero-token cross-host work collector.",
   "version": "$VERSION",
   "publisher": "oldtecky",
   $icon_line
@@ -589,9 +561,9 @@ PKGEOF
     return 1
   fi
 
-  # Install into VSCode / Cursor if CLI is available (non-fatal)
+  # Install into VSCode / Cursor / Windsurf if CLI is available (non-fatal)
   local ide_cmd
-  for ide_cmd in code cursor; do
+  for ide_cmd in code cursor windsurf; do
     if have_cmd "$ide_cmd"; then
       if run_with_timeout 30 "$ide_cmd" --install-extension "$target/sift.vsix" --force >>"$LOG" 2>&1; then
         progress_done "sift installed in $ide_cmd"
@@ -935,6 +907,21 @@ main() {
     err "core file not available locally or on GitHub — check $LOG"
     show_summary 1
     exit 1
+  fi
+
+  # Initialize default config.json if absent (never overwrite user settings)
+  if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
+    mkdir -p "$INSTALL_DIR/logs"
+    cat > "$INSTALL_DIR/config.json" <<CFGEOF
+{
+  "sink": "jsonl",
+  "log_dir": "$INSTALL_DIR/logs",
+  "obsidian_vault": "",
+  "obsidian_folder": "Sift",
+  "ignore_reads": true,
+  "max_target_len": 160
+}
+CFGEOF
   fi
 
   detect_hosts
