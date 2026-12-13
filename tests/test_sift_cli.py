@@ -208,6 +208,12 @@ class TestSiftCli(unittest.TestCase):
                 self.assertEqual(data["latest"], "0.2.0")
                 self.assertTrue(data["update_available"])
 
+    def test_semver_beta_sorts_before_final(self) -> None:
+        self.assertLess(sift_cli._parse_version_tuple("0.1.0"), sift_cli._parse_version_tuple("0.2.0-beta.1"))
+        self.assertLess(sift_cli._parse_version_tuple("0.2.0-beta.1"), sift_cli._parse_version_tuple("0.2.0-beta.2"))
+        self.assertLess(sift_cli._parse_version_tuple("0.2.0-beta.2"), sift_cli._parse_version_tuple("0.2.0"))
+        self.assertLess(sift_cli._parse_version_tuple("0.1.0"), sift_cli._parse_version_tuple("0.1.1"))
+
     def test_doctor_detects_and_fixes_broken_installation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

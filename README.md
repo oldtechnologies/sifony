@@ -115,6 +115,11 @@ rsync -az ~/.sift/logs/ user@your-vps:~/sift-logs/
 | `--skip <hosts>` | `SIFT_SKIP_HOSTS` | Comma-separated hosts to skip | `./install.sh --skip openclaw,codex` |
 | `--only <hosts>` | `SIFT_ONLY_HOSTS` | Install only the listed hosts | `./install.sh --only hermes` |
 | `--beta` / `--stable` | `SIFT_CHANNEL` | Select beta (`beta`) or stable (`master`) channel | `curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/beta/install.sh \| bash -s -- --beta` |
+
+### Release Channels & Versioning
+
+- **Stable (`master` branch):** Uses `X.Y.Z` (e.g., `0.1.0`, `0.1.1`, `0.2.0`). Checks full `X.Y.Z` so end users receive both feature updates and patch/hotfix releases.
+- **Beta (`beta` branch):** Uses `X.Y.Z-beta.N` (e.g., `0.2.0-beta.1`, `0.2.0-beta.2`). Testers and developers get every pre-release build (`0.1.0 < 0.2.0-beta.1 < 0.2.0-beta.2 < 0.2.0`) before it graduates to `master`.
 | `-y, --yes` | — | Non-interactive mode (installs all detected) | `./install.sh --yes` |
 | `—` | `SIFT_INCLUDE_HOSTS` | Force-include hosts even if not in PATH | `SIFT_INCLUDE_HOSTS="codex" ./install.sh` |
 | `—` | `SIFT_VERSION` | Version tag for extension naming | `SIFT_VERSION="0.1.0" ./clean.sh` |

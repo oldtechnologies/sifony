@@ -545,13 +545,17 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
     return 0
 
 
-def _parse_version_tuple(version: str) -> tuple[int, ...]:
-    """Parse a dotted semantic version string into an integer tuple for comparison."""
-    parts: list[int] = []
-    for piece in version.strip().lstrip("v").split("."):
-        digits = "".join(ch for ch in piece if ch.isdigit())
-        parts.append(int(digits) if digits else 0)
-    return tuple(parts)
+def _parse_version_tuple(version: str) -> tuple[int, int, int, int, int]:
+    """Parse ``X.Y.Z`` or ``X.Y.Z-beta.N`` so pre-releases sort before final releases."""
+    clean = version.strip().lstrip("v")
+    main_part, _, pre_part = clean.partition("-")
+    nums = [int("".join(c for c in p if c.isdigit()) or 0) for p in main_part.split(".")[:3]]
+    while len(nums) < 3:
+        nums.append(0)
+    if not pre_part:
+        return (nums[0], nums[1], nums[2], 1, 0)
+    pre_digits = "".join(c for c in pre_part if c.isdigit())
+    return (nums[0], nums[1], nums[2], 0, int(pre_digits) if pre_digits else 0)
 
 
 def fetch_remote_version(url: str = DEFAULT_CORE_URL) -> str:
