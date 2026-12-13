@@ -432,14 +432,17 @@ with open(ext_json, "r", encoding="utf-8") as f:
 if not isinstance(data, list):
     data = []
 
-# Remove any existing oldtecky.sifony entries so re-installs are idempotent.
+# Remove any existing oldtechnologies.sifony (or legacy oldtecky.sifony) entries so re-installs are idempotent.
 data = [
     entry for entry in data
-    if not (isinstance(entry, dict) and entry.get("identifier", {}).get("id") == "oldtecky.sifony")
+    if not (
+        isinstance(entry, dict)
+        and entry.get("identifier", {}).get("id") in {"oldtechnologies.sifony", "oldtecky.sifony"}
+    )
 ]
 
 data.append({
-    "identifier": {"id": "oldtecky.sifony", "uuid": ext_uuid},
+    "identifier": {"id": "oldtechnologies.sifony", "uuid": ext_uuid},
     "version": version,
     "location": {
         "$mid": 1,
@@ -453,7 +456,7 @@ data.append({
         "source": "gallery",
         "id": ext_uuid,
         "publisherId": publisher_uuid,
-        "publisherDisplayName": "oldtecky",
+        "publisherDisplayName": "Old Technologies",
         "targetPlatform": "universal",
         "updated": False,
         "private": False,
@@ -491,32 +494,41 @@ install_vscode() {
 
   # Write README.md for VSCode extension
   cat > "$target/README.md" <<'READMEEOF'
-# Sifony
+# Sifony — One Memory for All Your AI Agents
 
-One Memory for All Your AI Agents — zero-token cross-host work collector for Hermes Agent, OpenClaw, Codex, Claude Code, and VSCode forks.
+Zero-token, fail-open workspace activity collector for VSCode, Antigravity IDE, Cursor, Windsurf, Hermes Agent, Claude Code, Codex CLI, and OpenClaw.
 
 ## Features
 
-- Zero-token capture — logs workspace saves and agent tool activity in O(1) append-only `.jsonl`
-- Obsidian ready — optional Markdown daily notes sink
-- Cross-agent recall — query recent work across all AI tools via `sifony recall`
-- Fail-open — never blocks or slows down your editor or agent loop
+- **Zero-token capture:** Logs workspace file saves into compact O(1) append-only `.jsonl` lines (`~/.sifony/logs/YYYY-MM-DD.jsonl`) without calling any LLM API.
+- **Debounced & fail-open:** Uses a 2-second per-file save debounce, ignores untitled/non-file documents, and never blocks or slows down your editor.
+- **Obsidian ready:** Optionally mirrors daily activity into Markdown notes in your Obsidian vault (`sink: "obsidian"` or `"both"`).
+- **Cross-agent recall:** Lets all your AI coding tools share one work log via `sifony recall` and `sifony digest`.
+- **Automatic secret redaction:** Masks tokens, API keys, and credential assignments before writing logs.
 
 ## Installation
 
-Sifony is installed automatically by the sifony installer:
+Installed automatically by the Sifony installer:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash
 ```
 
-## Usage
+## Extension Commands & Usage
 
-The extension captures workspace file saves (debounced, fail-open) into `~/.sifony/logs/YYYY-MM-DD.jsonl` and registers `sifony.helloWorld`.
+- **Automatic capture:** Runs on startup (`onStartupFinished`) and records workspace file saves automatically.
+- **Command Palette:** `Sifony: Check Status` (`sifony.helloWorld`) checks extension status.
+- **Configuration (`~/.sifony/config.json`):** Manage sinks and vault settings with the CLI:
+  ```bash
+  sifony config --sink both --vault ~/Documents/MyVault
+  sifony recall --last 20
+  sifony digest
+  sifony status
+  ```
 
-## License
+## Publisher & License
 
-MIT
+Published by **Old Technologies** under the MIT License.
 READMEEOF
 
   # Write package.json for vsce packaging (plain JS, no TypeScript needed)
@@ -526,7 +538,7 @@ READMEEOF
   "displayName": "Sifony",
   "description": "One Memory for All Your AI Agents — zero-token cross-host work collector.",
   "version": "$VERSION",
-  "publisher": "oldtecky",
+  "publisher": "oldtechnologies",
   $icon_line
   "repository": "https://github.com/oldtecky/sifony",
   "engines": {
@@ -604,9 +616,9 @@ PKGEOF
     fi
 
     progress_start "installing sifony into Antigravity IDE"
-    local ext_dir_name="oldtecky.sifony-${VERSION}-universal"
+    local ext_dir_name="oldtechnologies.sifony-${VERSION}-universal"
     local ext_install_dir="$antigravity_ext_dir/$ext_dir_name"
-    rm -rf "$ext_install_dir"
+    rm -rf "$ext_install_dir" "$antigravity_ext_dir"/oldtecky.sifony-*-universal
     mkdir -p "$ext_install_dir"
 
     if unzip -o "$target/sifony.vsix" -d "$ext_install_dir" >>"$LOG" 2>&1; then

@@ -136,7 +136,7 @@ class TestSifonyCli(unittest.TestCase):
             sifony_dir = home / ".sifony"
             hermes_dir = home / ".hermes" / "plugins" / "sifony"
             cli_bin = home / ".local" / "bin" / "sifony"
-            ext_dir = home / ".antigravity-ide" / "extensions" / "oldtecky.sifony-0.1.0-universal"
+            ext_dir = home / ".antigravity-ide" / "extensions" / "oldtechnologies.sifony-0.1.0-universal"
             for d in (sifony_dir, hermes_dir, ext_dir):
                 d.mkdir(parents=True)
                 (d / "dummy").write_text("x", encoding="utf-8")

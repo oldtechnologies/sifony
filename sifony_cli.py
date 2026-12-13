@@ -76,7 +76,7 @@ HOST_REGISTRY: tuple[HostSpec, ...] = (
         home_markers=(".antigravity-ide",),
         adapter_markers=(
             f"{DEFAULT_INSTALL_DIR_NAME}/adapters/vscode/extension.js",
-            f".antigravity-ide/extensions/oldtecky.sifony-{sifony_core.VERSION}-universal/package.json",
+            f".antigravity-ide/extensions/oldtechnologies.sifony-{sifony_core.VERSION}-universal/package.json",
         ),
     ),
     HostSpec(
@@ -497,11 +497,12 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
     # Remove Antigravity IDE extension directories & extensions.json entry
     ext_root = base_home / ".antigravity-ide" / "extensions"
     if ext_root.is_dir():
-        for match in glob.glob(str(ext_root / "oldtecky.sifony-*-universal")):
-            p = Path(match)
-            if p.is_dir():
-                shutil.rmtree(p, ignore_errors=True)
-                removed.append(str(p))
+        for pattern in ("oldtechnologies.sifony-*-universal", "oldtecky.sifony-*-universal"):
+            for match in glob.glob(str(ext_root / pattern)):
+                p = Path(match)
+                if p.is_dir():
+                    shutil.rmtree(p, ignore_errors=True)
+                    removed.append(str(p))
         ext_json = ext_root / "extensions.json"
         if ext_json.is_file():
             try:
@@ -509,7 +510,7 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
                 if isinstance(data, list):
                     filtered = [
                         e for e in data
-                        if not (isinstance(e, dict) and e.get("identifier", {}).get("id") == "oldtecky.sifony")
+                        if not (isinstance(e, dict) and e.get("identifier", {}).get("id") in {"oldtechnologies.sifony", "oldtecky.sifony"})
                     ]
                     if len(filtered) != len(data):
                         ext_json.write_text(json.dumps(filtered, indent=2), encoding="utf-8")

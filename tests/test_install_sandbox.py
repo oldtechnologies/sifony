@@ -155,7 +155,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         hermes_dir = self.sandbox_home / ".hermes" / "plugins" / "sifony"
         hermes_skill_dir = self.sandbox_home / ".hermes" / "skills" / "sifony"
         ext_root = self.sandbox_home / ".antigravity-ide" / "extensions"
-        ext_dir = ext_root / "oldtecky.sifony-0.1.0-universal"
+        ext_dir = ext_root / "oldtechnologies.sifony-0.1.0-universal"
         for d in (sifony_dir, hermes_dir, hermes_skill_dir, ext_dir):
             d.mkdir(parents=True)
             (d / "dummy.txt").write_text("x", encoding="utf-8")
@@ -163,7 +163,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         ext_json = ext_root / "extensions.json"
         ext_json.write_text(
             json.dumps([
-                {"identifier": {"id": "oldtecky.sifony"}},
+                {"identifier": {"id": "oldtechnologies.sifony"}},
                 {"identifier": {"id": "other.ext"}},
             ]),
             encoding="utf-8",
@@ -310,7 +310,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertEqual(res2.returncode, 0, msg=res2.stdout + res2.stderr)
 
         data = json.loads(ext_json.read_text(encoding="utf-8"))
-        sifony_entries = [e for e in data if e.get("identifier", {}).get("id") == "oldtecky.sifony"]
+        sifony_entries = [e for e in data if e.get("identifier", {}).get("id") == "oldtechnologies.sifony"]
         self.assertEqual(len(sifony_entries), 1)
 
     def test_missing_curl_and_wget_aborts_cleanly(self) -> None:

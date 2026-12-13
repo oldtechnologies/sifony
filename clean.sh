@@ -62,7 +62,7 @@ echo "=========================================="
 antigravity_ext_root="$HOME/.antigravity-ide/extensions"
 removed_antigravity=0
 if [[ -d "$antigravity_ext_root" ]]; then
-  for antigravity_ext_dir in "$antigravity_ext_root"/oldtecky.sifony-*-universal; do
+  for antigravity_ext_dir in "$antigravity_ext_root"/oldtechnologies.sifony-*-universal "$antigravity_ext_root"/oldtecky.sifony-*-universal; do
     if [[ -d "$antigravity_ext_dir" ]]; then
       rm -rf "$antigravity_ext_dir"
       log "removed $antigravity_ext_dir"
@@ -71,7 +71,7 @@ if [[ -d "$antigravity_ext_root" ]]; then
   done
 fi
 if [[ "$removed_antigravity" -eq 0 ]]; then
-  log "$antigravity_ext_root/oldtecky.sifony-*-universal not found — skipping"
+  log "$antigravity_ext_root/oldtechnologies.sifony-*-universal not found — skipping"
 fi
 
 antigravity_ext_json="$antigravity_ext_root/extensions.json"
@@ -87,7 +87,7 @@ try:
     if isinstance(data, list):
         filtered = [
             entry for entry in data
-            if not (isinstance(entry, dict) and entry.get("identifier", {}).get("id") == "oldtecky.sifony")
+            if not (isinstance(entry, dict) and entry.get("identifier", {}).get("id") in {"oldtechnologies.sifony", "oldtecky.sifony"})
         ]
         if len(filtered) != len(data):
             with open(path, "w", encoding="utf-8") as f:
@@ -95,7 +95,7 @@ try:
 except Exception as exc:
     sys.stderr.write(f"[sifony-clean] WARNING: failed to clean {path}: {exc}\n")
 PYEOF
-  log "cleaned oldtecky.sifony entry from $antigravity_ext_json"
+  log "cleaned oldtechnologies.sifony entry from $antigravity_ext_json"
 fi
 
 # ── remove ~/.sifony and ~/.local/bin/sifony ────────────────────────
