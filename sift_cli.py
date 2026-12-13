@@ -9,10 +9,9 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
-import os
 import shutil
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -21,13 +20,59 @@ import sift_core
 # Default directory where sift adapters and logs are installed.
 DEFAULT_INSTALL_DIR_NAME: str = ".sift"
 
-# Expected host adapter paths relative to ~/.sift/.
-HOST_ADAPTER_PATHS: dict[str, str] = {
-    "openclaw": "adapters/openclaw/adapter.py",
-    "codex": "adapters/codex/adapter.py",
-    "claude": "adapters/claude-code/adapter.py",
-    "vscode": "adapters/vscode/extension.js",
-}
+
+@dataclass(frozen=True)
+class HostSpec:
+    """Declarative descriptor for an AI host's detection and adapter paths.
+
+    Adding support for a new AI harness only requires appending a ``HostSpec``
+    entry to ``HOST_REGISTRY``.
+
+    @param name: Canonical host identifier (e.g. ``hermes``, ``claude``).
+    @param commands: CLI binary names to probe on ``PATH``.
+    @param home_markers: Relative paths under ``HOME`` indicating host presence.
+    @param adapter_markers: Relative paths under ``HOME`` proving adapter install.
+    """
+
+    name: str
+    commands: tuple[str, ...] = ()
+    home_markers: tuple[str, ...] = ()
+    adapter_markers: tuple[str, ...] = ()
+
+
+# Extensible registry of built-in AI hosts and IDE forks.
+HOST_REGISTRY: tuple[HostSpec, ...] = (
+    HostSpec(
+        name="hermes",
+        commands=("hermes",),
+        home_markers=(".hermes/config.yaml",),
+        adapter_markers=(".hermes/plugins/sift/__init__.py",),
+    ),
+    HostSpec(
+        name="vscode",
+        commands=("code", "cursor", "windsurf", "antigravity"),
+        home_markers=(".antigravity-ide",),
+        adapter_markers=(
+            f"{DEFAULT_INSTALL_DIR_NAME}/adapters/vscode/extension.js",
+            f".antigravity-ide/extensions/oldtecky.sift-{sift_core.VERSION}-universal/package.json",
+        ),
+    ),
+    HostSpec(
+        name="openclaw",
+        commands=("openclaw",),
+        adapter_markers=(f"{DEFAULT_INSTALL_DIR_NAME}/adapters/openclaw/adapter.py",),
+    ),
+    HostSpec(
+        name="codex",
+        commands=("codex",),
+        adapter_markers=(f"{DEFAULT_INSTALL_DIR_NAME}/adapters/codex/adapter.py",),
+    ),
+    HostSpec(
+        name="claude",
+        commands=("claude", "claude-code"),
+        adapter_markers=(f"{DEFAULT_INSTALL_DIR_NAME}/adapters/claude-code/adapter.py",),
+    ),
+)
 
 
 def _home_dir() -> Path:
@@ -38,38 +83,48 @@ def _home_dir() -> Path:
     return sift_core.home_dir()
 
 
-def collect_status(home: Optional[Path] = None) -> dict[str, Any]:
-    """Collect installation status for sift core, hosts, adapters, and config.
+def _is_host_detected(spec: HostSpec, base_home: Path) -> bool:
+    """Return True if any command or home marker for ``spec`` is present."""
+    if any(shutil.which(cmd) for cmd in spec.commands):
+        return True
+    return any((base_home / rel).exists() for rel in spec.home_markers)
+
+
+def _is_adapter_installed(spec: HostSpec, base_home: Path) -> bool:
+    """Return True if any adapter artifact for ``spec`` is installed."""
+    return any((base_home / rel).is_file() for rel in spec.adapter_markers)
+
+
+def collect_status(
+    home: Optional[Path] = None,
+    registry: Sequence[HostSpec] = HOST_REGISTRY,
+) -> dict[str, Any]:
+    """Collect installation status for sift core, config, hosts, and adapters.
 
     @param home: Optional home directory override (defaults to user home).
-    @return: Dictionary summarizing version, install paths, config, and detected hosts.
+    @param registry: Sequence of ``HostSpec`` entries to inspect.
+    @return: Dictionary summarizing version, install paths, config, and host arrays.
     """
     base_home = home or _home_dir()
     install_dir = base_home / DEFAULT_INSTALL_DIR_NAME
-    hermes_dir = base_home / ".hermes" / "plugins" / "sift"
-    antigravity_ext = (
-        base_home / ".antigravity-ide" / "extensions" / f"oldtecky.sift-{sift_core.VERSION}-universal"
-    )
 
-    hosts_detected = {
-        "hermes": bool(shutil.which("hermes") or (base_home / ".hermes" / "config.yaml").is_file()),
-        "vscode": bool(
-            shutil.which("code")
-            or shutil.which("cursor")
-            or shutil.which("antigravity")
-            or (base_home / ".antigravity-ide").is_dir()
-        ),
-        "openclaw": bool(shutil.which("openclaw")),
-        "codex": bool(shutil.which("codex")),
-        "claude": bool(shutil.which("claude") or shutil.which("claude-code")),
-    }
+    detected_hosts: list[str] = [
+        spec.name for spec in registry if _is_host_detected(spec, base_home)
+    ]
+    installed_adapters: list[str] = [
+        spec.name for spec in registry if _is_adapter_installed(spec, base_home)
+    ]
 
-    adapters_installed: dict[str, bool] = {
-        name: (install_dir / rel_path).is_file()
-        for name, rel_path in HOST_ADAPTER_PATHS.items()
-    }
-    adapters_installed["hermes"] = (hermes_dir / "__init__.py").is_file()
-    adapters_installed["antigravity_extension"] = (antigravity_ext / "package.json").is_file()
+    # Also discover any custom adapters placed in ~/.sift/adapters/<name>/
+    adapters_root = install_dir / "adapters"
+    if adapters_root.is_dir():
+        known_dirs = {"claude-code": "claude"}
+        for child in sorted(adapters_root.iterdir(), key=lambda p: p.name):
+            if not child.is_dir():
+                continue
+            mapped = known_dirs.get(child.name, child.name)
+            if mapped not in installed_adapters and any(child.iterdir()):
+                installed_adapters.append(mapped)
 
     cfg = sift_core.load_config(home=base_home)
     return {
@@ -77,8 +132,8 @@ def collect_status(home: Optional[Path] = None) -> dict[str, Any]:
         "install_dir": str(install_dir),
         "core_installed": (install_dir / "sift_core.py").is_file(),
         "config": asdict(cfg),
-        "hosts_detected": hosts_detected,
-        "adapters_installed": adapters_installed,
+        "detected_hosts": detected_hosts,
+        "installed_adapters": installed_adapters,
     }
 
 
@@ -201,12 +256,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"sift {status['version']} ({status['install_dir']})")
             print(f"Core installed: {'yes' if status['core_installed'] else 'no'}")
             print(f"Sink: {status['config']['sink']} (log_dir={status['config']['log_dir']})")
-            print("Detected hosts:")
-            for host, found in status["hosts_detected"].items():
-                print(f"  - {host}: {'yes' if found else 'no'}")
-            print("Installed adapters:")
-            for adapter, installed in status["adapters_installed"].items():
-                print(f"  - {adapter}: {'yes' if installed else 'no'}")
+            print(f"Detected hosts: [{', '.join(status['detected_hosts'])}]")
+            print(f"Installed adapters: [{', '.join(status['installed_adapters'])}]")
         return 0
 
     if args.command == "doctor":

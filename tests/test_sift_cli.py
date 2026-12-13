@@ -36,8 +36,14 @@ class TestSiftCli(unittest.TestCase):
             home = Path(tmp)
             (home / ".sift").mkdir()
             (home / ".sift" / "sift_core.py").write_text("# core", encoding="utf-8")
+            (home / ".hermes" / "config.yaml").parent.mkdir(parents=True)
+            (home / ".hermes" / "config.yaml").write_text("{}", encoding="utf-8")
             (home / ".hermes" / "plugins" / "sift").mkdir(parents=True)
             (home / ".hermes" / "plugins" / "sift" / "__init__.py").write_text("# hermes", encoding="utf-8")
+            # Custom adapter should be auto-discovered dynamically
+            custom_dir = home / ".sift" / "adapters" / "custom-agent"
+            custom_dir.mkdir(parents=True)
+            (custom_dir / "adapter.py").write_text("# custom", encoding="utf-8")
 
             with patch.dict(os.environ, {"HOME": str(home)}), patch("shutil.which", return_value=None):
                 buf = io.StringIO()
@@ -46,8 +52,8 @@ class TestSiftCli(unittest.TestCase):
             self.assertEqual(rc, 0)
             payload = json.loads(buf.getvalue())
             self.assertTrue(payload["core_installed"])
-            self.assertTrue(payload["adapters_installed"]["hermes"])
-            self.assertFalse(payload["adapters_installed"]["codex"])
+            self.assertEqual(payload["detected_hosts"], ["hermes"])
+            self.assertEqual(payload["installed_adapters"], ["hermes", "custom-agent"])
             self.assertEqual(payload["config"]["sink"], "jsonl")
 
     def test_doctor_passes_when_required_tools_present(self) -> None:
