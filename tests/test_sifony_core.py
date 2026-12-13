@@ -175,6 +175,31 @@ class TestRecordRecallAndDigest(unittest.TestCase):
             self.assertEqual(len(recalled), 2)
             self.assertEqual(recalled[0]["h"], "codex")
 
+    def test_digest_completed_pending_errors_and_format(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log_dir = Path(tmp) / "logs"
+            log_dir.mkdir()
+            log_file = log_dir / "2026-12-13.jsonl"
+            log_file.write_text(
+                '{"t":1,"h":"antigravity","p":"sifony","a":"edit_file","x":"app.py","s":"ok"}\n'
+                '{"t":2,"h":"antigravity","p":"sifony","a":"edit_file","x":"app.py","s":"ok"}\n'
+                '{"t":3,"h":"antigravity","p":"sifony","a":"todo","x":"add release tag","s":"ok"}\n'
+                '{"t":4,"h":"hermes","p":"sifony","a":"terminal","x":"pytest","s":"err"}\n',
+                encoding="utf-8",
+            )
+            digest = sifony_core.build_digest("2026-12-13", log_dir=log_dir)
+            self.assertEqual(digest["completed"], [{"project": "sifony", "action": "edit_file", "target": "app.py", "count": 2}])
+            self.assertEqual(digest["pending"], [{"project": "sifony", "action": "todo", "target": "add release tag", "count": 1}])
+            self.assertEqual(digest["error_items"], [{"project": "sifony", "action": "terminal", "target": "pytest", "count": 1}])
+
+            rendered = sifony_core.format_digest(digest)
+            self.assertIn("Completed / Actions:", rendered)
+            self.assertIn("app.py (2x)", rendered)
+            self.assertIn("Pending:", rendered)
+            self.assertIn("add release tag", rendered)
+            self.assertIn("Errors:", rendered)
+            self.assertIn("pytest", rendered)
+
     def test_fail_open_on_unwritable_path(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             blocking_file = Path(tmp) / "not_a_dir"

@@ -126,6 +126,28 @@ if [[ -d "$HOME/.hermes/skills/sifony" ]]; then
   log "removed $HOME/.hermes/skills/sifony"
 fi
 
+# ── remove sifony hook from ~/.gemini/antigravity/hooks.json ──────
+
+agy_hooks_json="$HOME/.gemini/antigravity/hooks.json"
+if [[ -f "$agy_hooks_json" ]] && have_cmd python3; then
+  python3 - "$agy_hooks_json" <<'PYEOF'
+import json
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+try:
+    data = json.loads(p.read_text(encoding="utf-8"))
+except Exception:
+    data = None
+
+if isinstance(data, dict) and "sifony" in data:
+    del data["sifony"]
+    p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PYEOF
+  log "removed sifony hook from $agy_hooks_json"
+fi
+
 # ── disable sifony in Hermes (if enabled) ─────────────────────────
 
 if have_cmd hermes; then

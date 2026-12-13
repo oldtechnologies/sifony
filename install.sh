@@ -314,16 +314,22 @@ detect_hosts() {
   if have_cmd claude || have_cmd claude-code || is_included "claude"; then
     if ! is_skipped "claude" && is_only_allowed "claude"; then DETECTED+=("claude"); fi
   fi
+
+  # Antigravity: auto-detect if antigravity command or ~/.gemini/antigravity exists
+  if have_cmd antigravity || [[ -d "$HOME/.gemini/antigravity" ]] || is_included "antigravity"; then
+    if ! is_skipped "antigravity" && is_only_allowed "antigravity"; then DETECTED+=("antigravity"); fi
+  fi
 }
 
 host_label() {
   case "$1" in
-    hermes)   echo "Hermes Agent" ;;
-    vscode)   echo "VSCode / Forks (Antigravity, Cursor, etc.)" ;;
-    openclaw) echo "OpenClaw" ;;
-    codex)    echo "Codex CLI" ;;
-    claude)   echo "Claude Code" ;;
-    *)        echo "$1" ;;
+    hermes)      echo "Hermes Agent" ;;
+    vscode)      echo "VSCode / Forks (Antigravity, Cursor, etc.)" ;;
+    openclaw)    echo "OpenClaw" ;;
+    codex)       echo "Codex CLI" ;;
+    claude)      echo "Claude Code" ;;
+    antigravity) echo "Antigravity Agent (PostToolUse)" ;;
+    *)           echo "$1" ;;
   esac
 }
 
@@ -335,6 +341,7 @@ host_key_for_label() {
     "OpenClaw") echo "openclaw" ;;
     "Claude Code") echo "claude" ;;
     "Codex CLI") echo "codex" ;;
+    "Antigravity Agent (PostToolUse)") echo "antigravity" ;;
     "QUIT") echo "QUIT" ;;
     *) echo "" ;;
   esac
@@ -687,6 +694,54 @@ install_claude() {
     "wire adapter.pre_tool_use / post_tool_use into Claude Code"
 }
 
+install_antigravity() {
+  install_python_adapter \
+    "Antigravity Agent" \
+    "$INSTALL_DIR/adapters/antigravity" \
+    "adapters/antigravity/adapter.py" \
+    "PostToolUse hook in ~/.gemini/antigravity/hooks.json" || return 1
+
+  local agy_dir="$HOME/.gemini/antigravity"
+  if [[ -d "$agy_dir" ]]; then
+    local hooks_json="$agy_dir/hooks.json"
+    python3 - "$hooks_json" "$INSTALL_DIR/adapters/antigravity/adapter.py" <<'PYEOF'
+import json
+import sys
+from pathlib import Path
+
+hooks_path = Path(sys.argv[1])
+adapter_path = sys.argv[2]
+
+data = {}
+if hooks_path.is_file():
+    try:
+        parsed = json.loads(hooks_path.read_text(encoding="utf-8"))
+        if isinstance(parsed, dict):
+            data = parsed
+    except Exception:
+        data = {}
+
+data["sifony"] = {
+    "PostToolUse": [
+        {
+            "matcher": "*",
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": f"python3 {adapter_path}",
+                    "timeout": 5,
+                }
+            ],
+        }
+    ]
+}
+
+hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PYEOF
+    log "registered PostToolUse hook in $hooks_json"
+  fi
+}
+
 # ── terminal logo ─────────────────────────────────────────────────
 
 print_logo() {
@@ -835,12 +890,13 @@ show_menu() {
 
 install_host() {
   case "$1" in
-    hermes)   install_hermes ;;
-    vscode)   install_vscode ;;
-    openclaw) install_openclaw ;;
-    codex)    install_codex ;;
-    claude)   install_claude ;;
-    *)        return 1 ;;
+    hermes)      install_hermes ;;
+    vscode)      install_vscode ;;
+    openclaw)    install_openclaw ;;
+    codex)       install_codex ;;
+    claude)      install_claude ;;
+    antigravity) install_antigravity ;;
+    *)           return 1 ;;
   esac
 }
 

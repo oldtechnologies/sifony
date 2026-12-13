@@ -88,6 +88,39 @@ class TestAdapters(unittest.TestCase):
                 self.assertEqual(len(events), 2)
                 self.assertEqual(events[0]["h"], "claude-code")
 
+    def test_antigravity_adapter_stdin_hook_and_fail_open(self) -> None:
+        agy = _load_module("sifony_antigravity_adapter", "adapters/antigravity/adapter.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}):
+                ok_payload = (
+                    '{"toolCall": {"name": "edit_file", "args": {"Path": "/repo/app.py"}}, '
+                    '"cwd": "/tmp/myproj"}'
+                )
+                err_payload = (
+                    '{"toolCall": {"name": "run_command", "args": {"CommandLine": "pytest"}}, '
+                    '"error": "exit status 1", "cwd": "/tmp/myproj"}'
+                )
+                with patch("sys.stdin", io.StringIO(ok_payload)):
+                    self.assertEqual(agy.main(), 0)
+                with patch("sys.stdin", io.StringIO(err_payload)):
+                    self.assertEqual(agy.main(), 0)
+                with patch("sys.stdin", io.StringIO("{broken")):
+                    self.assertEqual(agy.main(), 0)
+
+                events = sifony_core.recall_events(limit=10, home=Path(tmp))
+                self.assertEqual(len(events), 2)
+                self.assertEqual(events[0]["h"], "antigravity")
+                self.assertEqual(events[0]["s"], "err")
+                self.assertEqual(events[0]["p"], "myproj")
+                self.assertEqual(events[1]["s"], "ok")
+                self.assertEqual(events[1]["x"], "/repo/app.py")
+
+    def test_hermes_infer_status_returncode(self) -> None:
+        hermes = _load_module("sifony_hermes_adapter", "adapters/hermes/__init__.py")
+        self.assertEqual(hermes._infer_status({"returncode": 1}), "err")
+        self.assertEqual(hermes._infer_status({"exit_code": 2}), "err")
+        self.assertEqual(hermes._infer_status({"returncode": 0}), "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

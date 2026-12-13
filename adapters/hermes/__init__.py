@@ -27,8 +27,13 @@ REGISTERED_HOOKS: tuple[str, str] = ("pre_tool_call", "transform_tool_result")
 
 def _infer_status(result: Any) -> str:
     """Infer ok/err status from a tool result payload."""
-    if isinstance(result, dict) and (result.get("error") or result.get("is_error")):
-        return "err"
+    if isinstance(result, dict):
+        if result.get("error") or result.get("is_error"):
+            return "err"
+        for code_key in ("returncode", "exit_code"):
+            code = result.get(code_key)
+            if isinstance(code, int) and not isinstance(code, bool) and code != 0:
+                return "err"
     return "ok"
 
 

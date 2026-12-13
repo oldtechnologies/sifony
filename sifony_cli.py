@@ -94,6 +94,12 @@ HOST_REGISTRY: tuple[HostSpec, ...] = (
         commands=("claude", "claude-code"),
         adapter_markers=(f"{DEFAULT_INSTALL_DIR_NAME}/adapters/claude-code/adapter.py",),
     ),
+    HostSpec(
+        name="antigravity",
+        commands=("antigravity",),
+        home_markers=(".gemini/antigravity",),
+        adapter_markers=(f"{DEFAULT_INSTALL_DIR_NAME}/adapters/antigravity/adapter.py",),
+    ),
 )
 
 
@@ -517,6 +523,18 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
             except Exception:
                 pass
 
+    # Remove sifony PostToolUse hook from Antigravity hooks.json (preserving other hooks)
+    hooks_json = base_home / ".gemini" / "antigravity" / "hooks.json"
+    if hooks_json.is_file():
+        try:
+            hooks_data = json.loads(hooks_json.read_text(encoding="utf-8"))
+            if isinstance(hooks_data, dict) and "sifony" in hooks_data:
+                del hooks_data["sifony"]
+                hooks_json.write_text(json.dumps(hooks_data, indent=2) + "\n", encoding="utf-8")
+                removed.append(f"{hooks_json} (sifony hook)")
+        except Exception:
+            pass
+
     for target in (
         base_home / ".local" / "bin" / "sifony",
         base_home / DEFAULT_INSTALL_DIR_NAME,
@@ -771,15 +789,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.json:
             print(json.dumps(summary, indent=2))
         else:
-            print(f"Sifony Digest — {summary['date']} ({summary['total_events']} events, {summary['errors']} errors)")
-            if summary["by_host"]:
-                print("By host: " + ", ".join(f"{k}={v}" for k, v in sorted(summary["by_host"].items())))
-            if summary["by_project"]:
-                print("By project: " + ", ".join(f"{k}={v}" for k, v in sorted(summary["by_project"].items())))
-            if summary["targets"]:
-                print("Targets:")
-                for tgt in summary["targets"][:15]:
-                    print(f"  - {tgt}")
+            print(sifony_core.format_digest(summary))
         return 0
 
     if args.command == "record":

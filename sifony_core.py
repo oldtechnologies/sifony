@@ -592,6 +592,26 @@ def recall_events(
     return results
 
 
+# Tool/action names treated as explicit pending/todo items in daily digests.
+_PENDING_ACTIONS: frozenset[str] = frozenset({"todo", "pending", "blocker"})
+
+
+def _bucket_items(
+    counts: dict[tuple[str, str, str], int],
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Convert ``(project, action, target) -> count`` into bounded summary items."""
+    items: list[dict[str, Any]] = []
+    for (project, action, target), count in list(counts.items())[:limit]:
+        items.append({
+            "project": project,
+            "action": action,
+            "target": target,
+            "count": count,
+        })
+    return items
+
+
 def build_digest(
     date_str: Optional[str] = None,
     *,
@@ -600,10 +620,13 @@ def build_digest(
 ) -> dict[str, Any]:
     """Stream a single day's ``.jsonl`` log into a zero-token structured digest.
 
+    Groups deduplicated events into ``completed``, ``pending``, and
+    ``error_items`` buckets while preserving summary counters.
+
     @param date_str: Target date ``YYYY-MM-DD`` (defaults to today's local date).
     @param home: Optional home directory override.
     @param log_dir: Optional explicit log directory override.
-    @return: Aggregated counts by host, project, action, errors, and recent targets.
+    @return: Aggregated counts and deduplicated Completed/Pending/Errors items.
     """
     target_date = date_str or _dt.date.today().strftime("%Y-%m-%d")
     resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
@@ -614,6 +637,9 @@ def build_digest(
     by_action: dict[str, int] = {}
     targets: list[str] = []
     seen_targets: set[str] = set()
+    completed_counts: dict[tuple[str, str, str], int] = {}
+    pending_counts: dict[tuple[str, str, str], int] = {}
+    error_counts: dict[tuple[str, str, str], int] = {}
     total = 0
     errors = 0
 
@@ -633,15 +659,22 @@ def build_digest(
                 h = str(ev.get("h", "unknown"))
                 p = str(ev.get("p", "default"))
                 a = str(ev.get("a", "unknown"))
+                tgt = str(ev.get("x") or "")
                 by_host[h] = by_host.get(h, 0) + 1
                 by_project[p] = by_project.get(p, 0) + 1
                 by_action[a] = by_action.get(a, 0) + 1
-                if ev.get("s") == "err":
-                    errors += 1
-                tgt = str(ev.get("x") or "")
                 if tgt and tgt not in seen_targets and len(targets) < 50:
                     seen_targets.add(tgt)
                     targets.append(tgt)
+
+                bucket_key = (p, a, tgt or a)
+                if ev.get("s") == "err":
+                    errors += 1
+                    error_counts[bucket_key] = error_counts.get(bucket_key, 0) + 1
+                elif a.lower() in _PENDING_ACTIONS:
+                    pending_counts[bucket_key] = pending_counts.get(bucket_key, 0) + 1
+                else:
+                    completed_counts[bucket_key] = completed_counts.get(bucket_key, 0) + 1
 
     return {
         "date": target_date,
@@ -652,7 +685,38 @@ def build_digest(
         "by_project": by_project,
         "by_action": by_action,
         "targets": targets,
+        "completed": _bucket_items(completed_counts),
+        "pending": _bucket_items(pending_counts),
+        "error_items": _bucket_items(error_counts),
     }
+
+
+def format_digest(summary: dict[str, Any]) -> str:
+    """Format a digest dictionary as a zero-LLM daily work & pending summary.
+
+    @param summary: Dictionary returned by ``build_digest``.
+    @return: Multi-line human-readable summary string.
+    """
+    lines: list[str] = [
+        f"Sifony Digest — {summary['date']} ({summary['total_events']} events, {summary['errors']} errors)"
+    ]
+    if summary.get("by_host"):
+        lines.append("By host: " + ", ".join(f"{k}={v}" for k, v in sorted(summary["by_host"].items())))
+    if summary.get("by_project"):
+        lines.append("By project: " + ", ".join(f"{k}={v}" for k, v in sorted(summary["by_project"].items())))
+
+    for heading, key, limit in (
+        ("Completed / Actions:", "completed", 20),
+        ("Pending:", "pending", 20),
+        ("Errors:", "error_items", 20),
+    ):
+        items = summary.get(key) or []
+        if items:
+            lines.append(heading)
+            for item in items[:limit]:
+                suffix = f" ({item['count']}x)" if item.get("count", 1) > 1 else ""
+                lines.append(f"  - [{item['project']}] {item['action']}: {item['target']}{suffix}")
+    return "\n".join(lines)
 
 
 def api_key() -> Optional[str]:

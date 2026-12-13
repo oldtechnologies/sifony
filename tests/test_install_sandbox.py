@@ -313,6 +313,30 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         sifony_entries = [e for e in data if e.get("identifier", {}).get("id") == "oldtechnologies.sifony"]
         self.assertEqual(len(sifony_entries), 1)
 
+    def test_antigravity_hooks_json_merge_and_clean(self) -> None:
+        agy_dir = self.sandbox_home / ".gemini" / "antigravity"
+        agy_dir.mkdir(parents=True)
+        hooks_json = agy_dir / "hooks.json"
+        hooks_json.write_text(json.dumps({"user-hook": {"PreToolUse": []}}), encoding="utf-8")
+
+        bindir = self.sandbox_home / "bin"
+        bindir.mkdir()
+        _create_fake_cmd(bindir, "curl", "#!/usr/bin/env bash\nexit 0\n")
+        env = {"PATH": f"{bindir}:{os.path.dirname(os.sys.executable)}:{ISOLATED_BASE_PATH}"}
+        res = _run_script(INSTALL_SH, self.sandbox_home, extra_env=env, args=["--only", "antigravity", "--yes"])
+        self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
+
+        merged = json.loads(hooks_json.read_text(encoding="utf-8"))
+        self.assertIn("user-hook", merged)
+        self.assertIn("sifony", merged)
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "antigravity" / "adapter.py").is_file())
+
+        clean_res = _run_script(CLEAN_SH, self.sandbox_home, extra_env=env)
+        self.assertEqual(clean_res.returncode, 0, msg=clean_res.stdout + clean_res.stderr)
+        cleaned = json.loads(hooks_json.read_text(encoding="utf-8"))
+        self.assertIn("user-hook", cleaned)
+        self.assertNotIn("sifony", cleaned)
+
     def test_missing_curl_and_wget_aborts_cleanly(self) -> None:
         # Empty PATH with only bash builtin/python3, no curl or wget
         bindir = self.sandbox_home / "empty_bin"

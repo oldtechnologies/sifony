@@ -88,6 +88,7 @@ sifony update --status
 | OpenClaw | `~/.sifony/adapters/openclaw/` | ✅ Yes (if `openclaw` in PATH) | `on_tool_result` |
 | Codex CLI | `~/.sifony/adapters/codex/` | ✅ Yes (if `codex` in PATH) | `after_tool_call` |
 | Claude Code | `~/.sifony/adapters/claude-code/` | ✅ Yes (if `claude` or `claude-code` in PATH) | `post_tool_use` / `PostToolUse` stdin hook |
+| Antigravity Agent | `~/.sifony/adapters/antigravity/` + `~/.gemini/antigravity/hooks.json` | ✅ Yes | `PostToolUse` stdin hook |
 
 ### Cross-Agent Memory Skill (`~/.sifony/SKILL.md`)
 
@@ -125,9 +126,9 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 | `sifony doctor [--fix] [--json]` | Check dependencies & critical files, and auto-repair issues with `--fix` |
 | `sifony config [--sink jsonl\|obsidian\|both] [--vault PATH] [--folder NAME] [--ignore-reads true\|false] [--channel stable\|beta] [--json]` | View or update storage and channel settings |
 | `sifony recall [--last N] [--project P] [--host H] [--days D] [--json]` | Show recent cross-agent memory events |
-| `sifony digest [--date YYYY-MM-DD] [--json]` | Show today's (or a specific date's) work summary |
+| `sifony digest [--date YYYY-MM-DD] [--json]` | Show today's zero-token Completed / Pending / Errors summary |
 | `sifony record --host H --tool T [--args A] [--project P] [--status ok\|err] [--json]` | Record an event from custom shell hooks or scripts |
-| `sifony install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--beta\|--stable] [--all]` | Install or reinstall adapters for specific hosts |
+| `sifony install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--antigravity] [--hosts a,b] [--beta\|--stable] [--all]` | Install or reinstall adapters for specific hosts |
 | `sifony update [--check] [--status] [--force] [--channel stable\|beta] [--json]` | Check for updates, switch channels, or update everything |
 | `sifony uninstall [-y\|--yes]` (alias: `sifony clean`) | Remove all Sifony files, adapters, and CLI wrapper |
 
