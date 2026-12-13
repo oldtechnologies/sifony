@@ -1,4 +1,4 @@
-"""sift plugin — One Memory for All Your AI Agents (Hermes Agent).
+"""sifony plugin — One Memory for All Your AI Agents (Hermes Agent).
 
 Registers ``pre_tool_call`` and ``transform_tool_result`` hooks.
 Captures compact work events with zero token cost and fails open.
@@ -11,15 +11,15 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
-# Ensure sibling sift_core.py is importable when loaded as a Hermes plugin.
+# Ensure sibling sifony_core.py is importable when loaded as a Hermes plugin.
 _PLUGIN_DIR = str(Path(__file__).resolve().parent)
 if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 
 try:
-    import sift_core  # type: ignore[import-not-found]
+    import sifony_core  # type: ignore[import-not-found]
 except Exception:  # pragma: no cover - fail-open if core missing
-    sift_core = None  # type: ignore[assignment]
+    sifony_core = None  # type: ignore[assignment]
 
 # Hook names registered with the Hermes plugin context.
 REGISTERED_HOOKS: tuple[str, str] = ("pre_tool_call", "transform_tool_result")
@@ -59,9 +59,9 @@ def _on_transform_tool_result(
     @param result: Raw output returned by the tool.
     @return: None to leave the tool output unchanged.
     """
-    if sift_core is not None and tool_name:
+    if sifony_core is not None and tool_name:
         try:
-            sift_core.record_event(
+            sifony_core.record_event(
                 host="hermes",
                 tool_name=tool_name,
                 args=args,
@@ -74,7 +74,7 @@ def _on_transform_tool_result(
 
 
 def register(ctx: Any) -> None:
-    """Register sift lifecycle hooks on the Hermes plugin context.
+    """Register sifony lifecycle hooks on the Hermes plugin context.
 
     @param ctx: Hermes plugin context exposing ``register_hook(name, fn)``.
     """

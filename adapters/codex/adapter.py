@@ -1,4 +1,4 @@
-"""sift adapter for Codex CLI — zero-token memory capture around tool execution."""
+"""sifony adapter for Codex CLI — zero-token memory capture around tool execution."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ if _ADAPTER_DIR not in sys.path:
     sys.path.insert(0, _ADAPTER_DIR)
 
 try:
-    import sift_core  # type: ignore[import-not-found]
+    import sifony_core  # type: ignore[import-not-found]
 except Exception:  # pragma: no cover - fail-open if core missing
-    sift_core = None  # type: ignore[assignment]
+    sifony_core = None  # type: ignore[assignment]
 
 # Adapter identifier for diagnostics and logging.
 HOST_NAME: str = "codex"
@@ -37,9 +37,9 @@ def after_tool_call(tool_name: str, result: Any, args: Any = None) -> Any:
     @param args: Optional tool arguments payload.
     @return: Tool output unchanged.
     """
-    if sift_core is not None and tool_name:
+    if sifony_core is not None and tool_name:
         try:
-            sift_core.record_event(
+            sifony_core.record_event(
                 host=HOST_NAME,
                 tool_name=tool_name,
                 args=args if args is not None else result,

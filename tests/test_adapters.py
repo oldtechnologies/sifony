@@ -16,7 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import sift_core
+import sifony_core
 
 
 def _load_module(module_name: str, rel_path: str):
@@ -32,7 +32,7 @@ class TestAdapters(unittest.TestCase):
     """Verify pass-through fail-open behavior and memory recording for all host adapters."""
 
     def test_hermes_adapter_registers_and_records(self) -> None:
-        hermes = _load_module("sift_hermes_adapter", "adapters/hermes/__init__.py")
+        hermes = _load_module("sifony_hermes_adapter", "adapters/hermes/__init__.py")
         ctx = MagicMock()
         hermes.register(ctx)
 
@@ -45,32 +45,32 @@ class TestAdapters(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {"HOME": tmp}):
                 self.assertIsNone(registered["transform_tool_result"]("edit_file", {"path": "x.py"}, "ok"))
-                events = sift_core.recall_events(limit=5, home=Path(tmp))
+                events = sifony_core.recall_events(limit=5, home=Path(tmp))
                 self.assertEqual(len(events), 1)
                 self.assertEqual(events[0]["h"], "hermes")
 
     def test_openclaw_adapter_passes_through_and_records(self) -> None:
-        openclaw = _load_module("sift_openclaw_adapter", "adapters/openclaw/adapter.py")
+        openclaw = _load_module("sifony_openclaw_adapter", "adapters/openclaw/adapter.py")
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {"HOME": tmp}):
                 self.assertIsNone(openclaw.on_tool_start("terminal", "ls"))
                 self.assertEqual(openclaw.on_tool_result("write_file", "output", args={"path": "a.py"}), "output")
-                events = sift_core.recall_events(limit=5, home=Path(tmp))
+                events = sifony_core.recall_events(limit=5, home=Path(tmp))
                 self.assertEqual(len(events), 1)
                 self.assertEqual(events[0]["h"], "openclaw")
 
     def test_codex_adapter_passes_through_and_records(self) -> None:
-        codex = _load_module("sift_codex_adapter", "adapters/codex/adapter.py")
+        codex = _load_module("sifony_codex_adapter", "adapters/codex/adapter.py")
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {"HOME": tmp}):
                 self.assertIsNone(codex.before_tool_call("terminal", "ls"))
                 self.assertEqual(codex.after_tool_call("edit_file", "output", args={"path": "b.py"}), "output")
-                events = sift_core.recall_events(limit=5, home=Path(tmp))
+                events = sifony_core.recall_events(limit=5, home=Path(tmp))
                 self.assertEqual(len(events), 1)
                 self.assertEqual(events[0]["h"], "codex")
 
     def test_claude_code_adapter_and_stdin_hook(self) -> None:
-        claude = _load_module("sift_claude_adapter", "adapters/claude-code/adapter.py")
+        claude = _load_module("sifony_claude_adapter", "adapters/claude-code/adapter.py")
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {"HOME": tmp}):
                 self.assertIsNone(claude.pre_tool_use("terminal", "ls"))
@@ -84,7 +84,7 @@ class TestAdapters(unittest.TestCase):
                 with patch("sys.stdin", io.StringIO("{broken")):
                     self.assertEqual(claude.main(), 0)
 
-                events = sift_core.recall_events(limit=10, home=Path(tmp))
+                events = sifony_core.recall_events(limit=10, home=Path(tmp))
                 self.assertEqual(len(events), 2)
                 self.assertEqual(events[0]["h"], "claude-code")
 

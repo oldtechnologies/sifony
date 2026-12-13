@@ -1,6 +1,6 @@
-// sift VSCode / Antigravity / Cursor / forked VSCode extension adapter
-// Zero-token, fail-open workspace activity capture into ~/.sift/logs/YYYY-MM-DD.jsonl
-// and/or Obsidian Markdown notes when configured in ~/.sift/config.json.
+// sifony VSCode / Antigravity / Cursor / forked VSCode extension adapter
+// Zero-token, fail-open workspace activity capture into ~/.sifony/logs/YYYY-MM-DD.jsonl
+// and/or Obsidian Markdown notes when configured in ~/.sifony/config.json.
 
 'use strict';
 
@@ -9,8 +9,8 @@ const os = require('os');
 const path = require('path');
 const vscode = require('vscode');
 
-/** Command identifier registered by the sift extension. */
-const HELLO_COMMAND_ID = 'sift.helloWorld';
+/** Command identifier registered by the sifony extension. */
+const HELLO_COMMAND_ID = 'sifony.helloWorld';
 
 /** Minimum interval (ms) between duplicate save events for the same file. */
 const SAVE_DEBOUNCE_MS = 2000;
@@ -19,21 +19,21 @@ const SAVE_DEBOUNCE_MS = 2000;
 const lastSaveByFile = new Map();
 
 /**
- * Load ~/.sift/config.json with safe defaults for non-Obsidian and Obsidian users.
+ * Load ~/.sifony/config.json with safe defaults for non-Obsidian and Obsidian users.
  *
  * @returns {{sink: string, logDir: string, obsidianVault: string, obsidianFolder: string, maxTargetLen: number}}
  */
-function loadSiftConfig() {
+function loadSifonyConfig() {
   const home = process.env.HOME || process.env.USERPROFILE || os.homedir();
   const defaults = {
     sink: 'jsonl',
-    logDir: path.join(home, '.sift', 'logs'),
+    logDir: path.join(home, '.sifony', 'logs'),
     obsidianVault: '',
-    obsidianFolder: 'Sift',
+    obsidianFolder: 'Sifony',
     maxTargetLen: 160,
   };
   try {
-    const cfgPath = path.join(home, '.sift', 'config.json');
+    const cfgPath = path.join(home, '.sifony', 'config.json');
     if (!fs.existsSync(cfgPath)) {
       return defaults;
     }
@@ -52,7 +52,7 @@ function loadSiftConfig() {
       : '';
     const obsidianFolder = typeof parsed.obsidian_folder === 'string' && parsed.obsidian_folder.trim()
       ? parsed.obsidian_folder.trim()
-      : 'Sift';
+      : 'Sifony';
     const maxTargetLen = typeof parsed.max_target_len === 'number' && parsed.max_target_len >= 20
       ? parsed.max_target_len
       : 160;
@@ -106,7 +106,7 @@ function recordSaveEvent(doc) {
     }
     lastSaveByFile.set(filePath, nowMs);
 
-    const cfg = loadSiftConfig();
+    const cfg = loadSifonyConfig();
     const workspaceFolder = vscode.workspace.getWorkspaceFolder(doc.uri);
     const project = String(workspaceFolder ? workspaceFolder.name : path.basename(path.dirname(filePath)) || 'default').slice(0, 64);
     const rawTarget = workspaceFolder ? path.relative(workspaceFolder.uri.fsPath, filePath) : filePath;
@@ -132,7 +132,7 @@ function recordSaveEvent(doc) {
 
     if ((cfg.sink === 'obsidian' || cfg.sink === 'both') && cfg.obsidianVault) {
       const mdPath = path.join(cfg.obsidianVault, cfg.obsidianFolder, `${dateStr}.md`);
-      const header = `# Sift Work Memory — ${dateStr}\n\n`;
+      const header = `# Sifony Work Memory — ${dateStr}\n\n`;
       const bullet = `- ${timeStr} [vscode/${project}] **save_file**: \`${target}\``;
       appendLineWithHeader(mdPath, bullet, header);
     }
@@ -142,16 +142,16 @@ function recordSaveEvent(doc) {
 }
 
 /**
- * Activate the sift VSCode extension.
+ * Activate the sifony VSCode extension.
  *
  * @param {vscode.ExtensionContext} context - Extension lifecycle context.
  * @returns {void}
  */
 function activate(context) {
-  console.log('[sift] activated');
+  console.log('[sifony] activated');
 
   const cmdDisposable = vscode.commands.registerCommand(HELLO_COMMAND_ID, () => {
-    vscode.window.showInformationMessage('SIFT memory collector is active');
+    vscode.window.showInformationMessage('SIFONY memory collector is active');
   });
 
   const saveDisposable = vscode.workspace.onDidSaveTextDocument(recordSaveEvent);
@@ -160,7 +160,7 @@ function activate(context) {
 }
 
 /**
- * Deactivate the sift VSCode extension.
+ * Deactivate the sifony VSCode extension.
  *
  * @returns {void}
  */

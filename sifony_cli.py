@@ -1,4 +1,4 @@
-"""sift_cli — CLI for Sift (One Memory for All Your AI Agents).
+"""sifony_cli — CLI for Sifony (One Memory for All Your AI Agents).
 
 Provides ``version``, ``status``, ``doctor``, ``config``, ``recall``,
 ``digest``, and ``record`` subcommands with zero external API calls.
@@ -21,13 +21,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
-import sift_core
+import sifony_core
 
-# Default directory where sift adapters and logs are installed.
-DEFAULT_INSTALL_DIR_NAME: str = ".sift"
+# Default directory where sifony adapters and logs are installed.
+DEFAULT_INSTALL_DIR_NAME: str = ".sifony"
 
 # Base GitHub raw URL template per release channel.
-REPO_RAW_BASE: str = "https://raw.githubusercontent.com/oldtecky/sift"
+REPO_RAW_BASE: str = "https://raw.githubusercontent.com/oldtecky/sifony"
 
 
 def channel_raw_base(channel: str = "stable") -> str:
@@ -36,11 +36,11 @@ def channel_raw_base(channel: str = "stable") -> str:
     return f"{REPO_RAW_BASE}/{branch}"
 
 
-# Remote installer URL used when sift_cli runs outside a local git checkout.
+# Remote installer URL used when sifony_cli runs outside a local git checkout.
 DEFAULT_INSTALL_URL: str = f"{REPO_RAW_BASE}/master/install.sh"
 
-# Remote core file URL used by `sift update` to inspect the latest version.
-DEFAULT_CORE_URL: str = f"{REPO_RAW_BASE}/master/sift_core.py"
+# Remote core file URL used by `sifony update` to inspect the latest version.
+DEFAULT_CORE_URL: str = f"{REPO_RAW_BASE}/master/sifony_core.py"
 
 
 @dataclass(frozen=True)
@@ -68,7 +68,7 @@ HOST_REGISTRY: tuple[HostSpec, ...] = (
         name="hermes",
         commands=("hermes",),
         home_markers=(".hermes/config.yaml",),
-        adapter_markers=(".hermes/plugins/sift/__init__.py",),
+        adapter_markers=(".hermes/plugins/sifony/__init__.py",),
     ),
     HostSpec(
         name="vscode",
@@ -76,7 +76,7 @@ HOST_REGISTRY: tuple[HostSpec, ...] = (
         home_markers=(".antigravity-ide",),
         adapter_markers=(
             f"{DEFAULT_INSTALL_DIR_NAME}/adapters/vscode/extension.js",
-            f".antigravity-ide/extensions/oldtecky.sift-{sift_core.VERSION}-universal/package.json",
+            f".antigravity-ide/extensions/oldtecky.sifony-{sifony_core.VERSION}-universal/package.json",
         ),
     ),
     HostSpec(
@@ -102,7 +102,7 @@ def _home_dir() -> Path:
 
     @return: Path object pointing to the active home directory.
     """
-    return sift_core.home_dir()
+    return sifony_core.home_dir()
 
 
 def _is_host_detected(spec: HostSpec, base_home: Path) -> bool:
@@ -121,7 +121,7 @@ def collect_status(
     home: Optional[Path] = None,
     registry: Sequence[HostSpec] = HOST_REGISTRY,
 ) -> dict[str, Any]:
-    """Collect installation status for sift core, config, hosts, and adapters.
+    """Collect installation status for sifony core, config, hosts, and adapters.
 
     @param home: Optional home directory override (defaults to user home).
     @param registry: Sequence of ``HostSpec`` entries to inspect.
@@ -137,7 +137,7 @@ def collect_status(
         spec.name for spec in registry if _is_adapter_installed(spec, base_home)
     ]
 
-    # Also discover any custom adapters placed in ~/.sift/adapters/<name>/
+    # Also discover any custom adapters placed in ~/.sifony/adapters/<name>/
     adapters_root = install_dir / "adapters"
     if adapters_root.is_dir():
         known_dirs = {"claude-code": "claude"}
@@ -148,11 +148,11 @@ def collect_status(
             if mapped not in installed_adapters and any(child.iterdir()):
                 installed_adapters.append(mapped)
 
-    cfg = sift_core.load_config(home=base_home)
+    cfg = sifony_core.load_config(home=base_home)
     return {
-        "version": sift_core.VERSION,
+        "version": sifony_core.VERSION,
         "install_dir": str(install_dir),
-        "core_installed": (install_dir / "sift_core.py").is_file(),
+        "core_installed": (install_dir / "sifony_core.py").is_file(),
         "config": asdict(cfg),
         "detected_hosts": detected_hosts,
         "installed_adapters": installed_adapters,
@@ -168,7 +168,7 @@ def _restore_project_file(rel_name: str, dest: Path) -> bool:
             if local_src.resolve() != dest.resolve():
                 shutil.copy2(local_src, dest)
             return True
-        url = f"https://raw.githubusercontent.com/oldtecky/sift/master/{rel_name}"
+        url = f"https://raw.githubusercontent.com/oldtecky/sifony/master/{rel_name}"
         with urllib.request.urlopen(url, timeout=15) as resp:
             dest.write_bytes(resp.read())
         return True
@@ -188,7 +188,7 @@ def _is_valid_json_file(path: Path) -> bool:
 
 
 def _repair_installation(base_home: Path) -> list[str]:
-    """Attempt to repair missing or corrupted critical sift files.
+    """Attempt to repair missing or corrupted critical sifony files.
 
     @param base_home: Active user home directory.
     @return: List of human-readable descriptions of repairs performed.
@@ -204,38 +204,38 @@ def _repair_installation(base_home: Path) -> list[str]:
         logs_dir.mkdir(parents=True, exist_ok=True)
         fixed.append(f"created {logs_dir}")
 
-    core_dest = install_dir / "sift_core.py"
+    core_dest = install_dir / "sifony_core.py"
     if not core_dest.is_file() or core_dest.stat().st_size == 0:
-        if _restore_project_file("sift_core.py", core_dest):
+        if _restore_project_file("sifony_core.py", core_dest):
             fixed.append(f"restored {core_dest}")
 
-    cli_dest = install_dir / "sift_cli.py"
+    cli_dest = install_dir / "sifony_cli.py"
     if not cli_dest.is_file() or cli_dest.stat().st_size == 0:
-        if _restore_project_file("sift_cli.py", cli_dest):
+        if _restore_project_file("sifony_cli.py", cli_dest):
             fixed.append(f"restored {cli_dest}")
 
-    cfg_file = sift_core.config_path(base_home)
+    cfg_file = sifony_core.config_path(base_home)
     if not _is_valid_json_file(cfg_file):
-        sift_core.save_config(sift_core.load_config(home=base_home), home=base_home)
+        sifony_core.save_config(sifony_core.load_config(home=base_home), home=base_home)
         fixed.append(f"repaired {cfg_file}")
 
-    cli_bin = base_home / ".local" / "bin" / "sift"
+    cli_bin = base_home / ".local" / "bin" / "sifony"
     if not cli_bin.is_file() or not os.access(cli_bin, os.X_OK):
         cli_bin.parent.mkdir(parents=True, exist_ok=True)
-        cli_bin.write_text('#!/usr/bin/env bash\nexec python3 "$HOME/.sift/sift_cli.py" "$@"\n', encoding="utf-8")
+        cli_bin.write_text('#!/usr/bin/env bash\nexec python3 "$HOME/.sifony/sifony_cli.py" "$@"\n', encoding="utf-8")
         cli_bin.chmod(0o755)
         fixed.append(f"restored {cli_bin}")
 
     if core_dest.is_file():
         for adapter_dir in (
-            base_home / ".hermes" / "plugins" / "sift",
+            base_home / ".hermes" / "plugins" / "sifony",
             install_dir / "adapters" / "openclaw",
             install_dir / "adapters" / "codex",
             install_dir / "adapters" / "claude-code",
         ):
-            if adapter_dir.is_dir() and not (adapter_dir / "sift_core.py").is_file():
-                shutil.copy2(core_dest, adapter_dir / "sift_core.py")
-                fixed.append(f"synced sift_core.py to {adapter_dir}")
+            if adapter_dir.is_dir() and not (adapter_dir / "sifony_core.py").is_file():
+                shutil.copy2(core_dest, adapter_dir / "sifony_core.py")
+                fixed.append(f"synced sifony_core.py to {adapter_dir}")
 
     ext_json = base_home / ".antigravity-ide" / "extensions" / "extensions.json"
     if ext_json.is_file() and not _is_valid_json_file(ext_json):
@@ -256,22 +256,22 @@ def run_doctor(home: Optional[Path] = None, *, fix: bool = False) -> dict[str, A
     fixed: list[str] = _repair_installation(base_home) if fix else []
 
     status = collect_status(home=base_home)
-    cfg = sift_core.load_config(home=base_home)
+    cfg = sifony_core.load_config(home=base_home)
     install_dir = base_home / DEFAULT_INSTALL_DIR_NAME
     installed = install_dir.is_dir()
-    cfg_file = sift_core.config_path(base_home)
-    cli_bin = base_home / ".local" / "bin" / "sift"
+    cfg_file = sifony_core.config_path(base_home)
+    cli_bin = base_home / ".local" / "bin" / "sifony"
     ext_json = base_home / ".antigravity-ide" / "extensions" / "extensions.json"
     vault_ok = bool(cfg.obsidian_vault and Path(cfg.obsidian_vault).is_dir())
 
     missing_adapter_core = [
         str(d) for d in (
-            base_home / ".hermes" / "plugins" / "sift",
+            base_home / ".hermes" / "plugins" / "sifony",
             install_dir / "adapters" / "openclaw",
             install_dir / "adapters" / "codex",
             install_dir / "adapters" / "claude-code",
         )
-        if d.is_dir() and not (d / "sift_core.py").is_file()
+        if d.is_dir() and not (d / "sifony_core.py").is_file()
     ]
 
     checks: dict[str, dict[str, Any]] = {
@@ -289,8 +289,8 @@ def run_doctor(home: Optional[Path] = None, *, fix: bool = False) -> dict[str, A
             "optional": True,
         },
         "core_files": {
-            "ok": (install_dir / "sift_core.py").is_file() and (install_dir / "sift_cli.py").is_file(),
-            "detail": "present" if ((install_dir / "sift_core.py").is_file() and (install_dir / "sift_cli.py").is_file()) else "missing core/cli in ~/.sift",
+            "ok": (install_dir / "sifony_core.py").is_file() and (install_dir / "sifony_cli.py").is_file(),
+            "detail": "present" if ((install_dir / "sifony_core.py").is_file() and (install_dir / "sifony_cli.py").is_file()) else "missing core/cli in ~/.sifony",
             "optional": not installed,
         },
         "config_json": {
@@ -305,7 +305,7 @@ def run_doctor(home: Optional[Path] = None, *, fix: bool = False) -> dict[str, A
         },
         "adapter_core_sync": {
             "ok": len(missing_adapter_core) == 0,
-            "detail": "ok" if not missing_adapter_core else f"missing sift_core.py in {', '.join(missing_adapter_core)}",
+            "detail": "ok" if not missing_adapter_core else f"missing sifony_core.py in {', '.join(missing_adapter_core)}",
             "optional": not installed,
         },
         "antigravity_extensions_json": {
@@ -342,31 +342,31 @@ def _parse_bool(raw: str) -> bool:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Construct the CLI argument parser for ``sift``.
+    """Construct the CLI argument parser for ``sifony``.
 
     @return: Configured ``argparse.ArgumentParser`` instance.
     """
     parser = argparse.ArgumentParser(
-        prog="sift",
-        description="Sift — One Memory for All Your AI Agents",
+        prog="sifony",
+        description="Sifony — One Memory for All Your AI Agents",
     )
     subparsers = parser.add_subparsers(dest="command")
 
-    subparsers.add_parser("version", help="Print the sift version.")
+    subparsers.add_parser("version", help="Print the sifony version.")
 
     status_parser = subparsers.add_parser("status", help="Show detected hosts, config, and installed adapters.")
     status_parser.add_argument("--json", action="store_true", help="Output status as JSON.")
 
     doctor_parser = subparsers.add_parser("doctor", help="Verify and optionally repair local dependencies and critical files.")
-    doctor_parser.add_argument("--fix", action="store_true", help="Automatically repair missing or corrupt sift files.")
+    doctor_parser.add_argument("--fix", action="store_true", help="Automatically repair missing or corrupt sifony files.")
     doctor_parser.add_argument("--json", action="store_true", help="Output diagnostics as JSON.")
 
-    cfg_parser = subparsers.add_parser("config", help="View or update sift sink and memory settings.")
-    cfg_parser.add_argument("--sink", choices=sorted(sift_core.VALID_SINKS), help="Storage sink: jsonl, obsidian, or both.")
+    cfg_parser = subparsers.add_parser("config", help="View or update sifony sink and memory settings.")
+    cfg_parser.add_argument("--sink", choices=sorted(sifony_core.VALID_SINKS), help="Storage sink: jsonl, obsidian, or both.")
     cfg_parser.add_argument("--vault", help="Path to Obsidian vault directory.")
-    cfg_parser.add_argument("--folder", help="Subfolder inside Obsidian vault (default: Sift).")
+    cfg_parser.add_argument("--folder", help="Subfolder inside Obsidian vault (default: Sifony).")
     cfg_parser.add_argument("--ignore-reads", type=_parse_bool, help="Skip read-only tools/commands (true/false).")
-    cfg_parser.add_argument("--channel", choices=sorted(sift_core.VALID_CHANNELS), help="Release channel: stable or beta.")
+    cfg_parser.add_argument("--channel", choices=sorted(sifony_core.VALID_CHANNELS), help="Release channel: stable or beta.")
     cfg_parser.add_argument("--json", action="store_true", help="Output config as JSON.")
 
     recall_parser = subparsers.add_parser("recall", help="Recall recent cross-agent memory events.")
@@ -380,7 +380,7 @@ def build_parser() -> argparse.ArgumentParser:
     digest_parser.add_argument("--date", help="Date in YYYY-MM-DD format (default: today).")
     digest_parser.add_argument("--json", action="store_true", help="Output digest as JSON.")
 
-    rec_parser = subparsers.add_parser("record", help="Record a tool event into sift memory (for hooks/scripts).")
+    rec_parser = subparsers.add_parser("record", help="Record a tool event into sifony memory (for hooks/scripts).")
     rec_parser.add_argument("--host", required=True, help="Host name (e.g. claude-code, codex, hermes).")
     rec_parser.add_argument("--tool", required=True, help="Tool or action name.")
     rec_parser.add_argument("--args", default="", help="Target file, command, or JSON arguments.")
@@ -388,7 +388,7 @@ def build_parser() -> argparse.ArgumentParser:
     rec_parser.add_argument("--status", default="ok", choices=["ok", "err"], help="Execution status.")
     rec_parser.add_argument("--json", action="store_true", help="Output recorded event as JSON.")
 
-    inst_parser = subparsers.add_parser("install", help="Install or update sift adapters for one or more hosts.")
+    inst_parser = subparsers.add_parser("install", help="Install or update sifony adapters for one or more hosts.")
     inst_parser.add_argument("--all", action="store_true", dest="install_all", help="Install all detected hosts non-interactively.")
     inst_parser.add_argument("--hosts", default="", help="Comma-separated host list (e.g. hermes,claude).")
     inst_ch = inst_parser.add_mutually_exclusive_group()
@@ -405,18 +405,18 @@ def build_parser() -> argparse.ArgumentParser:
     uninst_parser = subparsers.add_parser(
         "uninstall",
         aliases=["clean"],
-        help="Remove sift artifacts, adapters, and CLI wrapper from this machine.",
+        help="Remove sifony artifacts, adapters, and CLI wrapper from this machine.",
     )
     uninst_parser.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt.")
 
     upd_parser = subparsers.add_parser(
         "update",
-        help="Check for updates and update sift core, CLI, and all host integrations.",
+        help="Check for updates and update sifony core, CLI, and all host integrations.",
     )
     upd_parser.add_argument("--check", action="store_true", help="Only check if an update is available.")
     upd_parser.add_argument("--status", action="store_true", dest="show_status", help="Show current version, channel, and remote status.")
     upd_parser.add_argument("--force", action="store_true", help="Reinstall even if already on the latest version.")
-    upd_parser.add_argument("--channel", choices=sorted(sift_core.VALID_CHANNELS), dest="channel", help="Target release channel (stable or beta).")
+    upd_parser.add_argument("--channel", choices=sorted(sifony_core.VALID_CHANNELS), dest="channel", help="Target release channel (stable or beta).")
     upd_parser.add_argument("--json", action="store_true", help="Output update status as JSON.")
 
     return parser
@@ -437,21 +437,21 @@ def run_install(
     """
     bash_bin = shutil.which("bash") or "bash"
     local_installer = Path(__file__).resolve().parent / "install.sh"
-    active_channel = channel or sift_core.load_config().channel
+    active_channel = channel or sifony_core.load_config().channel
     env = dict(os.environ)
-    env["SIFT_CHANNEL"] = active_channel
+    env["SIFONY_CHANNEL"] = active_channel
     cmd_args = ["--yes", f"--{active_channel}"]
 
     cleaned = [h.strip().lower() for h in hosts if h.strip()]
     for host_name in cleaned:
         if not re.fullmatch(r"[a-z0-9_-]+", host_name):
-            print(f"[sift] ERROR: invalid host name '{host_name}'", file=sys.stderr)
+            print(f"[sifony] ERROR: invalid host name '{host_name}'", file=sys.stderr)
             return 1
     if cleaned and not install_all:
         csv = ",".join(dict.fromkeys(cleaned))
         cmd_args.extend(["--only", csv])
-        existing_inc = env.get("SIFT_INCLUDE_HOSTS", "").strip()
-        env["SIFT_INCLUDE_HOSTS"] = f"{existing_inc},{csv}" if existing_inc else csv
+        existing_inc = env.get("SIFONY_INCLUDE_HOSTS", "").strip()
+        env["SIFONY_INCLUDE_HOSTS"] = f"{existing_inc},{csv}" if existing_inc else csv
 
     tmp_path: Optional[Path] = None
     try:
@@ -468,7 +468,7 @@ def run_install(
         res = subprocess.run([bash_bin, str(script_path), *cmd_args], env=env, check=False)
         return int(res.returncode)
     except Exception as exc:
-        print(f"[sift] ERROR: install failed: {exc}", file=sys.stderr)
+        print(f"[sifony] ERROR: install failed: {exc}", file=sys.stderr)
         return 1
     finally:
         if tmp_path is not None and tmp_path.exists():
@@ -479,16 +479,16 @@ def run_install(
 
 
 def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
-    """Remove all sift artifacts, adapters, and CLI wrapper offline.
+    """Remove all sifony artifacts, adapters, and CLI wrapper offline.
 
     @param yes: When True, skip interactive confirmation prompt.
     @param home: Optional home directory override.
     @return: Process exit code (0 on success or user abort).
     """
     if not yes and sys.stdin.isatty():
-        reply = input("Remove all sift files, adapters, and CLI? [y/N] ").strip().lower()
+        reply = input("Remove all sifony files, adapters, and CLI? [y/N] ").strip().lower()
         if reply not in {"y", "yes"}:
-            print("[sift] Uninstall aborted.")
+            print("[sifony] Uninstall aborted.")
             return 0
 
     base_home = home or _home_dir()
@@ -497,7 +497,7 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
     # Remove Antigravity IDE extension directories & extensions.json entry
     ext_root = base_home / ".antigravity-ide" / "extensions"
     if ext_root.is_dir():
-        for match in glob.glob(str(ext_root / "oldtecky.sift-*-universal")):
+        for match in glob.glob(str(ext_root / "oldtecky.sifony-*-universal")):
             p = Path(match)
             if p.is_dir():
                 shutil.rmtree(p, ignore_errors=True)
@@ -509,7 +509,7 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
                 if isinstance(data, list):
                     filtered = [
                         e for e in data
-                        if not (isinstance(e, dict) and e.get("identifier", {}).get("id") == "oldtecky.sift")
+                        if not (isinstance(e, dict) and e.get("identifier", {}).get("id") == "oldtecky.sifony")
                     ]
                     if len(filtered) != len(data):
                         ext_json.write_text(json.dumps(filtered, indent=2), encoding="utf-8")
@@ -517,10 +517,10 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
                 pass
 
     for target in (
-        base_home / ".local" / "bin" / "sift",
+        base_home / ".local" / "bin" / "sifony",
         base_home / DEFAULT_INSTALL_DIR_NAME,
-        base_home / ".hermes" / "plugins" / "sift",
-        base_home / ".hermes" / "skills" / "sift",
+        base_home / ".hermes" / "plugins" / "sifony",
+        base_home / ".hermes" / "skills" / "sifony",
     ):
         if target.is_dir():
             shutil.rmtree(target, ignore_errors=True)
@@ -531,15 +531,15 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
 
     if shutil.which("hermes"):
         try:
-            subprocess.run(["hermes", "plugins", "disable", "sift"], capture_output=True, timeout=10, check=False)
+            subprocess.run(["hermes", "plugins", "disable", "sifony"], capture_output=True, timeout=10, check=False)
         except Exception:
             pass
 
     if removed:
         for item in removed:
-            print(f"[sift] removed {item}")
+            print(f"[sifony] removed {item}")
     else:
-        print("[sift] nothing to remove.")
+        print("[sifony] nothing to remove.")
     return 0
 
 
@@ -557,9 +557,9 @@ def _parse_version_tuple(version: str) -> tuple[int, int, int, int, int]:
 
 
 def fetch_remote_version(url: str = DEFAULT_CORE_URL) -> str:
-    """Fetch and parse ``VERSION`` from the remote ``sift_core.py``.
+    """Fetch and parse ``VERSION`` from the remote ``sifony_core.py``.
 
-    @param url: Raw URL to ``sift_core.py``.
+    @param url: Raw URL to ``sifony_core.py``.
     @return: Version string (e.g. ``0.1.0``).
     @throws RuntimeError: If the remote version cannot be fetched or parsed.
     """
@@ -567,7 +567,7 @@ def fetch_remote_version(url: str = DEFAULT_CORE_URL) -> str:
         text = resp.read().decode("utf-8", errors="replace")
     match = re.search(r'^VERSION(?:\s*:\s*str)?\s*=\s*"([^"]+)"', text, re.MULTILINE)
     if not match:
-        raise RuntimeError("Could not parse VERSION from remote sift_core.py")
+        raise RuntimeError("Could not parse VERSION from remote sifony_core.py")
     return match.group(1).strip()
 
 
@@ -579,7 +579,7 @@ def run_update(
     channel: Optional[str] = None,
     emit_json: bool = False,
 ) -> int:
-    """Check GitHub for a newer sift version and run the remote installer if needed.
+    """Check GitHub for a newer sifony version and run the remote installer if needed.
 
     @param check_only: When True, report availability without modifying anything.
     @param force: When True, run the remote installer even if versions match.
@@ -587,11 +587,11 @@ def run_update(
     @param emit_json: When True, print machine-readable JSON output.
     @return: Process exit code (0 on success, 1 on network/installer error).
     """
-    cfg = sift_core.load_config()
+    cfg = sifony_core.load_config()
     active_channel = channel or cfg.channel
     switching_channel = bool(channel and channel != cfg.channel)
-    local_ver = sift_core.VERSION
-    core_url = f"{channel_raw_base(active_channel)}/sift_core.py"
+    local_ver = sifony_core.VERSION
+    core_url = f"{channel_raw_base(active_channel)}/sifony_core.py"
     install_url = f"{channel_raw_base(active_channel)}/install.sh"
 
     try:
@@ -600,7 +600,7 @@ def run_update(
         if emit_json:
             print(json.dumps({"ok": False, "error": str(exc), "current": local_ver, "channel": active_channel}, indent=2))
         else:
-            print(f"[sift] ERROR: update check failed ({active_channel}): {exc}", file=sys.stderr)
+            print(f"[sifony] ERROR: update check failed ({active_channel}): {exc}", file=sys.stderr)
         return 1
 
     update_available = _parse_version_tuple(remote_ver) > _parse_version_tuple(local_ver)
@@ -634,9 +634,9 @@ def run_update(
                 "updated": False,
             }, indent=2))
         elif update_available:
-            print(f"Update available on {active_channel}: {local_ver} -> {remote_ver} (run: sift update --{active_channel})")
+            print(f"Update available on {active_channel}: {local_ver} -> {remote_ver} (run: sifony update --{active_channel})")
         else:
-            print(f"sift {local_ver} ({active_channel}) is up to date.")
+            print(f"sifony {local_ver} ({active_channel}) is up to date.")
         return 0
 
     bash_bin = shutil.which("bash") or "bash"
@@ -647,11 +647,11 @@ def run_update(
                 tmp.write(resp.read())
             tmp_path = Path(tmp.name)
         env = dict(os.environ)
-        env["SIFT_CHANNEL"] = active_channel
+        env["SIFONY_CHANNEL"] = active_channel
         res = subprocess.run([bash_bin, str(tmp_path), "--yes", f"--{active_channel}"], env=env, check=False)
         rc = int(res.returncode)
         if rc == 0 and channel:
-            sift_core.save_config(sift_core.SiftConfig(
+            sifony_core.save_config(sifony_core.SifonyConfig(
                 sink=cfg.sink,
                 log_dir=cfg.log_dir,
                 obsidian_vault=cfg.obsidian_vault,
@@ -674,7 +674,7 @@ def run_update(
         if emit_json:
             print(json.dumps({"ok": False, "error": str(exc), "current": local_ver, "channel": active_channel}, indent=2))
         else:
-            print(f"[sift] ERROR: update failed: {exc}", file=sys.stderr)
+            print(f"[sifony] ERROR: update failed: {exc}", file=sys.stderr)
         return 1
     finally:
         if tmp_path is not None and tmp_path.exists():
@@ -685,7 +685,7 @@ def run_update(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Entry point for the ``sift`` CLI command.
+    """Entry point for the ``sifony`` CLI command.
 
     @param argv: Optional argument vector (defaults to ``sys.argv[1:]``).
     @return: Process exit code (0 on success, 1 on failed doctor check or usage error).
@@ -694,7 +694,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "version":
-        print(f"sift {sift_core.VERSION}")
+        print(f"sifony {sifony_core.VERSION}")
         return 0
 
     if args.command == "status":
@@ -702,7 +702,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.json:
             print(json.dumps(status, indent=2))
         else:
-            print(f"sift {status['version']} ({status['install_dir']})")
+            print(f"sifony {status['version']} ({status['install_dir']})")
             print(f"Core installed: {'yes' if status['core_installed'] else 'no'}")
             print(f"Channel: {status['config']['channel']}")
             print(f"Sink: {status['config']['sink']} (log_dir={status['config']['log_dir']})")
@@ -723,12 +723,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0 if report["ok"] else 1
 
     if args.command == "config":
-        current = sift_core.load_config()
+        current = sifony_core.load_config()
         changed = any(
             v is not None for v in (args.sink, args.vault, args.folder, args.ignore_reads, args.channel)
         )
         if changed:
-            updated = sift_core.SiftConfig(
+            updated = sifony_core.SifonyConfig(
                 sink=args.sink if args.sink is not None else current.sink,
                 log_dir=current.log_dir,
                 obsidian_vault=args.vault if args.vault is not None else current.obsidian_vault,
@@ -737,7 +737,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 max_target_len=current.max_target_len,
                 channel=args.channel if args.channel is not None else current.channel,
             )
-            sift_core.save_config(updated)
+            sifony_core.save_config(updated)
             current = updated
 
         if args.json:
@@ -748,7 +748,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "recall":
-        events = sift_core.recall_events(
+        events = sifony_core.recall_events(
             limit=args.last,
             project=args.project,
             host=args.host,
@@ -766,11 +766,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "digest":
-        summary = sift_core.build_digest(date_str=args.date)
+        summary = sifony_core.build_digest(date_str=args.date)
         if args.json:
             print(json.dumps(summary, indent=2))
         else:
-            print(f"Sift Digest — {summary['date']} ({summary['total_events']} events, {summary['errors']} errors)")
+            print(f"Sifony Digest — {summary['date']} ({summary['total_events']} events, {summary['errors']} errors)")
             if summary["by_host"]:
                 print("By host: " + ", ".join(f"{k}={v}" for k, v in sorted(summary["by_host"].items())))
             if summary["by_project"]:
@@ -782,7 +782,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "record":
-        event = sift_core.record_event(
+        event = sifony_core.record_event(
             host=args.host,
             tool_name=args.tool,
             args=args.args,

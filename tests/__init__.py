@@ -1,1 +1,1 @@
-"""Unit and sandbox test suite for sift."""
+"""Unit and sandbox test suite for sifony."""

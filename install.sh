@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# sift installer — one-command cross-host setup for Old Technologies
-# curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/install.sh | bash
+# sifony installer — one-command cross-host setup for Old Technologies
+# curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash
 set -uo pipefail
 
-CHANNEL="${SIFT_CHANNEL:-stable}"
+CHANNEL="${SIFONY_CHANNEL:-stable}"
 if [[ "$CHANNEL" == "beta" ]]; then
-  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sift/beta}"
+  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sifony/beta}"
 else
   CHANNEL="stable"
-  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sift/master}"
+  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sifony/master}"
 fi
-INSTALL_DIR="$HOME/.sift"
+INSTALL_DIR="$HOME/.sifony"
 LOG="$INSTALL_DIR/install.log"
-VERSION="${SIFT_VERSION:-0.1.0}"
+VERSION="${SIFONY_VERSION:-0.1.0}"
 
 # Resolve directory where this script lives (fallback to $0 when piped via curl | bash)
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
 
 # Runtime flags
 NON_INTERACTIVE=0
-SIFT_ONLY_HOSTS="${SIFT_ONLY_HOSTS:-}"
+SIFONY_ONLY_HOSTS="${SIFONY_ONLY_HOSTS:-}"
 
 # ── helpers ───────────────────────────────────────────────────────
 
@@ -34,9 +34,9 @@ os_detect() {
 
 have_cmd() { command -v "$1" >/dev/null 2>&1; }
 
-log()   { echo "[sift] $*"; }
-err()   { echo "[sift] ERROR: $*" >&2; }
-warn()  { echo "[sift] WARNING: $*" >&2; }
+log()   { echo "[sifony] $*"; }
+err()   { echo "[sifony] ERROR: $*" >&2; }
+warn()  { echo "[sifony] WARNING: $*" >&2; }
 
 # Portable timeout wrapper (uses timeout or gtimeout when available; runs directly otherwise)
 run_with_timeout() {
@@ -53,7 +53,7 @@ run_with_timeout() {
 
 print_usage() {
   cat <<EOF
-sift installer v$VERSION
+sifony installer v$VERSION
 
 Usage:
   ./install.sh [options]
@@ -68,11 +68,11 @@ Options:
   -h, --help           Show this help message and exit
 
 Environment Variables:
-  SIFT_CHANNEL         Release channel: stable (default) or beta
-  SIFT_SKIP_HOSTS      Comma-separated hosts to skip
-  SIFT_INCLUDE_HOSTS   Comma-separated hosts to force-include
-  SIFT_ONLY_HOSTS      Comma-separated hosts to install exclusively
-  SIFT_VERSION         Version tag (default: $VERSION)
+  SIFONY_CHANNEL         Release channel: stable (default) or beta
+  SIFONY_SKIP_HOSTS      Comma-separated hosts to skip
+  SIFONY_INCLUDE_HOSTS   Comma-separated hosts to force-include
+  SIFONY_ONLY_HOSTS      Comma-separated hosts to install exclusively
+  SIFONY_VERSION         Version tag (default: $VERSION)
 EOF
 }
 
@@ -84,11 +84,11 @@ parse_args() {
           err "--skip requires a comma-separated host list"
           exit 1
         fi
-        SIFT_SKIP_HOSTS="$2"
+        SIFONY_SKIP_HOSTS="$2"
         shift 2
         ;;
       --skip=*)
-        SIFT_SKIP_HOSTS="${1#*=}"
+        SIFONY_SKIP_HOSTS="${1#*=}"
         shift
         ;;
       --only)
@@ -96,21 +96,21 @@ parse_args() {
           err "--only requires a comma-separated host list"
           exit 1
         fi
-        SIFT_ONLY_HOSTS="$2"
+        SIFONY_ONLY_HOSTS="$2"
         shift 2
         ;;
       --only=*)
-        SIFT_ONLY_HOSTS="${1#*=}"
+        SIFONY_ONLY_HOSTS="${1#*=}"
         shift
         ;;
       --beta)
         CHANNEL="beta"
-        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sift/beta"
+        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sifony/beta"
         shift
         ;;
       --stable)
         CHANNEL="stable"
-        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sift/master"
+        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sifony/master"
         shift
         ;;
       -y|--yes|--non-interactive)
@@ -118,7 +118,7 @@ parse_args() {
         shift
         ;;
       -v|--version)
-        echo "sift $VERSION"
+        echo "sifony $VERSION"
         exit 0
         ;;
       -h|--help)
@@ -158,15 +158,15 @@ parse_csv_to_buffer() {
 }
 
 init_host_filters() {
-  SIFT_SKIP_HOSTS="${SIFT_SKIP_HOSTS:-}"
-  parse_csv_to_buffer "$SIFT_SKIP_HOSTS"
+  SIFONY_SKIP_HOSTS="${SIFONY_SKIP_HOSTS:-}"
+  parse_csv_to_buffer "$SIFONY_SKIP_HOSTS"
   SKIP_ARRAY=("${_CSV_PARSED[@]+"${_CSV_PARSED[@]}"}")
 
-  SIFT_INCLUDE_HOSTS="${SIFT_INCLUDE_HOSTS:-}"
-  parse_csv_to_buffer "$SIFT_INCLUDE_HOSTS"
+  SIFONY_INCLUDE_HOSTS="${SIFONY_INCLUDE_HOSTS:-}"
+  parse_csv_to_buffer "$SIFONY_INCLUDE_HOSTS"
   INCLUDE_ARRAY=("${_CSV_PARSED[@]+"${_CSV_PARSED[@]}"}")
 
-  parse_csv_to_buffer "$SIFT_ONLY_HOSTS"
+  parse_csv_to_buffer "$SIFONY_ONLY_HOSTS"
   ONLY_ARRAY=("${_CSV_PARSED[@]+"${_CSV_PARSED[@]}"}")
 }
 
@@ -209,9 +209,9 @@ heading() {
 }
 
 # Simple progress — newlines instead of \r so they never merge with next log line
-progress_start() { echo "[sift] ● $1…"; }
-progress_done()  { echo "[sift] ✓ $1 — done"; }
-progress_fail()  { echo "[sift] ✗ $1 — FAILED"; }
+progress_start() { echo "[sifony] ● $1…"; }
+progress_done()  { echo "[sifony] ✓ $1 — done"; }
+progress_fail()  { echo "[sifony] ✗ $1 — FAILED"; }
 
 # ── dependency check ──────────────────────────────────────────────
 
@@ -245,7 +245,7 @@ ensure_tools() {
     warn "unzip not found — VSCode extension extraction will be skipped if selected"
   fi
   if ! have_cmd python3; then
-    err "python3 not found — required for sift_core"
+    err "python3 not found — required for sifony_core"
     missing=1
   fi
   return $missing
@@ -352,8 +352,8 @@ install_python_adapter() {
   rm -rf "$target"
   mkdir -p "$target"
 
-  if ! provide_file "sift_core.py" "$target/sift_core.py"; then
-    err "failed to install sift_core.py for $display_name — check $LOG"
+  if ! provide_file "sifony_core.py" "$target/sifony_core.py"; then
+    err "failed to install sifony_core.py for $display_name — check $LOG"
     return 1
   fi
   if ! provide_file "$src_adapter" "$target/adapter.py"; then
@@ -366,14 +366,14 @@ install_python_adapter() {
 
 install_hermes() {
   heading "Installing Hermes Agent plugin"
-  local target="$HOME/.hermes/plugins/sift"
+  local target="$HOME/.hermes/plugins/sifony"
   rm -rf "$target"
   mkdir -p "$target"
 
   local files=(
     "adapters/hermes/__init__.py:$target/__init__.py"
     "adapters/hermes/plugin.yaml:$target/plugin.yaml"
-    "sift_core.py:$target/sift_core.py"
+    "sifony_core.py:$target/sifony_core.py"
   )
   local entry
   local count=${#files[@]}
@@ -392,21 +392,21 @@ install_hermes() {
   done
 
   if have_cmd hermes; then
-    progress_start "enabling sift plugin in Hermes"
-    run_with_timeout 10 hermes plugins disable sift >>"$LOG" 2>&1 || true
-    if run_with_timeout 10 hermes plugins enable sift >>"$LOG" 2>&1; then
-      progress_done "sift plugin enabled in Hermes"
+    progress_start "enabling sifony plugin in Hermes"
+    run_with_timeout 10 hermes plugins disable sifony >>"$LOG" 2>&1 || true
+    if run_with_timeout 10 hermes plugins enable sifony >>"$LOG" 2>&1; then
+      progress_done "sifony plugin enabled in Hermes"
     else
-      warn "hermes plugins enable sift failed — check $LOG"
-      warn "Plugin files are installed but not enabled — run: hermes plugins enable sift"
+      warn "hermes plugins enable sifony failed — check $LOG"
+      warn "Plugin files are installed but not enabled — run: hermes plugins enable sifony"
     fi
   else
     warn "hermes command not found — plugin files copied to $target but not enabled"
-    warn "Run manually after install: hermes plugins enable sift"
+    warn "Run manually after install: hermes plugins enable sifony"
   fi
 
   # Install cross-agent memory skill for Hermes
-  provide_file "skills/sift-memory/SKILL.md" "$HOME/.hermes/skills/sift/SKILL.md" >>"$LOG" 2>&1 || true
+  provide_file "skills/sifony-memory/SKILL.md" "$HOME/.hermes/skills/sifony/SKILL.md" >>"$LOG" 2>&1 || true
 
   log "Hermes plugin installed at $target"
 }
@@ -432,14 +432,14 @@ with open(ext_json, "r", encoding="utf-8") as f:
 if not isinstance(data, list):
     data = []
 
-# Remove any existing oldtecky.sift entries so re-installs are idempotent.
+# Remove any existing oldtecky.sifony entries so re-installs are idempotent.
 data = [
     entry for entry in data
-    if not (isinstance(entry, dict) and entry.get("identifier", {}).get("id") == "oldtecky.sift")
+    if not (isinstance(entry, dict) and entry.get("identifier", {}).get("id") == "oldtecky.sifony")
 ]
 
 data.append({
-    "identifier": {"id": "oldtecky.sift", "uuid": ext_uuid},
+    "identifier": {"id": "oldtecky.sifony", "uuid": ext_uuid},
     "version": version,
     "location": {
         "$mid": 1,
@@ -491,7 +491,7 @@ install_vscode() {
 
   # Write README.md for VSCode extension
   cat > "$target/README.md" <<'READMEEOF'
-# Sift
+# Sifony
 
 One Memory for All Your AI Agents — zero-token cross-host work collector for Hermes Agent, OpenClaw, Codex, Claude Code, and VSCode forks.
 
@@ -499,20 +499,20 @@ One Memory for All Your AI Agents — zero-token cross-host work collector for H
 
 - Zero-token capture — logs workspace saves and agent tool activity in O(1) append-only `.jsonl`
 - Obsidian ready — optional Markdown daily notes sink
-- Cross-agent recall — query recent work across all AI tools via `sift recall`
+- Cross-agent recall — query recent work across all AI tools via `sifony recall`
 - Fail-open — never blocks or slows down your editor or agent loop
 
 ## Installation
 
-Sift is installed automatically by the sift installer:
+Sifony is installed automatically by the sifony installer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash
 ```
 
 ## Usage
 
-The extension captures workspace file saves (debounced, fail-open) into `~/.sift/logs/YYYY-MM-DD.jsonl` and registers `sift.helloWorld`.
+The extension captures workspace file saves (debounced, fail-open) into `~/.sifony/logs/YYYY-MM-DD.jsonl` and registers `sifony.helloWorld`.
 
 ## License
 
@@ -522,13 +522,13 @@ READMEEOF
   # Write package.json for vsce packaging (plain JS, no TypeScript needed)
   cat > "$target/package.json" <<PKGEOF
 {
-  "name": "sift",
-  "displayName": "Sift",
+  "name": "sifony",
+  "displayName": "Sifony",
   "description": "One Memory for All Your AI Agents — zero-token cross-host work collector.",
   "version": "$VERSION",
   "publisher": "oldtecky",
   $icon_line
-  "repository": "https://github.com/oldtecky/sift",
+  "repository": "https://github.com/oldtecky/sifony",
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -539,8 +539,8 @@ READMEEOF
   "contributes": {
     "commands": [
       {
-        "command": "sift.helloWorld",
-        "title": "Sift: Check Status"
+        "command": "sifony.helloWorld",
+        "title": "Sifony: Check Status"
       }
     ]
   }
@@ -573,9 +573,9 @@ PKGEOF
   fi
 
   # Package as .vsix
-  progress_start "building sift VSCode extension (.vsix)"
-  if (cd "$target" && run_with_timeout 120 vsce package --out "$target/sift.vsix" 2>>"$LOG"); then
-    progress_done "sift.vsix built"
+  progress_start "building sifony VSCode extension (.vsix)"
+  if (cd "$target" && run_with_timeout 120 vsce package --out "$target/sifony.vsix" 2>>"$LOG"); then
+    progress_done "sifony.vsix built"
   else
     progress_fail "vsce package failed — see $LOG"
     warn "VSCode extension build skipped"
@@ -587,8 +587,8 @@ PKGEOF
   local ide_cmd
   for ide_cmd in code cursor windsurf; do
     if have_cmd "$ide_cmd"; then
-      if run_with_timeout 30 "$ide_cmd" --install-extension "$target/sift.vsix" --force >>"$LOG" 2>&1; then
-        progress_done "sift installed in $ide_cmd"
+      if run_with_timeout 30 "$ide_cmd" --install-extension "$target/sifony.vsix" --force >>"$LOG" 2>&1; then
+        progress_done "sifony installed in $ide_cmd"
       else
         warn "$ide_cmd --install-extension failed — see $LOG"
       fi
@@ -599,17 +599,17 @@ PKGEOF
   local antigravity_ext_dir="$HOME/.antigravity-ide/extensions"
   if [[ -d "$HOME/.antigravity-ide" ]]; then
     if ! have_cmd unzip; then
-      warn "unzip not found — cannot extract sift.vsix into Antigravity IDE"
+      warn "unzip not found — cannot extract sifony.vsix into Antigravity IDE"
       return 1
     fi
 
-    progress_start "installing sift into Antigravity IDE"
-    local ext_dir_name="oldtecky.sift-${VERSION}-universal"
+    progress_start "installing sifony into Antigravity IDE"
+    local ext_dir_name="oldtecky.sifony-${VERSION}-universal"
     local ext_install_dir="$antigravity_ext_dir/$ext_dir_name"
     rm -rf "$ext_install_dir"
     mkdir -p "$ext_install_dir"
 
-    if unzip -o "$target/sift.vsix" -d "$ext_install_dir" >>"$LOG" 2>&1; then
+    if unzip -o "$target/sifony.vsix" -d "$ext_install_dir" >>"$LOG" 2>&1; then
       if [[ -d "$ext_install_dir/extension" ]]; then
         mv "$ext_install_dir/extension/"* "$ext_install_dir/" 2>>"$LOG"
         rmdir "$ext_install_dir/extension" 2>/dev/null || true
@@ -629,23 +629,23 @@ PKGEOF
 
       if [[ -f "$ext_json" ]]; then
         if upsert_antigravity_extension "$ext_json" "$ext_uuid" "$publisher_uuid" "$ext_install_dir" "$ext_dir_name" "$now_ts" 2>>"$LOG"; then
-          progress_done "sift installed in Antigravity IDE"
+          progress_done "sifony installed in Antigravity IDE"
         else
           progress_fail "failed to update extensions.json"
           return 1
         fi
       else
         progress_fail "extensions.json not found"
-        err "Extensions not registered — Antigravity IDE may not detect sift"
+        err "Extensions not registered — Antigravity IDE may not detect sifony"
         return 0
       fi
     else
       progress_fail "unzip failed — see $LOG"
-      err "Copy $target/sift.vsix to $antigravity_ext_dir/ manually"
+      err "Copy $target/sifony.vsix to $antigravity_ext_dir/ manually"
       return 1
     fi
   else
-    log "Antigravity IDE not found at ~/.antigravity-ide — .vsix saved at $target/sift.vsix"
+    log "Antigravity IDE not found at ~/.antigravity-ide — .vsix saved at $target/sifony.vsix"
   fi
 
   log "VSCode extension adapter installed at $target"
@@ -679,30 +679,33 @@ install_claude() {
 
 print_logo() {
   echo ''
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⣿⣷⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⣿⣿⣿⣿⣷⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⣿⣿⣿⣿⣿⣿⣷⣄⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⡤⠀⠀⠀⣀⣠⣤⣤⣤⣤⣤⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⢠⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⠁⢀⣴⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⣰⡿⠿⠿⠿⠿⠿⠿⠿⠿⠛⠛⠁⠀⢀⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⠄'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠁⠀⣀⣀⣀⣀⣀⣀⣀⣀⣀⠀⠀⠀⢀⣾⣿⣿⣿⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⣀⣀⣀⣀⣀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⣴⣿⣿⣿⣿⣿⣿⣿⣿⣿⠏⠀⠀⢀⣾⣿⣿⣿⠇⠀⣴⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡟⠀⢀⣾⣿⣿⣿⣿⣿⣿⠏⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠼⠿⠿⠿⠿⠿⠿⠿⠿⠛⠁⠀⠀⢀⣾⣿⣿⣿⠏⠀⣰⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⠀⢀⣾⣿⣿⣿⣿⣿⡿⠏⠀⠀'
-  echo '⠀⠀⠀⠀⠀⢀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣠⣴⠃⠀⣾⣿⣿⣿⠏⠀⣰⣿⣿⣿⡟⠉⠀⠀⠀⠀⠀⢀⣾⣿⣿⣿⠏⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⢀⣴⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠁⠀⣼⣿⣿⣿⠏⠀⣰⣿⣿⣿⡟⠀⢠⣶⣶⣶⣶⠀⠀⣾⣿⣿⣿⠏⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠠⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠟⠋⠀⠠⠾⠿⠿⠿⠋⠀⣰⣿⣿⣿⡿⠀⢠⣿⣿⣿⣿⠃⠀⣼⣿⣿⣿⡟⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣴⣿⣿⣿⡿⠁⢀⣾⣿⣿⣿⠃⠀⣼⣿⣿⣿⡟⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠈⠻⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠁⢀⣾⣿⣿⣿⠃⠀⣸⣿⣿⣿⡟⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠙⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠿⠋⠀⢠⣾⣿⣿⡿⠃⠀⠀⣰⣿⣿⣿⠟⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠙⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠙⢿⣿⣿⣿⣿⣿⣿⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠙⢿⣿⣿⣿⣿⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠹⣿⣿⣿⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣿⣿⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
-  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣤⣄⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣾⣿⣿⣿⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣿⡏⠭⣻⣿⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣿⡿⢋⡴⠿⣿⣿⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣴⣿⡿⢋⣴⡿⢃⣭⣾⣿⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⡤⢊⣴⡥⢊⣴⣥⣤⣤⡄⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣶⣿⣿⣿⣿⣿⣿⡿⢛⣛⣛⣛⣛⣛⣛⣛⣛⣋⣴⡿⢋⣴⡟⣛⢻⣿⡟⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣾⣿⣿⠩⢙⣛⣛⣛⣋⣴⣿⣿⡿⢛⣛⣛⣛⣛⣛⣛⣋⣴⠿⠟⣡⣶⣿⠋⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⢛⠻⠿⠿⠿⠟⣛⢻⣿⣿⡿⢋⣴⣿⠟⠛⠛⠛⠛⢩⢻⣿⣬⣼⡿⠟⠁⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣾⣿⣿⣶⣾⣿⣿⣿⣿⣶⣿⣿⡏⣴⣿⠟⣡⣾⣿⣿⣿⣿⠶⠿⠟⠛⠉⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⡿⠛⢉⣁⣤⣤⣤⣤⣤⣤⣤⣤⠄⣧⣴⠀⣧⣤⣤⣤⣤⣤⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⠁⣠⣾⣿⡟⠭⢻⣿⡿⢐⣺⣿⠟⣡⣿⡿⢀⣿⣿⡏⠍⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣼⣿⡿⢋⣴⣿⡿⢋⣴⣿⠟⣡⣾⡿⢋⣴⣿⡿⢡⣾⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣾⣿⠩⢰⣿⣿⢋⣴⣿⠟⣡⣾⢛⡋⣴⣿⣏⠤⣸⣿⡿⠋⢀⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠼⠿⠿⠿⠿⠿⢿⢀⠿⢿⢸⠿⠿⠷⠾⠿⠿⠿⠿⠛⢉⣠⣶⡟⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣤⣤⣴⣶⣶⣶⣶⣶⠞⣸⣶⡾⣸⣶⣶⣶⣶⣶⣶⣶⣶⣿⣿⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⠀⠀⣠⣴⡿⠻⣿⣏⢂⣩⣭⣭⣭⣥⣾⡿⣫⣾⣿⣿⣏⣒⣭⣭⣭⣭⣕⣊⣿⡟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⠀⢠⣾⣿⠟⣡⣵⡿⢛⣛⣛⣛⣛⣛⣛⣫⣾⣿⣿⡿⢛⣛⣛⣛⡋⠌⣿⣿⡿⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠀⣰⣿⣏⣒⣼⡿⢋⣴⡿⢛⣛⣛⣛⣛⣛⣛⣛⣛⣋⣴⣿⣿⣿⣿⣿⣿⡿⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠰⠿⠿⠿⡿⢋⠴⡿⢋⠴⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠿⠟⠛⠋⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⣶⣶⠶⢊⣴⡷⢊⣴⣷⠖⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⣿⣷⣭⡼⢋⣴⣿⡟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⣿⣟⠭⢰⣿⡿⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⣿⣿⣿⡿⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀'
+  echo '⠀⠀⠻⠿⠋'
   echo ''
-  echo "SIFT $VERSION"
+  echo "SIFONY $VERSION"
   echo ''
 }
 
@@ -866,7 +869,7 @@ show_summary() {
   echo ""
   if [[ "$had_failures" -eq 1 ]]; then
     echo "══════════════════════════════════════════════════════════════════════════════"
-    echo "  sift $VERSION install — SOME STEPS FAILED"
+    echo "  sifony $VERSION install — SOME STEPS FAILED"
     echo "══════════════════════════════════════════════════════════════════════════════"
     echo ""
     echo "Some installations did not complete successfully."
@@ -876,21 +879,21 @@ show_summary() {
     echo "  curl -fsSL $REPO_RAW/install.sh | bash"
     echo ""
     echo "Or skip hosts you don't need:"
-    echo "  SIFT_SKIP_HOSTS=\"openclaw,codex\" ./install.sh"
+    echo "  SIFONY_SKIP_HOSTS=\"openclaw,codex\" ./install.sh"
     echo ""
   else
     echo "=========================================="
-    echo "  sift $VERSION install complete"
+    echo "  sifony $VERSION install complete"
     echo "=========================================="
     echo ""
     echo "Installed at:"
-    echo "  Core:         $INSTALL_DIR/sift_core.py"
-    echo "  CLI:          $HOME/.local/bin/sift"
+    echo "  Core:         $INSTALL_DIR/sifony_core.py"
+    echo "  CLI:          $HOME/.local/bin/sifony"
     echo "  Adapters:     $INSTALL_DIR/adapters/"
-    echo "  Hermes plugin: $HOME/.hermes/plugins/sift/  (if Hermes was selected)"
+    echo "  Hermes plugin: $HOME/.hermes/plugins/sifony/  (if Hermes was selected)"
     if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
       echo ""
-      echo "Add ~/.local/bin to your PATH to run 'sift' directly:"
+      echo "Add ~/.local/bin to your PATH to run 'sifony' directly:"
       echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
     fi
     echo ""
@@ -930,25 +933,25 @@ main() {
     exit 1
   fi
 
-  # Always install core and CLI modules to ~/.sift/
-  if ! provide_file "sift_core.py" "$INSTALL_DIR/sift_core.py"; then
+  # Always install core and CLI modules to ~/.sifony/
+  if ! provide_file "sifony_core.py" "$INSTALL_DIR/sifony_core.py"; then
     err "core file not available locally or on GitHub — check $LOG"
     show_summary 1
     exit 1
   fi
-  if provide_file "sift_cli.py" "$INSTALL_DIR/sift_cli.py"; then
+  if provide_file "sifony_cli.py" "$INSTALL_DIR/sifony_cli.py"; then
     mkdir -p "$HOME/.local/bin"
-    cat > "$HOME/.local/bin/sift" <<'CLIEOF'
+    cat > "$HOME/.local/bin/sifony" <<'CLIEOF'
 #!/usr/bin/env bash
-exec python3 "$HOME/.sift/sift_cli.py" "$@"
+exec python3 "$HOME/.sifony/sifony_cli.py" "$@"
 CLIEOF
-    chmod +x "$HOME/.local/bin/sift"
+    chmod +x "$HOME/.local/bin/sifony"
   else
-    warn "sift_cli.py could not be fetched — CLI wrapper skipped"
+    warn "sifony_cli.py could not be fetched — CLI wrapper skipped"
   fi
 
   # Install shared cross-agent memory skill/rule reference
-  provide_file "skills/sift-memory/SKILL.md" "$INSTALL_DIR/SKILL.md" >>"$LOG" 2>&1 || true
+  provide_file "skills/sifony-memory/SKILL.md" "$INSTALL_DIR/SKILL.md" >>"$LOG" 2>&1 || true
 
   # Initialize default config.json if absent (never overwrite user settings)
   if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
@@ -958,7 +961,7 @@ CLIEOF
   "sink": "jsonl",
   "log_dir": "$INSTALL_DIR/logs",
   "obsidian_vault": "",
-  "obsidian_folder": "Sift",
+  "obsidian_folder": "Sifony",
   "ignore_reads": true,
   "max_target_len": 160,
   "channel": "$CHANNEL"

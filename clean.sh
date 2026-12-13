@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# sift clean — remove sift installation artifacts everywhere
-# curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/clean.sh | bash
+# sifony clean — remove sifony installation artifacts everywhere
+# curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/clean.sh | bash
 set -uo pipefail
 
-VERSION="${SIFT_VERSION:-0.1.0}"
-INSTALL_DIR="$HOME/.sift"
-HERMES_PLUGIN_DIR="$HOME/.hermes/plugins/sift"
+VERSION="${SIFONY_VERSION:-0.1.0}"
+INSTALL_DIR="$HOME/.sifony"
+HERMES_PLUGIN_DIR="$HOME/.hermes/plugins/sifony"
 LOG="$INSTALL_DIR/install.log"
 
-log() { echo "[sift-clean] $*"; }
-err() { echo "[sift-clean] ERROR: $*" >&2; }
-warn() { echo "[sift-clean] WARNING: $*" >&2; }
+log() { echo "[sifony-clean] $*"; }
+err() { echo "[sifony-clean] ERROR: $*" >&2; }
+warn() { echo "[sifony-clean] WARNING: $*" >&2; }
 have_cmd() { command -v "$1" >/dev/null 2>&1; }
 
 # Portable timeout wrapper (uses timeout or gtimeout when available)
@@ -28,7 +28,7 @@ run_with_timeout() {
 
 print_usage() {
   cat <<EOF
-sift clean v$VERSION — remove all sift installation artifacts
+sifony clean v$VERSION — remove all sifony installation artifacts
 
 Usage:
   ./clean.sh [options]
@@ -54,15 +54,15 @@ done
 
 echo ""
 echo "=========================================="
-echo "  sift clean — removing all artifacts"
+echo "  sifony clean — removing all artifacts"
 echo "=========================================="
 
-# ── remove Antigravity IDE sift extension & registration ─────────
+# ── remove Antigravity IDE sifony extension & registration ─────────
 
 antigravity_ext_root="$HOME/.antigravity-ide/extensions"
 removed_antigravity=0
 if [[ -d "$antigravity_ext_root" ]]; then
-  for antigravity_ext_dir in "$antigravity_ext_root"/oldtecky.sift-*-universal; do
+  for antigravity_ext_dir in "$antigravity_ext_root"/oldtecky.sifony-*-universal; do
     if [[ -d "$antigravity_ext_dir" ]]; then
       rm -rf "$antigravity_ext_dir"
       log "removed $antigravity_ext_dir"
@@ -71,7 +71,7 @@ if [[ -d "$antigravity_ext_root" ]]; then
   done
 fi
 if [[ "$removed_antigravity" -eq 0 ]]; then
-  log "$antigravity_ext_root/oldtecky.sift-*-universal not found — skipping"
+  log "$antigravity_ext_root/oldtecky.sifony-*-universal not found — skipping"
 fi
 
 antigravity_ext_json="$antigravity_ext_root/extensions.json"
@@ -87,22 +87,22 @@ try:
     if isinstance(data, list):
         filtered = [
             entry for entry in data
-            if not (isinstance(entry, dict) and entry.get("identifier", {}).get("id") == "oldtecky.sift")
+            if not (isinstance(entry, dict) and entry.get("identifier", {}).get("id") == "oldtecky.sifony")
         ]
         if len(filtered) != len(data):
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(filtered, f, indent=2)
 except Exception as exc:
-    sys.stderr.write(f"[sift-clean] WARNING: failed to clean {path}: {exc}\n")
+    sys.stderr.write(f"[sifony-clean] WARNING: failed to clean {path}: {exc}\n")
 PYEOF
-  log "cleaned oldtecky.sift entry from $antigravity_ext_json"
+  log "cleaned oldtecky.sifony entry from $antigravity_ext_json"
 fi
 
-# ── remove ~/.sift and ~/.local/bin/sift ────────────────────────
+# ── remove ~/.sifony and ~/.local/bin/sifony ────────────────────────
 
-if [[ -f "$HOME/.local/bin/sift" ]]; then
-  rm -f "$HOME/.local/bin/sift"
-  log "removed $HOME/.local/bin/sift"
+if [[ -f "$HOME/.local/bin/sifony" ]]; then
+  rm -f "$HOME/.local/bin/sifony"
+  log "removed $HOME/.local/bin/sifony"
 fi
 
 if [[ -d "$INSTALL_DIR" ]]; then
@@ -112,7 +112,7 @@ else
   log "$INSTALL_DIR not found — skipping"
 fi
 
-# ── remove ~/.hermes/plugins/sift & skills/sift ─────────────────
+# ── remove ~/.hermes/plugins/sifony & skills/sifony ─────────────────
 
 if [[ -d "$HERMES_PLUGIN_DIR" ]]; then
   rm -rf "$HERMES_PLUGIN_DIR"
@@ -121,19 +121,19 @@ else
   log "$HERMES_PLUGIN_DIR not found — skipping"
 fi
 
-if [[ -d "$HOME/.hermes/skills/sift" ]]; then
-  rm -rf "$HOME/.hermes/skills/sift"
-  log "removed $HOME/.hermes/skills/sift"
+if [[ -d "$HOME/.hermes/skills/sifony" ]]; then
+  rm -rf "$HOME/.hermes/skills/sifony"
+  log "removed $HOME/.hermes/skills/sifony"
 fi
 
-# ── disable sift in Hermes (if enabled) ─────────────────────────
+# ── disable sifony in Hermes (if enabled) ─────────────────────────
 
 if have_cmd hermes; then
-  if run_with_timeout 10 hermes plugins list 2>/dev/null | grep -q "sift"; then
-    run_with_timeout 10 hermes plugins disable sift 2>/dev/null && log "disabled sift plugin in Hermes" || \
-      warn "failed to disable sift plugin — run: hermes plugins disable sift"
+  if run_with_timeout 10 hermes plugins list 2>/dev/null | grep -q "sifony"; then
+    run_with_timeout 10 hermes plugins disable sifony 2>/dev/null && log "disabled sifony plugin in Hermes" || \
+      warn "failed to disable sifony plugin — run: hermes plugins disable sifony"
   else
-    log "sift not in Hermes plugin list — skipping disable"
+    log "sifony not in Hermes plugin list — skipping disable"
   fi
 else
   log "hermes command not found — skipping plugin disable"
@@ -158,11 +158,11 @@ fi
 
 echo ""
 echo "=========================================="
-echo "  sift clean complete"
+echo "  sifony clean complete"
 echo "=========================================="
 echo ""
-echo "All sift artifacts have been removed."
+echo "All sifony artifacts have been removed."
 echo ""
 echo "To re-install:"
-echo "  curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/install.sh | bash"
+echo "  curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash"
 echo ""

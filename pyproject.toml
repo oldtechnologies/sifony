@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sift-guard"
+name = "sifony"
 version = "0.1.0"
 description = "One Memory for All Your AI Agents — zero-token cross-host work collector"
 readme = "README.md"
@@ -17,10 +17,10 @@ http = ["httpx>=0.27,<0.29"]
 dev = ["pytest>=8.0", "ruff>=0.4"]
 
 [project.scripts]
-sift = "sift_cli:main"
+sifony = "sifony_cli:main"
 
 [tool.setuptools]
-py-modules = ["sift_core", "sift_cli"]
+py-modules = ["sifony_core", "sifony_cli"]
 
 [tool.setuptools.packages.find]
 include = ["adapters*"]

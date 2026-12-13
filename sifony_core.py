@@ -1,4 +1,4 @@
-"""sift_core — One Memory for All Your AI Agents.
+"""sifony_core — One Memory for All Your AI Agents.
 
 Provides zero-token, fail-open cross-host activity capture into compact
 append-only ``.jsonl`` logs and optional Obsidian Markdown notes, plus bounded
@@ -32,8 +32,8 @@ except ImportError:  # POSIX
 # Package version shared across core, CLI, and installer.
 VERSION: str = "0.1.0"
 
-# Default directory name under user home for sift state and logs.
-DEFAULT_INSTALL_DIR_NAME: str = ".sift"
+# Default directory name under user home for sifony state and logs.
+DEFAULT_INSTALL_DIR_NAME: str = ".sifony"
 
 # Default maximum target/command string length stored per event.
 DEFAULT_MAX_TARGET_LEN: int = 160
@@ -44,8 +44,8 @@ VALID_SINKS: frozenset[str] = frozenset({"jsonl", "obsidian", "both"})
 # Valid release channels for installs and updates.
 VALID_CHANNELS: frozenset[str] = frozenset({"stable", "beta"})
 
-# Shared logger for all sift modules and adapters.
-logger: logging.Logger = logging.getLogger("sift")
+# Shared logger for all sifony modules and adapters.
+logger: logging.Logger = logging.getLogger("sifony")
 
 # Re-entrant lock protecting concurrent in-process file writes.
 _write_lock: threading.RLock = threading.RLock()
@@ -83,8 +83,8 @@ _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 
 
 @dataclass(frozen=True)
-class SiftConfig:
-    """Immutable runtime configuration for sift memory capture and sinks.
+class SifonyConfig:
+    """Immutable runtime configuration for sifony memory capture and sinks.
 
     @param sink: Output sink mode (``jsonl``, ``obsidian``, or ``both``).
     @param log_dir: Directory where daily ``YYYY-MM-DD.jsonl`` files are stored.
@@ -98,7 +98,7 @@ class SiftConfig:
     sink: str = "jsonl"
     log_dir: str = ""
     obsidian_vault: str = ""
-    obsidian_folder: str = "Sift"
+    obsidian_folder: str = "Sifony"
     ignore_reads: bool = True
     max_target_len: int = DEFAULT_MAX_TARGET_LEN
     channel: str = "stable"
@@ -148,16 +148,16 @@ def home_dir(home: Optional[Path] = None) -> Path:
 
 
 def default_install_dir(home: Optional[Path] = None) -> Path:
-    """Return the ``~/.sift`` directory path.
+    """Return the ``~/.sifony`` directory path.
 
     @param home: Optional explicit home directory override.
-    @return: Path to the sift installation/data directory.
+    @return: Path to the sifony installation/data directory.
     """
     return home_dir(home) / DEFAULT_INSTALL_DIR_NAME
 
 
 def default_log_dir(home: Optional[Path] = None) -> Path:
-    """Return the default ``~/.sift/logs`` directory path.
+    """Return the default ``~/.sifony/logs`` directory path.
 
     @param home: Optional explicit home directory override.
     @return: Path to the daily JSONL log directory.
@@ -166,7 +166,7 @@ def default_log_dir(home: Optional[Path] = None) -> Path:
 
 
 def config_path(home: Optional[Path] = None) -> Path:
-    """Return the path to ``~/.sift/config.json``.
+    """Return the path to ``~/.sifony/config.json``.
 
     @param home: Optional explicit home directory override.
     @return: Path to the JSON configuration file.
@@ -174,24 +174,24 @@ def config_path(home: Optional[Path] = None) -> Path:
     return default_install_dir(home) / "config.json"
 
 
-def load_config(home: Optional[Path] = None) -> SiftConfig:
-    """Load ``~/.sift/config.json`` with safe defaults on missing or invalid files.
+def load_config(home: Optional[Path] = None) -> SifonyConfig:
+    """Load ``~/.sifony/config.json`` with safe defaults on missing or invalid files.
 
     @param home: Optional explicit home directory override.
-    @return: Validated ``SiftConfig`` instance.
+    @return: Validated ``SifonyConfig`` instance.
     """
     fallback_log_dir = str(default_log_dir(home))
     cfg_file = config_path(home)
     if not cfg_file.is_file():
-        return SiftConfig(log_dir=fallback_log_dir)
+        return SifonyConfig(log_dir=fallback_log_dir)
 
     try:
         raw = json.loads(cfg_file.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
-            return SiftConfig(log_dir=fallback_log_dir)
+            return SifonyConfig(log_dir=fallback_log_dir)
     except Exception as exc:
         logger.debug("Failed to read config %s: %s", cfg_file, exc)
-        return SiftConfig(log_dir=fallback_log_dir)
+        return SifonyConfig(log_dir=fallback_log_dir)
 
     sink = str(raw.get("sink", "jsonl")).strip().lower()
     if sink not in VALID_SINKS:
@@ -199,7 +199,7 @@ def load_config(home: Optional[Path] = None) -> SiftConfig:
 
     log_dir = str(raw.get("log_dir") or fallback_log_dir).strip()
     obsidian_vault = str(raw.get("obsidian_vault") or "").strip()
-    obsidian_folder = str(raw.get("obsidian_folder") or "Sift").strip() or "Sift"
+    obsidian_folder = str(raw.get("obsidian_folder") or "Sifony").strip() or "Sifony"
     ignore_reads = bool(raw.get("ignore_reads", True))
 
     raw_max_len = raw.get("max_target_len", DEFAULT_MAX_TARGET_LEN)
@@ -209,7 +209,7 @@ def load_config(home: Optional[Path] = None) -> SiftConfig:
     if channel not in VALID_CHANNELS:
         channel = "stable"
 
-    return SiftConfig(
+    return SifonyConfig(
         sink=sink,
         log_dir=log_dir,
         obsidian_vault=obsidian_vault,
@@ -220,8 +220,8 @@ def load_config(home: Optional[Path] = None) -> SiftConfig:
     )
 
 
-def save_config(config: SiftConfig, home: Optional[Path] = None) -> Path:
-    """Atomically persist ``SiftConfig`` to ``~/.sift/config.json``.
+def save_config(config: SifonyConfig, home: Optional[Path] = None) -> Path:
+    """Atomically persist ``SifonyConfig`` to ``~/.sifony/config.json``.
 
     @param config: Configuration object to write.
     @param home: Optional explicit home directory override.
@@ -239,7 +239,7 @@ def save_config(config: SiftConfig, home: Optional[Path] = None) -> Path:
         "sink": config.sink,
         "log_dir": config.log_dir or str(default_log_dir(home)),
         "obsidian_vault": config.obsidian_vault,
-        "obsidian_folder": config.obsidian_folder or "Sift",
+        "obsidian_folder": config.obsidian_folder or "Sifony",
         "ignore_reads": bool(config.ignore_reads),
         "max_target_len": int(config.max_target_len),
         "channel": config.channel,
@@ -407,7 +407,7 @@ def _append_lines_locked(path: Path, lines: list[str], header: Optional[str] = N
                     _unlock_file(fh)
         return True
     except Exception as exc:
-        logger.debug("sift append failed for %s: %s", path, exc)
+        logger.debug("sifony append failed for %s: %s", path, exc)
         return False
 
 
@@ -434,12 +434,12 @@ def append_jsonl(event: dict[str, Any], log_dir: Path) -> bool:
     return _append_lines_locked(target_file, [line])
 
 
-def append_obsidian(event: dict[str, Any], vault_path: Path, folder: str = "Sift") -> bool:
+def append_obsidian(event: dict[str, Any], vault_path: Path, folder: str = "Sifony") -> bool:
     """Append a concise Markdown bullet to ``<vault>/<folder>/YYYY-MM-DD.md``.
 
     @param event: Normalized compact event dictionary.
     @param vault_path: Path to the Obsidian vault root.
-    @param folder: Subfolder inside the vault (default ``Sift``).
+    @param folder: Subfolder inside the vault (default ``Sifony``).
     @return: True if written successfully, False on failure (fail-open).
     """
     if not str(vault_path).strip():
@@ -447,8 +447,8 @@ def append_obsidian(event: dict[str, Any], vault_path: Path, folder: str = "Sift
     ts = int(event.get("t", time.time()))
     date_str = _date_for_ts(ts)
     time_str = _time_for_ts(ts)
-    target_file = Path(vault_path) / (folder or "Sift") / f"{date_str}.md"
-    header = f"# Sift Work Memory — {date_str}\n\n"
+    target_file = Path(vault_path) / (folder or "Sifony") / f"{date_str}.md"
+    header = f"# Sifony Work Memory — {date_str}\n\n"
     status_suffix = " [err]" if event.get("s") == "err" else ""
     target = event.get("x") or ""
     detail = f": `{target}`" if target else ""
@@ -464,7 +464,7 @@ def record_event(
     status: str = "ok",
     project: Optional[str] = None,
     home: Optional[Path] = None,
-    config: Optional[SiftConfig] = None,
+    config: Optional[SifonyConfig] = None,
 ) -> Optional[dict[str, Any]]:
     """Record a cross-agent work event to configured sinks with zero token cost.
 
@@ -477,7 +477,7 @@ def record_event(
     @param status: Execution status (``ok`` or ``err``).
     @param project: Optional project name override.
     @param home: Optional home directory override.
-    @param config: Optional pre-loaded ``SiftConfig`` instance.
+    @param config: Optional pre-loaded ``SifonyConfig`` instance.
     @return: The recorded event dict, or None if filtered/skipped.
     """
     try:
@@ -660,4 +660,4 @@ def api_key() -> Optional[str]:
 
     @return: Non-empty API key string, or None when unconfigured.
     """
-    return os.environ.get("SIFT_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or None
+    return os.environ.get("SIFONY_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or None

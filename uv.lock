@@ -361,7 +361,7 @@ wheels = [
 ]
 
 [[package]]
-name = "sift-guard"
+name = "sifony"
 version = "0.1.0"
 source = { editable = "." }
 

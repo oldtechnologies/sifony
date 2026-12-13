@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Sift logo" width="128" />
+  <img src="assets/logo.png" alt="Sifony logo" width="128" />
 </p>
 
-# Sift — One Memory for All Your AI Agents
+# Sifony — One Memory for All Your AI Agents
 
-Sift is a **free, zero-token activity log** shared across all your AI coding tools. Whenever Hermes, Claude Code, Codex, OpenClaw, or your IDE (VSCode, Antigravity, Cursor, Windsurf) edits a file or runs a command, Sift saves a tiny note locally (`.jsonl` and/or Obsidian Markdown) — so your tools remember what the others did, and you can sync one clean daily log to your VPS or notes.
+Sifony is a **free, zero-token activity log** shared across all your AI coding tools. Whenever Hermes, Claude Code, Codex, OpenClaw, or your IDE (VSCode, Antigravity, Cursor, Windsurf) edits a file or runs a command, Sifony saves a tiny note locally (`.jsonl` and/or Obsidian Markdown) — so your tools remember what the others did, and you can sync one clean daily log to your VPS or notes.
 
 ---
 
@@ -13,36 +13,36 @@ Sift is a **free, zero-token activity log** shared across all your AI coding too
 Install with one command:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash
 ```
 
 What this sets up automatically:
 
 1. Detects your installed AI tools and IDEs
-2. Installs `sift` CLI to `~/.local/bin/sift` and core files to `~/.sift/`
+2. Installs `sifony` CLI to `~/.local/bin/sifony` and core files to `~/.sifony/`
 3. Enables the Hermes plugin (if Hermes is installed)
 4. Installs the VSCode/Antigravity/Cursor/Windsurf extension to capture file saves
 
 ### Common Everyday Commands
 
 ```bash
-# Check what Sift detected and installed
-sift status
+# Check what Sifony detected and installed
+sifony status
 
 # See the last 20 things your AI agents did
-sift recall --last 20
+sifony recall --last 20
 
 # See today's work summary (0 LLM tokens)
-sift digest
+sifony digest
 
 # Save notes to your Obsidian vault as well as .jsonl
-sift config --sink both --vault ~/Documents/MyVault
+sifony config --sink both --vault ~/Documents/MyVault
 
 # Check for problems and auto-fix missing/broken files
-sift doctor --fix
+sifony doctor --fix
 
-# Update Sift to the latest version
-sift update
+# Update Sifony to the latest version
+sifony update
 ```
 
 ---
@@ -53,14 +53,14 @@ Want to test upcoming features before they reach `stable`?
 
 ```bash
 # Fresh install from beta
-curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/beta/install.sh | bash -s -- --beta
+curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/beta/install.sh | bash -s -- --beta
 
 # Or switch an existing install between channels
-sift update --channel beta
-sift update --channel stable
+sifony update --channel beta
+sifony update --channel stable
 
 # Check your current version & channel status
-sift update --status
+sifony update --status
 ```
 
 ### Release Versioning
@@ -69,13 +69,13 @@ sift update --status
 
 ---
 
-## Why Sift?
+## Why Sifony?
 
 - **0 LLM tokens:** Pure Python / Node.js — never calls an AI API or bloats your prompts.
 - **Tiny & fast (`O(1)` memory):** Appends one compact `.jsonl` line (`~100 bytes`) per meaningful action and skips noisy read-only calls (`ls`, `cat`, `read_file`) by default.
 - **Safe under concurrent agents:** Uses thread + file locks (`fcntl` on macOS/Linux, `msvcrt` on Windows) and always fails open so your agents never stall.
 - **Automatic secret redaction:** Masks `Bearer` tokens, API keys (`sk-...`, `ghp_...`, `AIza...`), and `PASSWORD=`/`TOKEN=` values before saving.
-- **Obsidian & VPS ready:** Choose `jsonl` (default), `obsidian`, or `both`. Sync `.jsonl` to your VPS incrementally with `rsync -az ~/.sift/logs/ user@your-vps:~/sift-logs/`.
+- **Obsidian & VPS ready:** Choose `jsonl` (default), `obsidian`, or `both`. Sync `.jsonl` to your VPS incrementally with `rsync -az ~/.sifony/logs/ user@your-vps:~/sifony-logs/`.
 
 ---
 
@@ -83,15 +83,15 @@ sift update --status
 
 | Host | Install Target | Auto-Detected | Capture Hook |
 |------|---------------|---------------|--------------|
-| Hermes Agent | `~/.hermes/plugins/sift/` | ✅ Yes | `transform_tool_result` |
-| VSCode / Antigravity / Cursor / Windsurf | `~/.sift/adapters/vscode/` + IDE extensions dir | ✅ Yes | `onDidSaveTextDocument` (debounced) |
-| OpenClaw | `~/.sift/adapters/openclaw/` | ✅ Yes (if `openclaw` in PATH) | `on_tool_result` |
-| Codex CLI | `~/.sift/adapters/codex/` | ✅ Yes (if `codex` in PATH) | `after_tool_call` |
-| Claude Code | `~/.sift/adapters/claude-code/` | ✅ Yes (if `claude` or `claude-code` in PATH) | `post_tool_use` / `PostToolUse` stdin hook |
+| Hermes Agent | `~/.hermes/plugins/sifony/` | ✅ Yes | `transform_tool_result` |
+| VSCode / Antigravity / Cursor / Windsurf | `~/.sifony/adapters/vscode/` + IDE extensions dir | ✅ Yes | `onDidSaveTextDocument` (debounced) |
+| OpenClaw | `~/.sifony/adapters/openclaw/` | ✅ Yes (if `openclaw` in PATH) | `on_tool_result` |
+| Codex CLI | `~/.sifony/adapters/codex/` | ✅ Yes (if `codex` in PATH) | `after_tool_call` |
+| Claude Code | `~/.sifony/adapters/claude-code/` | ✅ Yes (if `claude` or `claude-code` in PATH) | `post_tool_use` / `PostToolUse` stdin hook |
 
-### Cross-Agent Memory Skill (`~/.sift/SKILL.md`)
+### Cross-Agent Memory Skill (`~/.sifony/SKILL.md`)
 
-`install.sh` installs a ready-to-use memory skill (`skills/sift-memory/SKILL.md`) to `~/.sift/SKILL.md` (and `~/.hermes/skills/sift/SKILL.md` for Hermes). Reference or copy it into your `CLAUDE.md`, `.cursor/rules/`, or IDE rules so agents automatically run `sift recall` at task start and `sift record` after design spikes.
+`install.sh` installs a ready-to-use memory skill (`skills/sifony-memory/SKILL.md`) to `~/.sifony/SKILL.md` (and `~/.hermes/skills/sifony/SKILL.md` for Hermes). Reference or copy it into your `CLAUDE.md`, `.cursor/rules/`, or IDE rules so agents automatically run `sifony recall` at task start and `sifony record` after design spikes.
 
 ### Claude Code Hook Setup
 
@@ -105,7 +105,7 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.sift/adapters/claude-code/adapter.py"
+            "command": "python3 ~/.sifony/adapters/claude-code/adapter.py"
           }
         ]
       }
@@ -120,16 +120,16 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 
 | Command | What It Does |
 |---------|--------------|
-| `sift version` | Show installed Sift version |
-| `sift status [--json]` | Show detected hosts, active sink/channel, and installed adapters |
-| `sift doctor [--fix] [--json]` | Check dependencies & critical files, and auto-repair issues with `--fix` |
-| `sift config [--sink jsonl\|obsidian\|both] [--vault PATH] [--folder NAME] [--ignore-reads true\|false] [--channel stable\|beta]` | View or update storage and channel settings |
-| `sift recall [--last N] [--project P] [--host H] [--days D] [--json]` | Show recent cross-agent memory events |
-| `sift digest [--date YYYY-MM-DD] [--json]` | Show today's (or a specific date's) work summary |
-| `sift record --host H --tool T [--args A] [--project P] [--status ok\|err]` | Record an event from custom shell hooks or scripts |
-| `sift install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--beta\|--stable] [--all]` | Install or reinstall adapters for specific hosts |
-| `sift update [--check] [--status] [--force] [--channel stable\|beta] [--json]` | Check for updates, switch channels, or update everything |
-| `sift uninstall [-y\|--yes]` (alias: `sift clean`) | Remove all Sift files, adapters, and CLI wrapper |
+| `sifony version` | Show installed Sifony version |
+| `sifony status [--json]` | Show detected hosts, active sink/channel, and installed adapters |
+| `sifony doctor [--fix] [--json]` | Check dependencies & critical files, and auto-repair issues with `--fix` |
+| `sifony config [--sink jsonl\|obsidian\|both] [--vault PATH] [--folder NAME] [--ignore-reads true\|false] [--channel stable\|beta]` | View or update storage and channel settings |
+| `sifony recall [--last N] [--project P] [--host H] [--days D] [--json]` | Show recent cross-agent memory events |
+| `sifony digest [--date YYYY-MM-DD] [--json]` | Show today's (or a specific date's) work summary |
+| `sifony record --host H --tool T [--args A] [--project P] [--status ok\|err]` | Record an event from custom shell hooks or scripts |
+| `sifony install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--beta\|--stable] [--all]` | Install or reinstall adapters for specific hosts |
+| `sifony update [--check] [--status] [--force] [--channel stable\|beta] [--json]` | Check for updates, switch channels, or update everything |
+| `sifony uninstall [-y\|--yes]` (alias: `sifony clean`) | Remove all Sifony files, adapters, and CLI wrapper |
 
 ---
 
@@ -137,12 +137,12 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 
 | Flag | Env Variable | Purpose | Example |
 |------|-------------|---------|---------|
-| `--skip <hosts>` | `SIFT_SKIP_HOSTS` | Skip listed hosts | `./install.sh --skip openclaw,codex` |
-| `--only <hosts>` | `SIFT_ONLY_HOSTS` | Install only listed hosts | `./install.sh --only hermes` |
-| `--beta` / `--stable` | `SIFT_CHANNEL` | Choose `beta` or `stable` (default) | `./install.sh --beta` |
+| `--skip <hosts>` | `SIFONY_SKIP_HOSTS` | Skip listed hosts | `./install.sh --skip openclaw,codex` |
+| `--only <hosts>` | `SIFONY_ONLY_HOSTS` | Install only listed hosts | `./install.sh --only hermes` |
+| `--beta` / `--stable` | `SIFONY_CHANNEL` | Choose `beta` or `stable` (default) | `./install.sh --beta` |
 | `-y, --yes` | — | Non-interactive mode (auto-installs all detected) | `./install.sh --yes` |
-| `—` | `SIFT_INCLUDE_HOSTS` | Force-include hosts not on `PATH` | `SIFT_INCLUDE_HOSTS="codex" ./install.sh` |
-| `—` | `SIFT_VERSION` | Override extension version tag | `SIFT_VERSION="0.1.0" ./clean.sh` |
+| `—` | `SIFONY_INCLUDE_HOSTS` | Force-include hosts not on `PATH` | `SIFONY_INCLUDE_HOSTS="codex" ./install.sh` |
+| `—` | `SIFONY_VERSION` | Override extension version tag | `SIFONY_VERSION="0.1.0" ./clean.sh` |
 | `-v, --version` | — | Print installer version and exit | `./install.sh --version` |
 | `-h, --help` | — | Print installer help and exit | `./install.sh --help` |
 
@@ -153,16 +153,16 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 Using the CLI:
 
 ```bash
-sift uninstall
+sifony uninstall
 ```
 
 Or via `curl`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oldtecky/sift/master/clean.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/clean.sh | bash
 ```
 
-Removes `~/.sift/`, `~/.local/bin/sift`, `~/.hermes/plugins/sift/`, Antigravity IDE extension + `extensions.json` entry, and disables the Hermes plugin.
+Removes `~/.sifony/`, `~/.local/bin/sifony`, `~/.hermes/plugins/sifony/`, Antigravity IDE extension + `extensions.json` entry, and disables the Hermes plugin.
 
 ---
 
@@ -177,10 +177,10 @@ uv run python -m unittest discover -s tests -v
 
 ### Compact `.jsonl` Event Schema
 
-Each line in `~/.sift/logs/YYYY-MM-DD.jsonl` uses short keys:
+Each line in `~/.sifony/logs/YYYY-MM-DD.jsonl` uses short keys:
 
 ```json
-{"t":1797128258,"h":"hermes","p":"sift","a":"edit_file","x":"sift_core.py","s":"ok"}
+{"t":1797128258,"h":"hermes","p":"sifony","a":"edit_file","x":"sifony_core.py","s":"ok"}
 ```
 
 - `t`: Unix epoch seconds
@@ -192,15 +192,15 @@ Each line in `~/.sift/logs/YYYY-MM-DD.jsonl` uses short keys:
 
 ### Adding a New Host
 
-1. Add `adapters/<host>/adapter.py` calling `sift_core.record_event(...)`
-2. Add a `HostSpec` entry to `HOST_REGISTRY` in `sift_cli.py`
+1. Add `adapters/<host>/adapter.py` calling `sifony_core.record_event(...)`
+2. Add a `HostSpec` entry to `HOST_REGISTRY` in `sifony_cli.py`
 3. Add detection & install functions in `install.sh`
 4. Add unit/sandbox tests in `tests/`
 
 ### Code & Commit Hygiene
 
 - **Code hygiene:**
-  - Keep `sift_core.py` and `sift_cli.py` dependency-free (Python 3.8+ stdlib only) and fail-open.
+  - Keep `sifony_core.py` and `sifony_cli.py` dependency-free (Python 3.8+ stdlib only) and fail-open.
   - Document classes, functions (`@param`, `@return`, `@throws`), and module/class variables cleanly.
   - Before committing, run:
     ```bash
@@ -210,11 +210,11 @@ Each line in `~/.sift/logs/YYYY-MM-DD.jsonl` uses short keys:
     ```
 - **Commit hygiene:**
   - Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `hardening:`, `chore:`).
-  - Keep commits small, focused, and never commit secrets, `.sift/logs/`, or local `.vsix` artifacts.
+  - Keep commits small, focused, and never commit secrets, `.sifony/logs/`, or local `.vsix` artifacts.
 
 ### Releasing to Customers
 
-1. **Beta release (`beta` branch):** Set `VERSION` to `X.Y.Z-beta.N` in `sift_core.py`, `pyproject.toml`, `install.sh`, and `clean.sh`, then push to `beta` (`git push origin HEAD:beta`). Testers verify with `sift update --channel beta`.
+1. **Beta release (`beta` branch):** Set `VERSION` to `X.Y.Z-beta.N` in `sifony_core.py`, `pyproject.toml`, `install.sh`, and `clean.sh`, then push to `beta` (`git push origin HEAD:beta`). Testers verify with `sifony update --channel beta`.
 2. **Stable release (`master` branch):** Once verified, set `VERSION` to `X.Y.Z`, run the full test suite, tag (`git tag -a vX.Y.Z -m "vX.Y.Z"`), and push `git push origin master --tags` (and sync `beta` with `master`).
 
 ---

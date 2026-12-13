@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from typing import Optional
 
-SIFT_PROJECT = Path(__file__).resolve().parent.parent
-INSTALL_SH = SIFT_PROJECT / "install.sh"
-CLEAN_SH = SIFT_PROJECT / "clean.sh"
+SIFONY_PROJECT = Path(__file__).resolve().parent.parent
+INSTALL_SH = SIFONY_PROJECT / "install.sh"
+CLEAN_SH = SIFONY_PROJECT / "clean.sh"
 
 # Minimal system PATH containing standard POSIX utilities (bash, curl, python3, etc.)
 # without host-specific IDE/npm binaries that could trigger slow network installs.
@@ -50,7 +50,7 @@ def _run_script(
         text=True,
         env=env,
         timeout=timeout,
-        cwd=str(SIFT_PROJECT),
+        cwd=str(SIFONY_PROJECT),
     )
 
 
@@ -58,7 +58,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
     """End-to-end sandbox tests for install.sh and clean.sh."""
 
     def setUp(self) -> None:
-        self.sandbox_home = Path(tempfile.mkdtemp(prefix="sift-sandbox-"))
+        self.sandbox_home = Path(tempfile.mkdtemp(prefix="sifony-sandbox-"))
 
     def tearDown(self) -> None:
         shutil.rmtree(self.sandbox_home, ignore_errors=True)
@@ -66,7 +66,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
     def test_cli_version_and_help(self) -> None:
         res_ver = _run_script(INSTALL_SH, self.sandbox_home, args=["--version"])
         self.assertEqual(res_ver.returncode, 0)
-        self.assertIn("sift ", res_ver.stdout)
+        self.assertIn("sifony ", res_ver.stdout)
 
         res_help = _run_script(INSTALL_SH, self.sandbox_home, args=["--help"])
         self.assertEqual(res_help.returncode, 0)
@@ -80,26 +80,26 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
 
         res = _run_script(INSTALL_SH, self.sandbox_home, args=["--yes"])
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-        self.assertIn("SIFT ", res.stdout)
+        self.assertIn("SIFONY ", res.stdout)
 
-        target = self.sandbox_home / ".hermes" / "plugins" / "sift"
+        target = self.sandbox_home / ".hermes" / "plugins" / "sifony"
         self.assertTrue((target / "__init__.py").is_file())
         self.assertTrue((target / "plugin.yaml").is_file())
-        self.assertTrue((target / "sift_core.py").is_file())
-        self.assertTrue((self.sandbox_home / ".sift" / "sift_core.py").is_file())
-        self.assertTrue((self.sandbox_home / ".sift" / "sift_cli.py").is_file())
-        self.assertTrue((self.sandbox_home / ".sift" / "SKILL.md").is_file())
-        self.assertTrue((self.sandbox_home / ".hermes" / "skills" / "sift" / "SKILL.md").is_file())
-        cli_bin = self.sandbox_home / ".local" / "bin" / "sift"
+        self.assertTrue((target / "sifony_core.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sifony" / "sifony_core.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sifony" / "sifony_cli.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sifony" / "SKILL.md").is_file())
+        self.assertTrue((self.sandbox_home / ".hermes" / "skills" / "sifony" / "SKILL.md").is_file())
+        cli_bin = self.sandbox_home / ".local" / "bin" / "sifony"
         self.assertTrue(cli_bin.is_file())
         cli_res = _run_script(cli_bin, self.sandbox_home, args=["version"])
         self.assertEqual(cli_res.returncode, 0, msg=cli_res.stdout + cli_res.stderr)
-        self.assertIn("sift 0.1.0", cli_res.stdout)
+        self.assertIn("sifony 0.1.0", cli_res.stdout)
 
     def test_openclaw_not_detected_without_path(self) -> None:
         res = _run_script(INSTALL_SH, self.sandbox_home, args=["--yes"])
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-        self.assertFalse((self.sandbox_home / ".sift" / "adapters" / "openclaw").exists())
+        self.assertFalse((self.sandbox_home / ".sifony" / "adapters" / "openclaw").exists())
 
     def test_openclaw_detected_when_in_path(self) -> None:
         bindir = self.sandbox_home / "bin"
@@ -114,9 +114,9 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
 
-        oc_target = self.sandbox_home / ".sift" / "adapters" / "openclaw"
+        oc_target = self.sandbox_home / ".sifony" / "adapters" / "openclaw"
         self.assertTrue((oc_target / "adapter.py").is_file())
-        self.assertTrue((oc_target / "sift_core.py").is_file())
+        self.assertTrue((oc_target / "sifony_core.py").is_file())
 
     def test_skip_flag_and_env_exclude_hosts(self) -> None:
         bindir = self.sandbox_home / "bin"
@@ -131,8 +131,8 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             args=["--skip", "openclaw", "--yes"],
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-        self.assertFalse((self.sandbox_home / ".sift" / "adapters" / "openclaw").exists())
-        self.assertTrue((self.sandbox_home / ".sift" / "adapters" / "codex" / "adapter.py").is_file())
+        self.assertFalse((self.sandbox_home / ".sifony" / "adapters" / "openclaw").exists())
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "codex" / "adapter.py").is_file())
 
     def test_only_flag_filters_hosts(self) -> None:
         bindir = self.sandbox_home / "bin"
@@ -147,36 +147,36 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             args=["--only", "claude", "--yes"],
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-        self.assertFalse((self.sandbox_home / ".sift" / "adapters" / "openclaw").exists())
-        self.assertTrue((self.sandbox_home / ".sift" / "adapters" / "claude-code" / "adapter.py").is_file())
+        self.assertFalse((self.sandbox_home / ".sifony" / "adapters" / "openclaw").exists())
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "claude-code" / "adapter.py").is_file())
 
     def test_clean_sh_removes_artifacts_and_extensions_json_entry(self) -> None:
-        sift_dir = self.sandbox_home / ".sift"
-        hermes_dir = self.sandbox_home / ".hermes" / "plugins" / "sift"
-        hermes_skill_dir = self.sandbox_home / ".hermes" / "skills" / "sift"
+        sifony_dir = self.sandbox_home / ".sifony"
+        hermes_dir = self.sandbox_home / ".hermes" / "plugins" / "sifony"
+        hermes_skill_dir = self.sandbox_home / ".hermes" / "skills" / "sifony"
         ext_root = self.sandbox_home / ".antigravity-ide" / "extensions"
-        ext_dir = ext_root / "oldtecky.sift-0.1.0-universal"
-        for d in (sift_dir, hermes_dir, hermes_skill_dir, ext_dir):
+        ext_dir = ext_root / "oldtecky.sifony-0.1.0-universal"
+        for d in (sifony_dir, hermes_dir, hermes_skill_dir, ext_dir):
             d.mkdir(parents=True)
             (d / "dummy.txt").write_text("x", encoding="utf-8")
 
         ext_json = ext_root / "extensions.json"
         ext_json.write_text(
             json.dumps([
-                {"identifier": {"id": "oldtecky.sift"}},
+                {"identifier": {"id": "oldtecky.sifony"}},
                 {"identifier": {"id": "other.ext"}},
             ]),
             encoding="utf-8",
         )
 
-        cli_bin = self.sandbox_home / ".local" / "bin" / "sift"
+        cli_bin = self.sandbox_home / ".local" / "bin" / "sifony"
         cli_bin.parent.mkdir(parents=True, exist_ok=True)
         cli_bin.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
 
         res = _run_script(CLEAN_SH, self.sandbox_home)
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
         self.assertFalse(cli_bin.exists())
-        self.assertFalse(sift_dir.exists())
+        self.assertFalse(sifony_dir.exists())
         self.assertFalse(hermes_dir.exists())
         self.assertFalse(hermes_skill_dir.exists())
         self.assertFalse(ext_dir.exists())
@@ -237,9 +237,9 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             args=["--skip=openclaw, codex ", "--yes"],
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-        self.assertFalse((self.sandbox_home / ".sift" / "adapters" / "openclaw").exists())
-        self.assertFalse((self.sandbox_home / ".sift" / "adapters" / "codex").exists())
-        self.assertTrue((self.sandbox_home / ".sift" / "adapters" / "claude-code" / "adapter.py").is_file())
+        self.assertFalse((self.sandbox_home / ".sifony" / "adapters" / "openclaw").exists())
+        self.assertFalse((self.sandbox_home / ".sifony" / "adapters" / "codex").exists())
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "claude-code" / "adapter.py").is_file())
 
     def test_include_and_only_env_vars_and_claude_code_alias(self) -> None:
         bindir = self.sandbox_home / "bin"
@@ -251,14 +251,14 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             self.sandbox_home,
             extra_env={
                 "PATH": f"{bindir}:{os.path.dirname(os.sys.executable)}:{ISOLATED_BASE_PATH}",
-                "SIFT_INCLUDE_HOSTS": "codex",
-                "SIFT_ONLY_HOSTS": "claude, codex",
+                "SIFONY_INCLUDE_HOSTS": "codex",
+                "SIFONY_ONLY_HOSTS": "claude, codex",
             },
             args=["--yes"],
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
-        self.assertTrue((self.sandbox_home / ".sift" / "adapters" / "claude-code" / "adapter.py").is_file())
-        self.assertTrue((self.sandbox_home / ".sift" / "adapters" / "codex" / "adapter.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "claude-code" / "adapter.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "codex" / "adapter.py").is_file())
 
     def test_hermes_cli_enable_and_idempotent_rerun(self) -> None:
         bindir = self.sandbox_home / "bin"
@@ -277,7 +277,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertEqual(res2.returncode, 0, msg=res2.stdout + res2.stderr)
 
         calls = hermes_log.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(calls.count("plugins enable sift"), 2)
+        self.assertEqual(calls.count("plugins enable sifony"), 2)
 
     def test_vscode_antigravity_empty_extensions_json_and_idempotency(self) -> None:
         import zipfile
@@ -310,8 +310,8 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertEqual(res2.returncode, 0, msg=res2.stdout + res2.stderr)
 
         data = json.loads(ext_json.read_text(encoding="utf-8"))
-        sift_entries = [e for e in data if e.get("identifier", {}).get("id") == "oldtecky.sift"]
-        self.assertEqual(len(sift_entries), 1)
+        sifony_entries = [e for e in data if e.get("identifier", {}).get("id") == "oldtecky.sifony"]
+        self.assertEqual(len(sifony_entries), 1)
 
     def test_missing_curl_and_wget_aborts_cleanly(self) -> None:
         # Empty PATH with only bash builtin/python3, no curl or wget
@@ -353,7 +353,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             stdout=slave_fd,
             stderr=slave_fd,
             env=env,
-            cwd=str(SIFT_PROJECT),
+            cwd=str(SIFONY_PROJECT),
             start_new_session=True,
             close_fds=True,
         )
@@ -410,8 +410,8 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             extra_env={"PATH": f"{bindir}:{os.path.dirname(os.sys.executable)}:{ISOLATED_BASE_PATH}"},
         )
         self.assertEqual(rc, 0, msg=out)
-        self.assertTrue((self.sandbox_home / ".sift" / "adapters" / "openclaw" / "adapter.py").is_file())
-        self.assertFalse((self.sandbox_home / ".sift" / "adapters" / "codex").exists())
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "openclaw" / "adapter.py").is_file())
+        self.assertFalse((self.sandbox_home / ".sifony" / "adapters" / "codex").exists())
 
     def test_interactive_menu_quit_with_q(self) -> None:
         bindir = self.sandbox_home / "bin"
@@ -424,7 +424,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         )
         self.assertEqual(rc, 0, msg=out)
         self.assertIn("aborted.", out)
-        self.assertFalse((self.sandbox_home / ".sift" / "adapters" / "openclaw").exists())
+        self.assertFalse((self.sandbox_home / ".sifony" / "adapters" / "openclaw").exists())
 
     def test_interactive_menu_sigint_restores_cursor_and_exits_130(self) -> None:
         bindir = self.sandbox_home / "bin"
@@ -457,12 +457,12 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
             text=True,
             env=env,
             timeout=20,
-            cwd=str(SIFT_PROJECT),
+            cwd=str(SIFONY_PROJECT),
             start_new_session=True,
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + res.stderr)
         self.assertIn("non-interactive", res.stdout)
-        self.assertTrue((self.sandbox_home / ".sift" / "adapters" / "openclaw" / "adapter.py").is_file())
+        self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "openclaw" / "adapter.py").is_file())
 
 
 if __name__ == "__main__":

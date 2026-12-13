@@ -1,27 +1,27 @@
-// sift VSCode / Antigravity / Cursor / forked VSCode extension adapter
+// sifony VSCode / Antigravity / Cursor / forked VSCode extension adapter
 // Pass-through adapter — no external API calls, no blocking.
 
 import * as vscode from "vscode";
 
-/** Command identifier registered by the sift extension. */
-const HELLO_COMMAND_ID = "sift.helloWorld";
+/** Command identifier registered by the sifony extension. */
+const HELLO_COMMAND_ID = "sifony.helloWorld";
 
 /**
- * Activate the sift VSCode extension.
+ * Activate the sifony VSCode extension.
  *
  * @param context - Extension lifecycle context provided by the host IDE.
  */
 export function activate(context: vscode.ExtensionContext): void {
-  console.log("[sift] activated");
+  console.log("[sifony] activated");
 
   const disposable = vscode.commands.registerCommand(HELLO_COMMAND_ID, () => {
-    vscode.window.showInformationMessage("SIFT extension is active");
+    vscode.window.showInformationMessage("SIFONY extension is active");
   });
 
   context.subscriptions.push(disposable);
 }
 
 /**
- * Deactivate the sift VSCode extension.
+ * Deactivate the sifony VSCode extension.
  */
 export function deactivate(): void {}
