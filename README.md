@@ -79,6 +79,7 @@ Add to `~/.claude/settings.json` to automatically capture Claude Code tool activ
 | `sift recall [--last N] [--project P] [--host H] [--days D] [--json]` | Tail-read recent cross-agent memory events |
 | `sift digest [--date YYYY-MM-DD] [--json]` | Zero-token daily summary of recorded work |
 | `sift record --host H --tool T [--args A] [--status ok\|err]` | Record an event from shell hooks or scripts |
+| `sift install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--hosts a,b] [--all]` | Install or update sift adapters via CLI |
 
 ### Compact `.jsonl` Event Schema
 

@@ -114,6 +114,18 @@ class TestSiftCli(unittest.TestCase):
                 self.assertEqual(digest_data["total_events"], 1)
                 self.assertEqual(digest_data["by_host"], {"hermes": 1})
 
+    def test_install_command_passes_hosts_to_installer(self) -> None:
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value.returncode = 0
+            rc = sift_cli.main(["install", "--hermes", "--claude"])
+        self.assertEqual(rc, 0)
+        called_cmd = mock_run.call_args.args[0]
+        called_env = mock_run.call_args.kwargs["env"]
+        self.assertIn("--yes", called_cmd)
+        self.assertIn("--only", called_cmd)
+        self.assertEqual(called_cmd[called_cmd.index("--only") + 1], "hermes,claude")
+        self.assertIn("hermes,claude", called_env["SIFT_INCLUDE_HOSTS"])
+
 
 if __name__ == "__main__":
     unittest.main()

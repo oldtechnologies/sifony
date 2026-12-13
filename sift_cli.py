@@ -9,8 +9,12 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
+import os
 import shutil
+import subprocess
 import sys
+import tempfile
+import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional, Sequence
@@ -19,6 +23,9 @@ import sift_core
 
 # Default directory where sift adapters and logs are installed.
 DEFAULT_INSTALL_DIR_NAME: str = ".sift"
+
+# Remote installer URL used when sift_cli runs outside a local git checkout.
+DEFAULT_INSTALL_URL: str = "https://raw.githubusercontent.com/oldtecky/sift/master/install.sh"
 
 
 @dataclass(frozen=True)
@@ -232,7 +239,61 @@ def build_parser() -> argparse.ArgumentParser:
     rec_parser.add_argument("--status", default="ok", choices=["ok", "err"], help="Execution status.")
     rec_parser.add_argument("--json", action="store_true", help="Output recorded event as JSON.")
 
+    inst_parser = subparsers.add_parser("install", help="Install or update sift adapters for one or more hosts.")
+    inst_parser.add_argument("--all", action="store_true", dest="install_all", help="Install all detected hosts non-interactively.")
+    inst_parser.add_argument("--hosts", default="", help="Comma-separated host list (e.g. hermes,claude).")
+    for spec in HOST_REGISTRY:
+        inst_parser.add_argument(
+            f"--{spec.name}",
+            action="store_true",
+            dest=f"host_{spec.name}",
+            help=f"Install {spec.name} adapter.",
+        )
+
     return parser
+
+
+def run_install(hosts: Sequence[str], *, install_all: bool = False) -> int:
+    """Invoke ``install.sh`` locally or from GitHub for the requested hosts.
+
+    @param hosts: List of host names to install exclusively (force-included).
+    @param install_all: When True, install all detected hosts non-interactively.
+    @return: Process exit code from ``install.sh``.
+    """
+    bash_bin = shutil.which("bash") or "bash"
+    local_installer = Path(__file__).resolve().parent / "install.sh"
+    env = dict(os.environ)
+    cmd_args = ["--yes"]
+
+    cleaned = [h.strip().lower() for h in hosts if h.strip()]
+    if cleaned and not install_all:
+        csv = ",".join(dict.fromkeys(cleaned))
+        cmd_args.extend(["--only", csv])
+        existing_inc = env.get("SIFT_INCLUDE_HOSTS", "").strip()
+        env["SIFT_INCLUDE_HOSTS"] = f"{existing_inc},{csv}" if existing_inc else csv
+
+    tmp_path: Optional[Path] = None
+    try:
+        if local_installer.is_file():
+            script_path = local_installer
+        else:
+            with tempfile.NamedTemporaryFile("wb", suffix=".sh", delete=False) as tmp:
+                with urllib.request.urlopen(DEFAULT_INSTALL_URL, timeout=15) as resp:
+                    tmp.write(resp.read())
+                tmp_path = Path(tmp.name)
+            script_path = tmp_path
+
+        res = subprocess.run([bash_bin, str(script_path), *cmd_args], env=env, check=False)
+        return int(res.returncode)
+    except Exception as exc:
+        print(f"[sift] ERROR: install failed: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -339,6 +400,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.json:
             print(json.dumps({"recorded": event is not None, "event": event}, indent=2))
         return 0
+
+    if args.command == "install":
+        selected: list[str] = [
+            spec.name for spec in HOST_REGISTRY if getattr(args, f"host_{spec.name}", False)
+        ]
+        if args.hosts:
+            selected.extend(h.strip() for h in args.hosts.split(",") if h.strip())
+        return run_install(selected, install_all=bool(args.install_all))
 
     parser.print_help()
     return 0
