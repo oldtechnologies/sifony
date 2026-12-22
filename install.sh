@@ -184,19 +184,19 @@ array_contains() {
 
 is_skipped() {
   local host="$1"
-  [[ ${#SKIP_ARRAY[@]:-0} -eq 0 ]] && return 1
+  [[ ${#SKIP_ARRAY[@]} -eq 0 ]] && return 1
   array_contains "$host" "${SKIP_ARRAY[@]}"
 }
 
 is_included() {
   local host="$1"
-  [[ ${#INCLUDE_ARRAY[@]:-0} -eq 0 ]] && return 1
+  [[ ${#INCLUDE_ARRAY[@]} -eq 0 ]] && return 1
   array_contains "$host" "${INCLUDE_ARRAY[@]}"
 }
 
 is_only_allowed() {
   local host="$1"
-  [[ ${#ONLY_ARRAY[@]:-0} -eq 0 ]] && return 0
+  [[ ${#ONLY_ARRAY[@]} -eq 0 ]] && return 0
   array_contains "$host" "${ONLY_ARRAY[@]}"
 }
 
@@ -995,13 +995,13 @@ main() {
   log "OS: $OS"
   mkdir -p "$INSTALL_DIR"
 
-  if [[ ${#SKIP_ARRAY[@]:-0} -gt 0 ]]; then
+  if [[ ${#SKIP_ARRAY[@]} -gt 0 ]]; then
     log "Skipping hosts: ${SKIP_ARRAY[*]:-}"
   fi
-  if [[ ${#INCLUDE_ARRAY[@]:-0} -gt 0 ]]; then
+  if [[ ${#INCLUDE_ARRAY[@]} -gt 0 ]]; then
     log "Including hosts: ${INCLUDE_ARRAY[*]:-}"
   fi
-  if [[ ${#ONLY_ARRAY[@]:-0} -gt 0 ]]; then
+  if [[ ${#ONLY_ARRAY[@]} -gt 0 ]]; then
     log "Only hosts: ${ONLY_ARRAY[*]:-}"
   fi
 
