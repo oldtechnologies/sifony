@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
 
-pub const VERSION: &str = "0.1.1";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const SCHEMA_VERSION: u32 = 1;
 pub const DEFAULT_INSTALL_DIR_NAME: &str = ".sifony";
 pub const DEFAULT_MAX_TARGET_LEN: usize = 160;
@@ -1954,16 +1954,22 @@ pub fn compact_logs(
 
         let arch_path = arch_root.join(format!("{month}.jsonl.gz"));
         if !dry_run && arch_path.is_file() {
-            if let Ok(bytes) = fs::read(&arch_path) {
-                let mut dec = GzDecoder::new(&bytes[..]);
-                let mut existing = String::new();
-                if dec.read_to_string(&mut existing).is_ok() {
-                    for l in existing.lines() {
-                        let t = l.trim();
-                        if !t.is_empty() {
-                            month_lines.push(t.to_string());
+            let bytes = fs::read(&arch_path).map_err(|e| format!("read archive failed: {e}"))?;
+            let mut dec = GzDecoder::new(&bytes[..]);
+            let mut existing = String::new();
+            dec.read_to_string(&mut existing)
+                .map_err(|e| format!("decode archive failed: {e}"))?;
+            for l in existing.lines() {
+                let t = l.trim();
+                if !t.is_empty() {
+                    if let Ok(ev) = serde_json::from_str::<Event>(t) {
+                        *by_host.entry(ev.h.clone()).or_insert(0) += 1;
+                        *by_project.entry(ev.p.clone()).or_insert(0) += 1;
+                        if ev.s == "err" {
+                            errors += 1;
                         }
                     }
+                    month_lines.push(t.to_string());
                 }
             }
         }
@@ -2557,7 +2563,35 @@ mod tests {
         assert_eq!(done.archived_events, 1);
         assert!(!old_log.is_file());
         assert!(archive_dir(Some(&dir)).join("2025-01.jsonl.gz").is_file());
-        assert!(digest_dir(Some(&dir)).join("2025-01.md").is_file());
+        let dig_path = digest_dir(Some(&dir)).join("2025-01.md");
+        assert!(dig_path.is_file());
+
+        // Incremental compact preserves prior host/project/error stats in digest
+        let old_log2 = default_log_dir(Some(&dir)).join("2025-01-02.jsonl");
+        fs::write(
+            &old_log2,
+            "{\"t\":1735776000,\"h\":\"vscode\",\"p\":\"demo\",\"a\":\"run_cmd\",\"x\":\"err.sh\",\"s\":\"err\"}\n",
+        ).unwrap();
+        let done2 = compact_logs(30, false, Some(&dir), None).unwrap();
+        assert_eq!(done2.archived_events, 1);
+        let md = fs::read_to_string(&dig_path).unwrap();
+        assert!(md.contains("Archived events: 2"), "digest: {md}");
+        assert!(md.contains("Errors: 1"), "digest: {md}");
+        assert!(md.contains("hermes=1"), "digest: {md}");
+        assert!(md.contains("vscode=1"), "digest: {md}");
+
+        // Corrupt existing archive fails loudly instead of silently overwriting
+        fs::write(
+            archive_dir(Some(&dir)).join("2025-01.jsonl.gz"),
+            b"not-gzip",
+        )
+        .unwrap();
+        fs::write(
+            &old_log2,
+            "{\"t\":1735862400,\"h\":\"vscode\",\"p\":\"demo\",\"a\":\"run_cmd\",\"x\":\"x.sh\",\"s\":\"ok\"}\n",
+        ).unwrap();
+        assert!(compact_logs(30, false, Some(&dir), None).is_err());
+        assert!(old_log2.is_file());
         let _ = fs::remove_dir_all(&dir);
     }
 }
