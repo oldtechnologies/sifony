@@ -32,7 +32,7 @@ except ImportError:  # POSIX
     _msvcrt = None  # type: ignore[assignment]
 
 # Package version shared across core, CLI, and installer.
-VERSION: str = "0.1.1"
+VERSION: str = "0.1.1"  # x-release-please-version
 
 # Default directory name under user home for sifony state and logs.
 DEFAULT_INSTALL_DIR_NAME: str = ".sifony"

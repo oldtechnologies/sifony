@@ -72,8 +72,11 @@ class TestSecurityAndRegressions(unittest.TestCase):
 
     def test_update_check_hint_uses_channel_flag(self) -> None:
         buf = io.StringIO()
-        with patch("sifony_cli.fetch_remote_version", return_value="9.9.9"), redirect_stdout(buf):
-            rc = sifony_cli.main(["update", "--check"])
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict("os.environ", {"HOME": tmp}), patch(
+                "sifony_cli.fetch_remote_version", return_value="9.9.9"
+            ), redirect_stdout(buf):
+                rc = sifony_cli.main(["update", "--check"])
         self.assertEqual(rc, 0)
         out = buf.getvalue()
         self.assertIn("--channel stable", out)
