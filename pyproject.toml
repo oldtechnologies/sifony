@@ -13,8 +13,8 @@ license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]
-http = ["httpx>=0.27,<0.29"]
-dev = ["pytest>=8.0", "ruff>=0.4"]
+http = ["httpx>=0.27,<0.29; python_version >= '3.10'"]
+dev = ["pytest>=9.0.3; python_version >= '3.10'", "ruff>=0.4"]
 
 [project.scripts]
 sifony = "sifony_cli:main"
