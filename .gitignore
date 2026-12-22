@@ -38,6 +38,7 @@ htmlcov/
 !.gitignore
 !.gitattributes
 !.env.example
+!.coderabbit.yaml
 .agents/
 .github/*
 !.github/
