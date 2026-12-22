@@ -70,6 +70,23 @@ const SECRET_PATTERNS = [
   [/\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PAT)\s*=\s*)([^\s"']+|"[^"]*"|'[^']*')/gi, '$1[REDACTED]'],
 ];
 
+/** Default sensitive filename patterns skipped by .sifonyignore parity. */
+const DEFAULT_IGNORE_RES = [
+  /^\.env(\..+)?$/i,
+  /\.pem$/i,
+  /\.key$/i,
+  /\.p12$/i,
+  /\.pfx$/i,
+  /^id_rsa/i,
+  /^id_ed25519/i,
+  /secret/i,
+];
+
+function isIgnoredFile(filePath) {
+  const base = path.basename(String(filePath || ''));
+  return DEFAULT_IGNORE_RES.some((re) => re.test(base));
+}
+
 /**
  * Redact known secret patterns from a target string.
  *
@@ -118,6 +135,9 @@ function recordSaveEvent(doc) {
       return;
     }
     const filePath = doc.uri.fsPath;
+    if (isIgnoredFile(filePath)) {
+      return;
+    }
     const nowMs = Date.now();
     const prevMs = lastSaveByFile.get(filePath) || 0;
     if (nowMs - prevMs < SAVE_DEBOUNCE_MS) {

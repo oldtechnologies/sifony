@@ -33,6 +33,20 @@ htmlcov/
 *.swo
 *~
 
+# Agent & local hidden files/folders
+.*
+!.gitignore
+!.gitattributes
+!.env.example
+.agents/
+.github/*
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+
+# Rust
+target/
+
 # Logs & Temp
 *.log
 tmp/

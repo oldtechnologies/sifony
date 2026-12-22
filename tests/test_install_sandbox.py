@@ -94,7 +94,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertTrue(cli_bin.is_file())
         cli_res = _run_script(cli_bin, self.sandbox_home, args=["version"])
         self.assertEqual(cli_res.returncode, 0, msg=cli_res.stdout + cli_res.stderr)
-        self.assertIn("sifony 0.1.0", cli_res.stdout)
+        self.assertIn("sifony 0.1.1", cli_res.stdout)
 
     def test_openclaw_not_detected_without_path(self) -> None:
         res = _run_script(INSTALL_SH, self.sandbox_home, args=["--yes"])

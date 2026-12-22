@@ -2,9 +2,9 @@
   <img src="assets/logo.png" alt="Sifony logo" width="128" />
 </p>
 
-# Sifony — One Memory for All Your AI Agents
+# Sifony — Carry Your AI Brain Across Every Agent
 
-Sifony is a **free, zero-token activity log** shared across all your AI coding tools. Whenever Hermes, Claude Code, Codex, OpenClaw, or your IDE (VSCode, Antigravity, Cursor, Windsurf) edits a file or runs a command, Sifony saves a tiny note locally (`.jsonl` and/or Obsidian Markdown) — so your tools remember what the others did, and you can sync one clean daily log to your VPS or notes.
+**One tiny local memory shared by all your AI tools — zero Docker, zero LLM tokens, zero lock-in.** Whenever Hermes, Claude Code, Codex, OpenClaw, or your IDE (VSCode, Antigravity, Cursor, Windsurf) edits a file or runs a command, Sifony saves a compact note locally (`.jsonl` and/or Obsidian Markdown) so every agent remembers what the others did, and you can carry it anywhere in one compressed file.
 
 ---
 
