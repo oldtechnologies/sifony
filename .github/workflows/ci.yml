@@ -55,7 +55,8 @@ jobs:
 
   python-38-compat:
     name: Python 3.8 compat
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) dropped Python 3.8 builds in setup-python
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
