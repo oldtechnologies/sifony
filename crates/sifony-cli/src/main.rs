@@ -12,7 +12,7 @@ use sifony_core::{
     format_digest, handle_mcp_request, ignore_path, import_events, infer_status, list_pinned,
     list_profile, load_config, load_vault_policy, normalize_vault, pin_memory, recall_events,
     record_event, render_profile_md, save_config, save_vault_policy, set_profile, time_for_ts,
-    date_for_ts, unpin_memory, VaultRule, DEFAULT_IGNORE_PATTERNS, VERSION,
+    date_for_ts, unpin_memory, DEFAULT_IGNORE_PATTERNS, VERSION,
 };
 
 fn flag_value(args: &[String], flag: &str) -> Option<String> {
@@ -496,7 +496,7 @@ fn main() -> ExitCode {
                         eprintln!("[sifony] ERROR: invalid vault name '{vname}'");
                         return ExitCode::FAILURE;
                     };
-                    let rule = policy.entry(n.clone()).or_insert_with(VaultRule::default);
+                    let rule = policy.entry(n.clone()).or_default();
                     let h = host.trim().to_ascii_lowercase();
                     for m in if mode == "both" { vec!["read", "write"] } else { vec![mode.as_str()] } {
                         let list = if m == "read" { &mut rule.read } else { &mut rule.write };

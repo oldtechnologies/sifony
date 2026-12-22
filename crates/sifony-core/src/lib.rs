@@ -359,8 +359,8 @@ pub fn redact_secrets(text: &str) -> String {
 
 pub fn infer_status(result: &Value) -> &'static str {
     if let Some(obj) = result.as_object() {
-        if obj.get("error").map(|v| truthy(v)).unwrap_or(false)
-            || obj.get("is_error").map(|v| truthy(v)).unwrap_or(false)
+        if obj.get("error").map(truthy).unwrap_or(false)
+            || obj.get("is_error").map(truthy).unwrap_or(false)
         {
             return "err";
         }
@@ -738,8 +738,7 @@ pub fn save_vault_policy(policy: &VaultPolicy, home: Option<&Path>) -> Result<Pa
     Ok(path)
 }
 
-pub fn can_access_vault(host: Option<&str>, vault: &str, mode: &str, home: Option<&Path>) -> bool {
-    let policy = load_vault_policy(home);
+pub fn can_access_with_policy(policy: &VaultPolicy, host: Option<&str>, vault: &str, mode: &str) -> bool {
     let Some(rule) = policy.get(vault) else {
         return true;
     };
@@ -756,8 +755,14 @@ pub fn can_access_vault(host: Option<&str>, vault: &str, mode: &str, home: Optio
     list.iter().any(|h| h.trim().to_ascii_lowercase() == norm)
 }
 
+pub fn can_access_vault(host: Option<&str>, vault: &str, mode: &str, home: Option<&Path>) -> bool {
+    let policy = load_vault_policy(home);
+    can_access_with_policy(&policy, host, vault, mode)
+}
+
 // ── Event Record & Fingerprinting ───────────────────────────────────
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_event(
     host: &str,
     tool_name: &str,
@@ -963,10 +968,10 @@ pub fn recall_events(
                     return true;
                 }
             }
-            if caller_host.is_some() && policy.contains_key(&ev_vault) {
-                if !can_access_vault(caller_host, &ev_vault, "read", home) {
-                    return true;
-                }
+            if caller_host.is_some()
+                && !can_access_with_policy(&policy, caller_host, &ev_vault, "read")
+            {
+                return true;
             }
             if let Some(hf) = &host_f {
                 if ev.h.to_ascii_lowercase() != *hf {
