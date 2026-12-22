@@ -125,7 +125,14 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 | `sifony status [--json]` | Show detected hosts, active sink/channel, and installed adapters |
 | `sifony doctor [--fix] [--json]` | Check dependencies & critical files, and auto-repair issues with `--fix` |
 | `sifony config [--sink jsonl\|obsidian\|both] [--vault PATH] [--folder NAME] [--ignore-reads true\|false] [--channel stable\|beta] [--json]` | View or update storage and channel settings |
-| `sifony recall [--last N] [--project P] [--host H] [--days D] [--json]` | Show recent cross-agent memory events |
+| `sifony recall [--last N] [--project P] [--host H] [--vault V] [--pinned] [--days D] [--json]` | Show recent cross-agent memory events or durable pinned memories |
+| `sifony search QUERY [--last N] [--project P] [--host H] [--vault V] [--days D] [--json]` | Search recorded memory events by keyword |
+| `sifony pin [TEXT] [--list] [--rm ID] [--project P] [--vault V] [--tags a,b] [--json]` | Save, list, or remove durable high-signal decisions/facts |
+| `sifony vault [list\|allow\|deny\|reset] ...` | Manage scoped per-host read/write vault grants |
+| `sifony export [--format json\|jsonl\|gz\|md] [--since YYYY-MM-DD] [--out PATH]` | Export portable memory bundles (gzipped `.jsonl.gz` or Markdown) |
+| `sifony import PATH [--vault V] [--no-dedup] [--json]` | Import JSON, JSONL, or `.gz` bundles with dedup & secret redaction |
+| `sifony delete [--before YYYY-MM-DD] [--project P] [--host H] [--vault V] [--contains TEXT] [--dry-run] [-y]` | Delete matching events from daily logs |
+| `sifony mcp [--host H]` | Run a zero-dependency stdio MCP server for local/IDE agents |
 | `sifony digest [--date YYYY-MM-DD] [--json]` | Show today's zero-token Completed / Pending / Errors summary |
 | `sifony record --host H --tool T [--args A] [--project P] [--status ok\|err] [--json]` | Record an event from custom shell hooks or scripts |
 | `sifony install [--hermes] [--vscode] [--openclaw] [--codex] [--claude] [--antigravity] [--hosts a,b] [--beta\|--stable] [--all]` | Install or reinstall adapters for specific hosts |
