@@ -50,6 +50,7 @@ graphify-out/
 !.github/ISSUE_TEMPLATE/
 !.github/ISSUE_TEMPLATE/*.yml
 !.github/PULL_REQUEST_TEMPLATE.md
+!.github/copilot-instructions.md
 
 # Rust
 target/
