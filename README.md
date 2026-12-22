@@ -220,10 +220,25 @@ Each line in `~/.sifony/logs/YYYY-MM-DD.jsonl` uses short keys:
   - Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `hardening:`, `chore:`).
   - Keep commits small, focused, and never commit secrets, `.sifony/logs/`, or local `.vsix` artifacts.
 
-### Releasing to Customers
+### Contributing & Release Flow (PR-Only)
 
-1. **Beta release (`beta` branch):** Set `VERSION` to `X.Y.Z-beta.N` in `sifony_core.py`, `pyproject.toml`, `install.sh`, and `clean.sh`, then push to `beta` (`git push origin HEAD:beta`). Testers verify with `sifony update --channel beta`.
-2. **Stable release (`master` branch):** Once verified, set `VERSION` to `X.Y.Z`, run the full test suite, tag (`git tag -a vX.Y.Z -m "vX.Y.Z"`), and push `git push origin master --tags` (and sync `beta` with `master`).
+Both `beta` and `master` are protected branches — direct pushes, force-pushes, and deletions are blocked.
+
+1. **Feature / Bugfix PR (`feature/*` or `fix/*` → `beta`):**
+   - Branch from `beta` (or fork the repo), push commits to your branch, and open a PR targeting **`beta`**.
+   - Revision fixes go on the **same branch / same PR**.
+   - Required checks must pass: **`Rust (clippy, test, release)`** and **`Python, Shell & JS checks`**.
+   - CodeRabbit reviews automatically; maintainer/admin approves and merges into `beta`.
+2. **Beta Soak Testing:** Testers verify with `sifony update --channel beta`.
+3. **Production Release (`beta` → `master`):**
+   - Bump version consistently in `Cargo.toml`, `pyproject.toml`, `sifony_core.py`, `install.sh`, `clean.sh`, and `adapters/hermes/plugin.yaml`.
+   - Open a PR from `beta` → `master` and merge using **Create a merge commit** (do **not** squash or delete `beta`).
+   - Tag and push to trigger `.github/workflows/release.yml` (builds release binaries + SHA-256 checksums):
+     ```bash
+     git checkout master && git pull origin master
+     git tag -a vX.Y.Z -m "vX.Y.Z"
+     git push origin vX.Y.Z
+     ```
 
 ---
 
