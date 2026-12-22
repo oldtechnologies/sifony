@@ -16,9 +16,9 @@ jobs:
       - uses: googleapis/release-please-action@v4
         with:
           release-type: rust
-          extra-files:
-            - pyproject.toml
-            - sifony_core.py
-            - install.sh
-            - clean.sh
-            - adapters/hermes/plugin.yaml
+          extra-files: |
+            pyproject.toml
+            sifony_core.py
+            install.sh
+            clean.sh
+            adapters/hermes/plugin.yaml
