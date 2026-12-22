@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master, beta]
+  push:
+    branches: [master, beta]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust (clippy, test, release)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo build --release
+
+  python-and-scripts:
+    name: Python, Shell & JS checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -m unittest discover -s tests -v
+      - run: bash -n install.sh clean.sh
+      - run: node -c adapters/vscode/extension.js

@@ -39,7 +39,10 @@ htmlcov/
 !.gitattributes
 !.env.example
 .agents/
-.github/
+.github/*
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
 
 # Rust
 target/
