@@ -7,12 +7,15 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Optional
 
 SIFONY_PROJECT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SIFONY_PROJECT))
+import sifony_core  # noqa: E402
 INSTALL_SH = SIFONY_PROJECT / "install.sh"
 CLEAN_SH = SIFONY_PROJECT / "clean.sh"
 
@@ -94,7 +97,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertTrue(cli_bin.is_file())
         cli_res = _run_script(cli_bin, self.sandbox_home, args=["version"])
         self.assertEqual(cli_res.returncode, 0, msg=cli_res.stdout + cli_res.stderr)
-        self.assertIn("sifony 0.1.1", cli_res.stdout)
+        self.assertIn(f"sifony {sifony_core.VERSION}", cli_res.stdout)
 
     def test_openclaw_not_detected_without_path(self) -> None:
         res = _run_script(INSTALL_SH, self.sandbox_home, args=["--yes"])

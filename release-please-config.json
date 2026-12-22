@@ -1,0 +1,16 @@
+{
+  "release-type": "simple",
+  "versioning-strategy": "always-bump-patch",
+  "packages": {
+    ".": {
+      "extra-files": [
+        { "type": "generic", "path": "Cargo.toml" },
+        { "type": "generic", "path": "pyproject.toml" },
+        { "type": "generic", "path": "sifony_core.py" },
+        { "type": "generic", "path": "install.sh" },
+        { "type": "generic", "path": "clean.sh" },
+        { "type": "generic", "path": "adapters/hermes/plugin.yaml" }
+      ]
+    }
+  }
+}

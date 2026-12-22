@@ -3,7 +3,7 @@
 # curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/clean.sh | bash
 set -uo pipefail
 
-VERSION="${SIFONY_VERSION:-0.1.1}" # x-release-please-version
+VERSION="${SIFONY_VERSION:-0.1.2}" # x-release-please-version
 INSTALL_DIR="$HOME/.sifony"
 HERMES_PLUGIN_DIR="$HOME/.hermes/plugins/sifony"
 LOG="$INSTALL_DIR/install.log"

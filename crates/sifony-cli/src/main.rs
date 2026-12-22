@@ -8,11 +8,11 @@ use std::process::ExitCode;
 
 use serde_json::{json, Value};
 use sifony_core::{
-    build_digest, compact_logs, default_install_dir, default_log_dir, delete_events, export_events,
-    format_digest, handle_mcp_request, ignore_path, import_events, infer_status, list_pinned,
-    list_profile, load_config, load_vault_policy, normalize_vault, pin_memory, recall_events,
-    record_event, render_profile_md, save_config, save_vault_policy, set_profile, time_for_ts,
-    date_for_ts, unpin_memory, DEFAULT_COMPACT_KEEP_DAYS, DEFAULT_IGNORE_PATTERNS, VERSION,
+    build_digest, compact_logs, date_for_ts, default_install_dir, default_log_dir, delete_events,
+    export_events, format_digest, handle_mcp_request, ignore_path, import_events, infer_status,
+    list_pinned, list_profile, load_config, load_vault_policy, normalize_vault, pin_memory,
+    recall_events, record_event, render_profile_md, save_config, save_vault_policy, set_profile,
+    time_for_ts, unpin_memory, DEFAULT_COMPACT_KEEP_DAYS, DEFAULT_IGNORE_PATTERNS, VERSION,
 };
 
 fn flag_value(args: &[String], flag: &str) -> Option<String> {
@@ -75,40 +75,50 @@ fn cmd_hook(args: &[String]) -> ExitCode {
         if !trimmed.is_empty() {
             if let Ok(payload) = serde_json::from_str::<Value>(trimmed) {
                 if let Some(obj) = payload.as_object() {
-                    let (tool_name, tool_args, status, project) = if let Some(tc) =
-                        obj.get("toolCall").and_then(|v| v.as_object())
-                    {
-                        let name = tc.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                        let a = tc.get("args");
-                        let st = if obj.get("error").is_some_and(|v| !v.is_null() && v != "" && v != false) {
-                            "err"
+                    let (tool_name, tool_args, status, project) =
+                        if let Some(tc) = obj.get("toolCall").and_then(|v| v.as_object()) {
+                            let name = tc.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                            let a = tc.get("args");
+                            let st = if obj
+                                .get("error")
+                                .is_some_and(|v| !v.is_null() && v != "" && v != false)
+                            {
+                                "err"
+                            } else {
+                                "ok"
+                            };
+                            let proj = obj.get("cwd").and_then(|v| v.as_str()).and_then(|p| {
+                                Path::new(p)
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                            });
+                            (name.to_string(), a, st, proj)
                         } else {
-                            "ok"
+                            let name = obj
+                                .get("tool_name")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let a = obj.get("tool_input").or_else(|| obj.get("tool_response"));
+                            let st = obj.get("tool_response").map(infer_status).unwrap_or("ok");
+                            let proj = obj.get("cwd").and_then(|v| v.as_str()).and_then(|p| {
+                                Path::new(p)
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                            });
+                            (name, a, st, proj)
                         };
-                        let proj = obj
-                            .get("cwd")
-                            .and_then(|v| v.as_str())
-                            .and_then(|p| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()));
-                        (name.to_string(), a, st, proj)
-                    } else {
-                        let name = obj
-                            .get("tool_name")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string();
-                        let a = obj.get("tool_input").or_else(|| obj.get("tool_response"));
-                        let st = obj
-                            .get("tool_response")
-                            .map(infer_status)
-                            .unwrap_or("ok");
-                        let proj = obj
-                            .get("cwd")
-                            .and_then(|v| v.as_str())
-                            .and_then(|p| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()));
-                        (name, a, st, proj)
-                    };
                     if !tool_name.is_empty() {
-                        let _ = record_event(host, &tool_name, tool_args, status, project.as_deref(), None, None, None);
+                        let _ = record_event(
+                            host,
+                            &tool_name,
+                            tool_args,
+                            status,
+                            project.as_deref(),
+                            None,
+                            None,
+                            None,
+                        );
                     }
                 }
             }
@@ -132,7 +142,10 @@ fn cmd_mcp(args: &[String]) -> ExitCode {
                 }
             }
         });
-        println!("{}", serde_json::to_string_pretty(&snippet).unwrap_or_default());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&snippet).unwrap_or_default()
+        );
         return ExitCode::SUCCESS;
     }
     let caller_host = flag_value(args, "--host").unwrap_or_else(|| "mcp".to_string());
@@ -218,10 +231,16 @@ fn main() -> ExitCode {
                 "config": cfg,
             });
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&payload).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&payload).unwrap_or_default()
+                );
             } else {
                 println!("sifony {VERSION} (rust, {})", install_dir.display());
-                println!("Channel: {} | Auto-update: {}", cfg.channel, cfg.auto_update);
+                println!(
+                    "Channel: {} | Auto-update: {}",
+                    cfg.channel, cfg.auto_update
+                );
                 println!("Sink: {} (log_dir={})", cfg.sink, cfg.log_dir);
             }
             ExitCode::SUCCESS
@@ -231,44 +250,88 @@ fn main() -> ExitCode {
             let log_dir = Path::new(&cfg.log_dir);
             let log_ok = log_dir.is_dir() || default_log_dir(None).is_dir();
             let cfg_ok = sifony_core::config_path(None).is_file();
-            let vault_ok = cfg.sink == "jsonl" || (!cfg.obsidian_vault.is_empty() && Path::new(&cfg.obsidian_vault).is_dir());
+            let vault_ok = cfg.sink == "jsonl"
+                || (!cfg.obsidian_vault.is_empty() && Path::new(&cfg.obsidian_vault).is_dir());
             let ok = cfg_ok && log_ok && vault_ok;
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&json!({
-                    "ok": ok,
-                    "version": VERSION,
-                    "checks": {
-                        "config_json": {"ok": cfg_ok},
-                        "log_dir": {"ok": log_ok},
-                        "obsidian_vault": {"ok": vault_ok, "detail": cfg.obsidian_vault},
-                        "sifonyignore": {"ok": ignore_path(None).is_file()},
-                    }
-                })).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&json!({
+                        "ok": ok,
+                        "version": VERSION,
+                        "checks": {
+                            "config_json": {"ok": cfg_ok},
+                            "log_dir": {"ok": log_ok},
+                            "obsidian_vault": {"ok": vault_ok, "detail": cfg.obsidian_vault},
+                            "sifonyignore": {"ok": ignore_path(None).is_file()},
+                        }
+                    }))
+                    .unwrap_or_default()
+                );
             } else {
                 println!("[{}] config_json", if cfg_ok { "PASS" } else { "FAIL" });
                 println!("[{}] log_dir", if log_ok { "PASS" } else { "FAIL" });
-                println!("[{}] obsidian_vault: {}", if vault_ok { "PASS" } else { "FAIL" }, cfg.obsidian_vault);
-                println!("[{}] sifonyignore", if ignore_path(None).is_file() { "PASS" } else { "WARN" });
+                println!(
+                    "[{}] obsidian_vault: {}",
+                    if vault_ok { "PASS" } else { "FAIL" },
+                    cfg.obsidian_vault
+                );
+                println!(
+                    "[{}] sifonyignore",
+                    if ignore_path(None).is_file() {
+                        "PASS"
+                    } else {
+                        "WARN"
+                    }
+                );
             }
-            if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+            if ok {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         "config" => {
             let mut cfg = load_config(None);
             let mut changed = false;
-            if let Some(s) = flag_value(args, "--sink") { cfg.sink = s; changed = true; }
-            if let Some(v) = flag_value(args, "--vault") { cfg.obsidian_vault = v; changed = true; }
-            if let Some(f) = flag_value(args, "--folder") { cfg.obsidian_folder = f; changed = true; }
-            if let Some(c) = flag_value(args, "--channel") { cfg.channel = c; changed = true; }
+            if let Some(s) = flag_value(args, "--sink") {
+                cfg.sink = s;
+                changed = true;
+            }
+            if let Some(v) = flag_value(args, "--vault") {
+                cfg.obsidian_vault = v;
+                changed = true;
+            }
+            if let Some(f) = flag_value(args, "--folder") {
+                cfg.obsidian_folder = f;
+                changed = true;
+            }
+            if let Some(c) = flag_value(args, "--channel") {
+                cfg.channel = c;
+                changed = true;
+            }
             if let Some(ir) = flag_value(args, "--ignore-reads") {
                 match parse_bool(&ir) {
-                    Ok(b) => { cfg.ignore_reads = b; changed = true; }
-                    Err(e) => { eprintln!("[sifony] ERROR: {e}"); return ExitCode::FAILURE; }
+                    Ok(b) => {
+                        cfg.ignore_reads = b;
+                        changed = true;
+                    }
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
                 }
             }
             if let Some(au) = flag_value(args, "--auto-update") {
                 match parse_bool(&au) {
-                    Ok(b) => { cfg.auto_update = b; changed = true; }
-                    Err(e) => { eprintln!("[sifony] ERROR: {e}"); return ExitCode::FAILURE; }
+                    Ok(b) => {
+                        cfg.auto_update = b;
+                        changed = true;
+                    }
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
                 }
             }
             if changed {
@@ -304,22 +367,43 @@ fn main() -> ExitCode {
             let proj = flag_value(args, "--project");
             let vault = flag_value(args, "--vault");
             let status = flag_value(args, "--status").unwrap_or_else(|| "ok".to_string());
-            let ev = record_event(&host, &tool, a_val.as_ref(), &status, proj.as_deref(), vault.as_deref(), None, None);
+            let ev = record_event(
+                &host,
+                &tool,
+                a_val.as_ref(),
+                &status,
+                proj.as_deref(),
+                vault.as_deref(),
+                None,
+                None,
+            );
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&json!({"recorded": ev.is_some(), "event": ev})).unwrap_or_default());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&json!({"recorded": ev.is_some(), "event": ev}))
+                        .unwrap_or_default()
+                );
             }
             ExitCode::SUCCESS
         }
         "recall" => {
-            let limit = flag_value(args, "--last").and_then(|s| s.parse().ok()).unwrap_or(20);
+            let limit = flag_value(args, "--last")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(20);
             let project = flag_value(args, "--project");
             let host = flag_value(args, "--host");
             let vault = flag_value(args, "--vault");
-            let days = flag_value(args, "--days").and_then(|s| s.parse().ok()).unwrap_or(7);
+            let days = flag_value(args, "--days")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(7);
             if has_flag(args, "--pinned") {
                 let pins = list_pinned(project.as_deref(), vault.as_deref(), limit, None);
                 if as_json {
-                    println!("{}", serde_json::to_string_pretty(&json!({"count": pins.len(), "pinned": pins})).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({"count": pins.len(), "pinned": pins}))
+                            .unwrap_or_default()
+                    );
                 } else if pins.is_empty() {
                     println!("No pinned memories found.");
                 } else {
@@ -330,7 +414,17 @@ fn main() -> ExitCode {
                 }
                 return ExitCode::SUCCESS;
             }
-            let events = recall_events(limit, project.as_deref(), host.as_deref(), None, vault.as_deref(), None, days, None, None);
+            let events = recall_events(
+                limit,
+                project.as_deref(),
+                host.as_deref(),
+                None,
+                vault.as_deref(),
+                None,
+                days,
+                None,
+                None,
+            );
             print_events(&events, as_json);
             ExitCode::SUCCESS
         }
@@ -339,8 +433,12 @@ fn main() -> ExitCode {
                 eprintln!("[sifony] ERROR: search query required");
                 return ExitCode::FAILURE;
             };
-            let limit = flag_value(args, "--last").and_then(|s| s.parse().ok()).unwrap_or(20);
-            let days = flag_value(args, "--days").and_then(|s| s.parse().ok()).unwrap_or(30);
+            let limit = flag_value(args, "--last")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(20);
+            let days = flag_value(args, "--days")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(30);
             let events = recall_events(
                 limit,
                 flag_value(args, "--project").as_deref(),
@@ -355,38 +453,58 @@ fn main() -> ExitCode {
             print_events(&events, as_json);
             ExitCode::SUCCESS
         }
-        "digest" => {
-            match build_digest(flag_value(args, "--date").as_deref(), None, None) {
-                Ok(d) => {
-                    if as_json {
-                        println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
-                    } else {
-                        println!("{}", format_digest(&d));
-                    }
-                    ExitCode::SUCCESS
+        "digest" => match build_digest(flag_value(args, "--date").as_deref(), None, None) {
+            Ok(d) => {
+                if as_json {
+                    println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default());
+                } else {
+                    println!("{}", format_digest(&d));
                 }
-                Err(e) => {
-                    eprintln!("[sifony] ERROR: {e}");
-                    ExitCode::FAILURE
-                }
+                ExitCode::SUCCESS
             }
-        }
+            Err(e) => {
+                eprintln!("[sifony] ERROR: {e}");
+                ExitCode::FAILURE
+            }
+        },
         "pin" => {
             if let Some(id) = flag_value(args, "--rm") {
                 let removed = unpin_memory(&id, None);
                 if as_json {
-                    println!("{}", serde_json::to_string_pretty(&json!({"removed": removed, "id": id})).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({"removed": removed, "id": id}))
+                            .unwrap_or_default()
+                    );
                 } else {
-                    println!("[sifony] {}: {id}", if removed { "removed" } else { "not found" });
+                    println!(
+                        "[sifony] {}: {id}",
+                        if removed { "removed" } else { "not found" }
+                    );
                 }
-                return if removed { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+                return if removed {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                };
             }
             let text = args.iter().find(|a| !a.starts_with('-')).cloned();
             if has_flag(args, "--list") || text.is_none() {
-                let limit = flag_value(args, "--last").and_then(|s| s.parse().ok()).unwrap_or(50);
-                let pins = list_pinned(flag_value(args, "--project").as_deref(), flag_value(args, "--vault").as_deref(), limit, None);
+                let limit = flag_value(args, "--last")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(50);
+                let pins = list_pinned(
+                    flag_value(args, "--project").as_deref(),
+                    flag_value(args, "--vault").as_deref(),
+                    limit,
+                    None,
+                );
                 if as_json {
-                    println!("{}", serde_json::to_string_pretty(&json!({"count": pins.len(), "pinned": pins})).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({"count": pins.len(), "pinned": pins}))
+                            .unwrap_or_default()
+                    );
                 } else if pins.is_empty() {
                     println!("No pinned memories found.");
                 } else {
@@ -397,7 +515,12 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             let tags: Vec<String> = flag_value(args, "--tags")
-                .map(|t| t.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
+                .map(|t| {
+                    t.split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect()
+                })
                 .unwrap_or_default();
             match pin_memory(
                 text.as_deref().unwrap_or(""),
@@ -408,7 +531,10 @@ fn main() -> ExitCode {
             ) {
                 Ok(entry) => {
                     if as_json {
-                        println!("{}", serde_json::to_string_pretty(&entry).unwrap_or_default());
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&entry).unwrap_or_default()
+                        );
                     } else {
                         println!("[sifony] pinned [{}]: {}", entry.id, entry.x);
                     }
@@ -422,12 +548,20 @@ fn main() -> ExitCode {
         }
         "profile" => {
             if has_flag(args, "--md") {
-                print!("{}", render_profile_md(flag_value(args, "--project").as_deref(), None));
+                print!(
+                    "{}",
+                    render_profile_md(flag_value(args, "--project").as_deref(), None)
+                );
                 return ExitCode::SUCCESS;
             }
             let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
             if pos.len() >= 2 {
-                match set_profile(pos[0], pos[1], flag_value(args, "--project").as_deref(), None) {
+                match set_profile(
+                    pos[0],
+                    pos[1],
+                    flag_value(args, "--project").as_deref(),
+                    None,
+                ) {
                     Ok(e) => {
                         if as_json {
                             println!("{}", serde_json::to_string_pretty(&e).unwrap_or_default());
@@ -444,9 +578,14 @@ fn main() -> ExitCode {
             } else {
                 let entries = list_profile(flag_value(args, "--project").as_deref(), None);
                 if as_json {
-                    println!("{}", serde_json::to_string_pretty(&entries).unwrap_or_default());
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&entries).unwrap_or_default()
+                    );
                 } else if entries.is_empty() {
-                    println!("No profile entries yet. Run: sifony profile stack \"Rust + TypeScript\"");
+                    println!(
+                        "No profile entries yet. Run: sifony profile stack \"Rust + TypeScript\""
+                    );
                 } else {
                     for e in entries {
                         println!("{}: {}", e.k, e.v);
@@ -461,7 +600,10 @@ fn main() -> ExitCode {
             match sub {
                 "list" => {
                     if as_json {
-                        println!("{}", serde_json::to_string_pretty(&policy).unwrap_or_default());
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&policy).unwrap_or_default()
+                        );
                     } else if policy.is_empty() {
                         println!("No vault policies configured (all hosts can access 'default').");
                     } else {
@@ -499,8 +641,16 @@ fn main() -> ExitCode {
                     };
                     let rule = policy.entry(n.clone()).or_default();
                     let h = host.trim().to_ascii_lowercase();
-                    for m in if mode == "both" { vec!["read", "write"] } else { vec![mode.as_str()] } {
-                        let list = if m == "read" { &mut rule.read } else { &mut rule.write };
+                    for m in if mode == "both" {
+                        vec!["read", "write"]
+                    } else {
+                        vec![mode.as_str()]
+                    } {
+                        let list = if m == "read" {
+                            &mut rule.read
+                        } else {
+                            &mut rule.write
+                        };
                         if sub == "allow" && !list.iter().any(|x| x == &h) {
                             list.push(h.clone());
                         } else if sub == "deny" {
@@ -523,7 +673,9 @@ fn main() -> ExitCode {
         }
         "export" => {
             let fmt = flag_value(args, "--format").unwrap_or_else(|| "json".to_string());
-            let days = flag_value(args, "--days").and_then(|s| s.parse().ok()).unwrap_or(3650);
+            let days = flag_value(args, "--days")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(3650);
             match export_events(
                 &fmt,
                 flag_value(args, "--project").as_deref(),
@@ -545,7 +697,11 @@ fn main() -> ExitCode {
                             eprintln!("[sifony] ERROR: {e}");
                             return ExitCode::FAILURE;
                         }
-                        println!("[sifony] exported {} bytes to {}", bytes.len(), path.display());
+                        println!(
+                            "[sifony] exported {} bytes to {}",
+                            bytes.len(),
+                            path.display()
+                        );
                     } else {
                         let _ = io::stdout().write_all(&bytes);
                         let _ = io::stdout().flush();
@@ -564,12 +720,21 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             };
             let dedup = !has_flag(args, "--no-dedup");
-            match import_events(Path::new(&src), flag_value(args, "--vault").as_deref(), dedup, None, None) {
+            match import_events(
+                Path::new(&src),
+                flag_value(args, "--vault").as_deref(),
+                dedup,
+                None,
+                None,
+            ) {
                 Ok(s) => {
                     if as_json {
                         println!("{}", serde_json::to_string_pretty(&s).unwrap_or_default());
                     } else {
-                        println!("[sifony] imported {} events ({} duplicates skipped).", s.imported, s.skipped);
+                        println!(
+                            "[sifony] imported {} events ({} duplicates skipped).",
+                            s.imported, s.skipped
+                        );
                     }
                     ExitCode::SUCCESS
                 }
@@ -595,7 +760,14 @@ fn main() -> ExitCode {
                     if as_json {
                         println!("{}", serde_json::to_string_pretty(&json!({"matched": count, "deleted": if dry_run { 0 } else { count }, "dry_run": dry_run})).unwrap_or_default());
                     } else {
-                        println!("[sifony] {} {count} events.", if dry_run { "dry-run matched" } else { "deleted" });
+                        println!(
+                            "[sifony] {} {count} events.",
+                            if dry_run {
+                                "dry-run matched"
+                            } else {
+                                "deleted"
+                            }
+                        );
                     }
                     ExitCode::SUCCESS
                 }
