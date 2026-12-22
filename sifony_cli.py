@@ -165,8 +165,8 @@ def collect_status(
     }
 
 
-def _restore_project_file(rel_name: str, dest: Path) -> bool:
-    """Restore a project file from local checkout or GitHub raw."""
+def _restore_project_file(rel_name: str, dest: Path, *, channel: Optional[str] = None) -> bool:
+    """Restore a project file from local checkout or GitHub raw for the active channel."""
     local_src = Path(__file__).resolve().parent / rel_name
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -174,7 +174,8 @@ def _restore_project_file(rel_name: str, dest: Path) -> bool:
             if local_src.resolve() != dest.resolve():
                 shutil.copy2(local_src, dest)
             return True
-        url = f"https://raw.githubusercontent.com/oldtecky/sifony/master/{rel_name}"
+        active_channel = channel or sifony_core.load_config().channel
+        url = f"{channel_raw_base(active_channel)}/{rel_name}"
         with urllib.request.urlopen(url, timeout=15) as resp:
             dest.write_bytes(resp.read())
         return True
@@ -238,6 +239,7 @@ def _repair_installation(base_home: Path) -> list[str]:
             install_dir / "adapters" / "openclaw",
             install_dir / "adapters" / "codex",
             install_dir / "adapters" / "claude-code",
+            install_dir / "adapters" / "antigravity",
         ):
             if adapter_dir.is_dir() and not (adapter_dir / "sifony_core.py").is_file():
                 shutil.copy2(core_dest, adapter_dir / "sifony_core.py")
@@ -276,6 +278,7 @@ def run_doctor(home: Optional[Path] = None, *, fix: bool = False) -> dict[str, A
             install_dir / "adapters" / "openclaw",
             install_dir / "adapters" / "codex",
             install_dir / "adapters" / "claude-code",
+            install_dir / "adapters" / "antigravity",
         )
         if d.is_dir() and not (d / "sifony_core.py").is_file()
     ]
@@ -379,8 +382,29 @@ def build_parser() -> argparse.ArgumentParser:
     recall_parser.add_argument("--last", type=int, default=20, help="Number of recent events to return (default: 20).")
     recall_parser.add_argument("--project", help="Filter by project name substring.")
     recall_parser.add_argument("--host", help="Filter by host (hermes, claude-code, codex, openclaw, vscode).")
+    recall_parser.add_argument("--vault", help="Filter by scoped vault name.")
+    recall_parser.add_argument("--pinned", action="store_true", help="Show durable pinned memories instead of raw events.")
     recall_parser.add_argument("--days", type=int, default=7, help="Number of daily log files to scan (default: 7).")
     recall_parser.add_argument("--json", action="store_true", help="Output recalled events as JSON.")
+
+    pin_parser = subparsers.add_parser("pin", help="Save, list, or remove durable high-signal memories.")
+    pin_parser.add_argument("text", nargs="?", default="", help="Concise decision or fact to pin.")
+    pin_parser.add_argument("--list", action="store_true", dest="list_pins", help="List pinned memories.")
+    pin_parser.add_argument("--rm", dest="rm_id", default="", help="Remove a pinned memory by short ID.")
+    pin_parser.add_argument("--project", default=None, help="Project scope.")
+    pin_parser.add_argument("--vault", default=None, help="Scoped vault name.")
+    pin_parser.add_argument("--tags", default="", help="Comma-separated tags.")
+    pin_parser.add_argument("--last", type=int, default=50, help="Max pinned memories to list.")
+    pin_parser.add_argument("--json", action="store_true", help="Output as JSON.")
+
+    search_parser = subparsers.add_parser("search", help="Search cross-agent memory events by keyword.")
+    search_parser.add_argument("query", help="Case-insensitive substring to search across events.")
+    search_parser.add_argument("--last", type=int, default=20, help="Maximum matches to return (default: 20).")
+    search_parser.add_argument("--project", help="Filter by project name substring.")
+    search_parser.add_argument("--host", help="Filter by host.")
+    search_parser.add_argument("--vault", help="Filter by scoped vault name.")
+    search_parser.add_argument("--days", type=int, default=30, help="Number of daily log files to scan (default: 30).")
+    search_parser.add_argument("--json", action="store_true", help="Output matches as JSON.")
 
     digest_parser = subparsers.add_parser("digest", help="Show a zero-token daily summary of recorded work.")
     digest_parser.add_argument("--date", help="Date in YYYY-MM-DD format (default: today).")
@@ -391,8 +415,52 @@ def build_parser() -> argparse.ArgumentParser:
     rec_parser.add_argument("--tool", required=True, help="Tool or action name.")
     rec_parser.add_argument("--args", default="", help="Target file, command, or JSON arguments.")
     rec_parser.add_argument("--project", default=None, help="Project name override.")
+    rec_parser.add_argument("--vault", default=None, help="Scoped vault name (default: default).")
     rec_parser.add_argument("--status", default="ok", choices=["ok", "err"], help="Execution status.")
     rec_parser.add_argument("--json", action="store_true", help="Output recorded event as JSON.")
+
+    exp_parser = subparsers.add_parser("export", help="Export memory events to portable JSON, JSONL, gzip, or Markdown.")
+    exp_parser.add_argument("--format", choices=["json", "jsonl", "gz", "md", "markdown"], default="json", dest="fmt", help="Export format.")
+    exp_parser.add_argument("--out", help="Output file path (default: stdout).")
+    exp_parser.add_argument("--since", help="Export events on or after YYYY-MM-DD.")
+    exp_parser.add_argument("--project", help="Filter by project name substring.")
+    exp_parser.add_argument("--host", help="Filter by host.")
+    exp_parser.add_argument("--vault", help="Filter by scoped vault name.")
+    exp_parser.add_argument("--days", type=int, default=3650, help="Number of daily log files to scan.")
+
+    imp_parser = subparsers.add_parser("import", help="Import memory events from JSON, JSONL, or .gz bundle (deduped).")
+    imp_parser.add_argument("path", help="Path to JSON, JSONL, or .gz export file.")
+    imp_parser.add_argument("--vault", default=None, help="Override vault for imported events.")
+    imp_parser.add_argument("--no-dedup", action="store_true", help="Disable fingerprint deduplication on import.")
+    imp_parser.add_argument("--json", action="store_true", help="Output import summary as JSON.")
+
+    del_parser = subparsers.add_parser("delete", help="Delete matching memory events from daily logs.")
+    del_parser.add_argument("--before", help="Delete events strictly before YYYY-MM-DD.")
+    del_parser.add_argument("--project", help="Match project name substring.")
+    del_parser.add_argument("--host", help="Match host name.")
+    del_parser.add_argument("--vault", help="Match scoped vault name.")
+    del_parser.add_argument("--contains", help="Match target text substring.")
+    del_parser.add_argument("--dry-run", action="store_true", help="Report count without deleting.")
+    del_parser.add_argument("-y", "--yes", action="store_true", help="Skip confirmation prompt.")
+    del_parser.add_argument("--json", action="store_true", help="Output delete summary as JSON.")
+
+    vault_parser = subparsers.add_parser("vault", help="Manage scoped vault per-host read/write grants.")
+    vault_sub = vault_parser.add_subparsers(dest="vault_cmd")
+    vault_list = vault_sub.add_parser("list", help="List configured vault policies.")
+    vault_list.add_argument("--json", action="store_true", help="Output JSON.")
+    vault_allow = vault_sub.add_parser("allow", help="Grant a host read/write access to a vault.")
+    vault_allow.add_argument("vault_name", help="Vault name (e.g. work, personal, finance).")
+    vault_allow.add_argument("--host", required=True, help="Host name or '*' for all.")
+    vault_allow.add_argument("--mode", choices=["read", "write", "both"], default="both", help="Permission mode.")
+    vault_deny = vault_sub.add_parser("deny", help="Revoke a host's access from a vault.")
+    vault_deny.add_argument("vault_name", help="Vault name.")
+    vault_deny.add_argument("--host", required=True, help="Host name to revoke.")
+    vault_deny.add_argument("--mode", choices=["read", "write", "both"], default="both", help="Permission mode.")
+    vault_reset = vault_sub.add_parser("reset", help="Remove a vault policy entry.")
+    vault_reset.add_argument("vault_name", help="Vault name.")
+
+    mcp_parser = subparsers.add_parser("mcp", help="Run a zero-dependency stdio MCP server for local/IDE agents.")
+    mcp_parser.add_argument("--host", default="mcp", dest="caller_host", help="Caller host name for vault enforcement.")
 
     inst_parser = subparsers.add_parser("install", help="Install or update sifony adapters for one or more hosts.")
     inst_parser.add_argument("--all", action="store_true", dest="install_all", help="Install all detected hosts non-interactively.")
@@ -523,17 +591,20 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
             except Exception:
                 pass
 
-    # Remove sifony PostToolUse hook from Antigravity hooks.json (preserving other hooks)
-    hooks_json = base_home / ".gemini" / "antigravity" / "hooks.json"
-    if hooks_json.is_file():
-        try:
-            hooks_data = json.loads(hooks_json.read_text(encoding="utf-8"))
-            if isinstance(hooks_data, dict) and "sifony" in hooks_data:
-                del hooks_data["sifony"]
-                hooks_json.write_text(json.dumps(hooks_data, indent=2) + "\n", encoding="utf-8")
-                removed.append(f"{hooks_json} (sifony hook)")
-        except Exception:
-            pass
+    # Remove sifony PostToolUse hook from Antigravity hooks.json (global + legacy path)
+    for hooks_json in (
+        base_home / ".gemini" / "config" / "hooks.json",
+        base_home / ".gemini" / "antigravity" / "hooks.json",
+    ):
+        if hooks_json.is_file():
+            try:
+                hooks_data = json.loads(hooks_json.read_text(encoding="utf-8"))
+                if isinstance(hooks_data, dict) and "sifony" in hooks_data:
+                    del hooks_data["sifony"]
+                    hooks_json.write_text(json.dumps(hooks_data, indent=2) + "\n", encoding="utf-8")
+                    removed.append(f"{hooks_json} (sifony hook)")
+            except Exception:
+                pass
 
     for target in (
         base_home / ".local" / "bin" / "sifony",
@@ -653,7 +724,7 @@ def run_update(
                 "updated": False,
             }, indent=2))
         elif update_available:
-            print(f"Update available on {active_channel}: {local_ver} -> {remote_ver} (run: sifony update --{active_channel})")
+            print(f"Update available on {active_channel}: {local_ver} -> {remote_ver} (run: sifony update --channel {active_channel})")
         else:
             print(f"sifony {local_ver} ({active_channel}) is up to date.")
         return 0
@@ -701,6 +772,184 @@ def run_update(
                 tmp_path.unlink()
             except OSError:
                 pass
+
+
+_MCP_TOOLS: tuple[dict[str, Any], ...] = (
+    {
+        "name": "sifony_recall",
+        "description": "Recall recent cross-agent work memory events (zero LLM tokens).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "default": 20},
+                "project": {"type": "string"},
+                "host": {"type": "string"},
+                "vault": {"type": "string"},
+                "days": {"type": "integer", "default": 7},
+            },
+        },
+    },
+    {
+        "name": "sifony_search",
+        "description": "Search cross-agent memory events by keyword.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer", "default": 20},
+                "project": {"type": "string"},
+                "host": {"type": "string"},
+                "vault": {"type": "string"},
+                "days": {"type": "integer", "default": 30},
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "sifony_record",
+        "description": "Record a milestone, decision, or action into Sifony memory.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "host": {"type": "string"},
+                "tool": {"type": "string"},
+                "args": {"type": "string"},
+                "project": {"type": "string"},
+                "vault": {"type": "string"},
+                "status": {"type": "string", "enum": ["ok", "err"], "default": "ok"},
+            },
+            "required": ["tool"],
+        },
+    },
+    {
+        "name": "sifony_digest",
+        "description": "Return a zero-token daily summary (Completed / Pending / Errors).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "YYYY-MM-DD (default: today)"},
+            },
+        },
+    },
+)
+
+
+def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Optional[dict[str, Any]]:
+    """Handle one JSON-RPC 2.0 MCP request dict. Returns None for notifications."""
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") if isinstance(req.get("params"), dict) else {}
+
+    if method == "notifications/initialized" or req_id is None and method and method.startswith("notifications/"):
+        return None
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "sifony", "version": sifony_core.VERSION},
+            },
+        }
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": list(_MCP_TOOLS)}}
+    if method == "tools/call":
+        tool_name = str(params.get("name") or "")
+        arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+        try:
+            if tool_name == "sifony_recall":
+                data: Any = sifony_core.recall_events(
+                    limit=int(arguments.get("limit", 20)),
+                    project=arguments.get("project"),
+                    host=arguments.get("host"),
+                    vault=arguments.get("vault"),
+                    caller_host=caller_host,
+                    days=int(arguments.get("days", 7)),
+                )
+            elif tool_name == "sifony_search":
+                data = sifony_core.search_events(
+                    query=str(arguments.get("query") or ""),
+                    limit=int(arguments.get("limit", 20)),
+                    project=arguments.get("project"),
+                    host=arguments.get("host"),
+                    vault=arguments.get("vault"),
+                    caller_host=caller_host,
+                    days=int(arguments.get("days", 30)),
+                )
+            elif tool_name == "sifony_record":
+                ev = sifony_core.record_event(
+                    host=str(arguments.get("host") or caller_host),
+                    tool_name=str(arguments.get("tool") or ""),
+                    args=arguments.get("args", ""),
+                    project=arguments.get("project"),
+                    vault=arguments.get("vault"),
+                    status=str(arguments.get("status") or "ok"),
+                )
+                data = {"recorded": ev is not None, "event": ev}
+            elif tool_name == "sifony_digest":
+                data = sifony_core.build_digest(date_str=arguments.get("date"))
+            else:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32601, "message": f"Unknown tool: {tool_name}"},
+                }
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {"content": [{"type": "text", "text": json.dumps(data, indent=2)}]},
+            }
+        except Exception as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {"isError": True, "content": [{"type": "text", "text": str(exc)}]},
+            }
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def run_mcp_server(*, caller_host: str = "mcp") -> int:
+    """Run the stdio JSON-RPC 2.0 MCP server loop until EOF."""
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except ValueError:
+            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+            sys.stdout.write(json.dumps(resp) + "\n")
+            sys.stdout.flush()
+            continue
+        if not isinstance(req, dict):
+            continue
+        reply = handle_mcp_request(req, caller_host=caller_host)
+        if reply is not None:
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+    return 0
+
+
+def _print_events(events: list[dict[str, Any]], emit_json: bool) -> None:
+    """Print recalled/searched events in human-readable or JSON format."""
+    if emit_json:
+        print(json.dumps({"count": len(events), "events": events}, indent=2))
+    elif not events:
+        print("No recorded events found.")
+    else:
+        for ev in events:
+            ts = _dt.datetime.fromtimestamp(int(ev.get("t", 0))).strftime("%Y-%m-%d %H:%M:%S")
+            v_tag = f":{ev['v']}" if ev.get("v") else ""
+            suffix = " [err]" if ev.get("s") == "err" else ""
+            print(f"{ts} [{ev.get('h')}/{ev.get('p')}{v_tag}] {ev.get('a')}: {ev.get('x')}{suffix}")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -767,25 +1016,78 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "recall":
+        if args.pinned:
+            pins = sifony_core.list_pinned(project=args.project, vault=args.vault, limit=args.last)
+            if args.json:
+                print(json.dumps({"count": len(pins), "pinned": pins}, indent=2))
+            elif not pins:
+                print("No pinned memories found.")
+            else:
+                for p in pins:
+                    v_tag = f":{p['v']}" if p.get("v") else ""
+                    g_tag = f" #{' #'.join(p['g'])}" if p.get("g") else ""
+                    print(f"[{p.get('id')}] ({p.get('p')}{v_tag}) {p.get('x')}{g_tag}")
+            return 0
         events = sifony_core.recall_events(
             limit=args.last,
             project=args.project,
             host=args.host,
+            vault=args.vault,
             days=args.days,
         )
+        _print_events(events, bool(args.json))
+        return 0
+
+    if args.command == "pin":
+        if args.rm_id:
+            removed = sifony_core.unpin_memory(args.rm_id)
+            if args.json:
+                print(json.dumps({"removed": removed, "id": args.rm_id}, indent=2))
+            else:
+                print(f"[sifony] {'removed' if removed else 'not found'}: {args.rm_id}")
+            return 0 if removed else 1
+        if args.list_pins or not args.text.strip():
+            pins = sifony_core.list_pinned(project=args.project, vault=args.vault, limit=args.last)
+            if args.json:
+                print(json.dumps({"count": len(pins), "pinned": pins}, indent=2))
+            elif not pins:
+                print("No pinned memories found.")
+            else:
+                for p in pins:
+                    v_tag = f":{p['v']}" if p.get("v") else ""
+                    g_tag = f" #{' #'.join(p['g'])}" if p.get("g") else ""
+                    print(f"[{p.get('id')}] ({p.get('p')}{v_tag}) {p.get('x')}{g_tag}")
+            return 0
+        tags = [t.strip() for t in args.tags.split(",") if t.strip()]
+        try:
+            entry = sifony_core.pin_memory(args.text, project=args.project, vault=args.vault, tags=tags)
+        except ValueError as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
         if args.json:
-            print(json.dumps({"count": len(events), "events": events}, indent=2))
-        elif not events:
-            print("No recorded events found.")
+            print(json.dumps(entry, indent=2))
         else:
-            for ev in events:
-                ts = _dt.datetime.fromtimestamp(int(ev.get("t", 0))).strftime("%Y-%m-%d %H:%M:%S")
-                suffix = " [err]" if ev.get("s") == "err" else ""
-                print(f"{ts} [{ev.get('h')}/{ev.get('p')}] {ev.get('a')}: {ev.get('x')}{suffix}")
+            print(f"[sifony] pinned [{entry['id']}]: {entry['x']}")
+        return 0
+
+    if args.command == "search":
+        events = sifony_core.search_events(
+            query=args.query,
+            limit=args.last,
+            project=args.project,
+            host=args.host,
+            vault=args.vault,
+            days=args.days,
+        )
+        _print_events(events, bool(args.json))
         return 0
 
     if args.command == "digest":
-        summary = sifony_core.build_digest(date_str=args.date)
+        try:
+            summary = sifony_core.build_digest(date_str=args.date)
+        except ValueError as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps(summary, indent=2))
         else:
@@ -793,16 +1095,145 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command == "record":
-        event = sifony_core.record_event(
-            host=args.host,
-            tool_name=args.tool,
-            args=args.args,
-            status=args.status,
-            project=args.project,
-        )
+        try:
+            event = sifony_core.record_event(
+                host=args.host,
+                tool_name=args.tool,
+                args=args.args,
+                status=args.status,
+                project=args.project,
+                vault=args.vault,
+            )
+        except ValueError as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
         if args.json:
             print(json.dumps({"recorded": event is not None, "event": event}, indent=2))
         return 0
+
+    if args.command == "export":
+        try:
+            payload = sifony_core.export_events(
+                fmt=args.fmt,
+                project=args.project,
+                host=args.host,
+                vault=args.vault,
+                since=args.since,
+                days=args.days,
+            )
+        except ValueError as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
+        if args.out:
+            out_path = Path(args.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            if isinstance(payload, bytes):
+                out_path.write_bytes(payload)
+            else:
+                out_path.write_text(payload, encoding="utf-8")
+            print(f"[sifony] exported to {out_path}")
+        elif isinstance(payload, bytes):
+            sys.stdout.buffer.write(payload)
+            sys.stdout.buffer.flush()
+        else:
+            sys.stdout.write(payload)
+        return 0
+
+    if args.command == "import":
+        try:
+            summary = sifony_core.import_events(
+                Path(args.path),
+                vault=args.vault,
+                dedup=not args.no_dedup,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(summary, indent=2))
+        else:
+            print(f"[sifony] imported {summary['imported']} events ({summary['skipped']} duplicates skipped).")
+        return 0
+
+    if args.command == "delete":
+        if not any((args.before, args.project, args.host, args.vault, args.contains)):
+            print("[sifony] ERROR: provide at least one filter (--before, --project, --host, --vault, --contains)", file=sys.stderr)
+            return 1
+        try:
+            count = sifony_core.delete_events(
+                before=args.before,
+                project=args.project,
+                host=args.host,
+                vault=args.vault,
+                contains=args.contains,
+                dry_run=True,
+            )
+            if args.dry_run:
+                if args.json:
+                    print(json.dumps({"matched": count, "deleted": 0, "dry_run": True}, indent=2))
+                else:
+                    print(f"[sifony] dry-run: {count} matching events.")
+                return 0
+            if not args.yes and sys.stdin.isatty():
+                reply = input(f"Delete {count} matching events? [y/N] ").strip().lower()
+                if reply not in {"y", "yes"}:
+                    print("[sifony] Delete aborted.")
+                    return 0
+            deleted = sifony_core.delete_events(
+                before=args.before,
+                project=args.project,
+                host=args.host,
+                vault=args.vault,
+                contains=args.contains,
+                dry_run=False,
+            )
+        except ValueError as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps({"matched": count, "deleted": deleted, "dry_run": False}, indent=2))
+        else:
+            print(f"[sifony] deleted {deleted} events.")
+        return 0
+
+    if args.command == "vault":
+        policy = sifony_core.load_vault_policy()
+        if args.vault_cmd in {None, "list"}:
+            if getattr(args, "json", False):
+                print(json.dumps(policy, indent=2))
+            elif not policy:
+                print("No vault policies configured (all hosts can access 'default').")
+            else:
+                for v_name, rules in sorted(policy.items()):
+                    print(f"{v_name}: read={rules.get('read', [])} write={rules.get('write', [])}")
+            return 0
+        try:
+            v_name = sifony_core.normalize_vault(args.vault_name)
+        except ValueError as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
+        if args.vault_cmd == "reset":
+            policy.pop(v_name, None)
+            sifony_core.save_vault_policy(policy)
+            print(f"[sifony] reset vault policy for '{v_name}'.")
+            return 0
+        modes = ("read", "write") if args.mode == "both" else (args.mode,)
+        entry = policy.setdefault(v_name, {"read": [], "write": []})
+        host_norm = args.host.strip().lower()
+        for m in modes:
+            current = [str(h).strip().lower() for h in entry.get(m, [])]
+            if args.vault_cmd == "allow":
+                if host_norm not in current:
+                    current.append(host_norm)
+            elif args.vault_cmd == "deny":
+                current = [h for h in current if h != host_norm]
+            entry[m] = current
+        sifony_core.save_vault_policy(policy)
+        print(f"[sifony] updated '{v_name}': read={entry['read']} write={entry['write']}")
+        return 0
+
+    if args.command == "mcp":
+        return run_mcp_server(caller_host=args.caller_host)
 
     if args.command == "install":
         selected: list[str] = [

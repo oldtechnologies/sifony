@@ -316,7 +316,12 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
     def test_antigravity_hooks_json_merge_and_clean(self) -> None:
         agy_dir = self.sandbox_home / ".gemini" / "antigravity"
         agy_dir.mkdir(parents=True)
-        hooks_json = agy_dir / "hooks.json"
+        legacy_hooks = agy_dir / "hooks.json"
+        legacy_hooks.write_text(json.dumps({"sifony": {"PostToolUse": []}}), encoding="utf-8")
+
+        agy_cfg_dir = self.sandbox_home / ".gemini" / "config"
+        agy_cfg_dir.mkdir(parents=True)
+        hooks_json = agy_cfg_dir / "hooks.json"
         hooks_json.write_text(json.dumps({"user-hook": {"PreToolUse": []}}), encoding="utf-8")
 
         bindir = self.sandbox_home / "bin"
@@ -329,6 +334,7 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         merged = json.loads(hooks_json.read_text(encoding="utf-8"))
         self.assertIn("user-hook", merged)
         self.assertIn("sifony", merged)
+        self.assertFalse(legacy_hooks.exists())
         self.assertTrue((self.sandbox_home / ".sifony" / "adapters" / "antigravity" / "adapter.py").is_file())
 
         clean_res = _run_script(CLEAN_SH, self.sandbox_home, extra_env=env)

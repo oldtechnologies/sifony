@@ -699,18 +699,21 @@ install_antigravity() {
     "Antigravity Agent" \
     "$INSTALL_DIR/adapters/antigravity" \
     "adapters/antigravity/adapter.py" \
-    "PostToolUse hook in ~/.gemini/antigravity/hooks.json" || return 1
+    "PostToolUse hook in ~/.gemini/config/hooks.json" || return 1
 
-  local agy_dir="$HOME/.gemini/antigravity"
-  if [[ -d "$agy_dir" ]]; then
-    local hooks_json="$agy_dir/hooks.json"
-    python3 - "$hooks_json" "$INSTALL_DIR/adapters/antigravity/adapter.py" <<'PYEOF'
+  local agy_config_dir="$HOME/.gemini/config"
+  if [[ -d "$HOME/.gemini/antigravity" || -d "$agy_config_dir" ]]; then
+    mkdir -p "$agy_config_dir"
+    local hooks_json="$agy_config_dir/hooks.json"
+    local legacy_hooks_json="$HOME/.gemini/antigravity/hooks.json"
+    python3 - "$hooks_json" "$legacy_hooks_json" "$INSTALL_DIR/adapters/antigravity/adapter.py" <<'PYEOF'
 import json
 import sys
 from pathlib import Path
 
 hooks_path = Path(sys.argv[1])
-adapter_path = sys.argv[2]
+legacy_path = Path(sys.argv[2])
+adapter_path = sys.argv[3]
 
 data = {}
 if hooks_path.is_file():
@@ -737,6 +740,19 @@ data["sifony"] = {
 }
 
 hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+# Clean up stale hook entry from legacy ~/.gemini/antigravity/hooks.json.
+if legacy_path.is_file():
+    try:
+        legacy_data = json.loads(legacy_path.read_text(encoding="utf-8"))
+        if isinstance(legacy_data, dict) and "sifony" in legacy_data:
+            del legacy_data["sifony"]
+            if legacy_data:
+                legacy_path.write_text(json.dumps(legacy_data, indent=2) + "\n", encoding="utf-8")
+            else:
+                legacy_path.unlink()
+    except Exception:
+        pass
 PYEOF
     log "registered PostToolUse hook in $hooks_json"
   fi

@@ -9,6 +9,8 @@ VSCode/Antigravity.
 from __future__ import annotations
 
 import datetime as _dt
+import gzip as _gzip
+import hashlib as _hashlib
 import json
 import logging
 import os
@@ -65,8 +67,8 @@ _SAFE_TERMINAL_PREFIXES: frozenset[str] = frozenset({
 # Read-only tool names across supported AI harnesses.
 _READ_ONLY_TOOLS: frozenset[str] = frozenset({
     "read", "read_file", "view_file", "view_file_outline", "view_code_item",
-    "list_dir", "find_by_name", "grep_search", "ripgrep", "glob", "ls", "cat",
-    "search_web", "web_search", "read_resource", "list_resources", "get_file",
+    "list_dir", "find_by_name", "grep_search", "search_files", "ripgrep", "glob",
+    "ls", "cat", "search_web", "web_search", "read_resource", "list_resources", "get_file",
 })
 
 # Terminal/shell tool names whose command argument should be checked for read-only noise.
@@ -74,11 +76,42 @@ _TERMINAL_TOOLS: frozenset[str] = frozenset({
     "terminal", "bash", "shell", "run_command", "exec", "execute_command",
 })
 
+# Shell operators indicating chained, piped, redirected, or substituted commands.
+_SHELL_CONTROL_RE: re.Pattern[str] = re.compile(r"(&&|\|\||[;|><`\n]|\$\()")
+
+# Valid ISO date format for daily log files and digest lookups.
+_DATE_STR_RE: re.Pattern[str] = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+# Default vault name used when no explicit vault is provided.
+DEFAULT_VAULT: str = "default"
+
+# Valid vault name pattern (alphanumeric, hyphen, underscore, max 32 chars).
+_VAULT_NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+
 # Patterns for redacting common credentials before persisting command/arg targets.
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{8,}"), r"\1[REDACTED]"),
-    (re.compile(r"\b(sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{20,})\b"), "[REDACTED]"),
-    (re.compile(r"(?i)\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD)\s*=\s*)([^\s\"']+|\"[^\"]*\"|'[^']*')"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{4,}"), r"\1[REDACTED]"),
+    (re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)"), r"\1[REDACTED]\3"),
+    (
+        re.compile(
+            r"\b("
+            r"sk-[A-Za-z0-9_\-]{12,}"
+            r"|ghp_[A-Za-z0-9]{20,}"
+            r"|gho_[A-Za-z0-9]{20,}"
+            r"|github_pat_[A-Za-z0-9_]{20,}"
+            r"|AIza[0-9A-Za-z\-_]{20,}"
+            r"|xox[abpr]-[A-Za-z0-9\-]{10,}"
+            r"|AKIA[0-9A-Z]{16}"
+            r")\b"
+        ),
+        "[REDACTED]",
+    ),
+    (
+        re.compile(
+            r"(?i)\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PAT)\s*=\s*)([^\s\"']+|\"[^\"]*\"|'[^']*')"
+        ),
+        r"\1[REDACTED]",
+    ),
 )
 
 
@@ -220,18 +253,85 @@ def load_config(home: Optional[Path] = None) -> SifonyConfig:
     )
 
 
+def _validate_obsidian_folder(folder: str) -> str:
+    """Validate Obsidian subfolder name to prevent path traversal outside the vault."""
+    cleaned = (folder or "Sifony").strip() or "Sifony"
+    p = Path(cleaned)
+    if p.is_absolute() or ".." in p.parts:
+        raise ValueError(f"Invalid obsidian_folder '{folder}'; must be a relative subfolder inside the vault")
+    return cleaned
+
+
+def validate_date_str(date_str: str) -> str:
+    """Validate a ``YYYY-MM-DD`` calendar date string to prevent path traversal.
+
+    @param date_str: Candidate date string.
+    @return: Validated date string.
+    @throws ValueError: If format or calendar date is invalid.
+    """
+    cleaned = str(date_str).strip()
+    if not _DATE_STR_RE.match(cleaned):
+        raise ValueError(f"Invalid date '{date_str}'; expected YYYY-MM-DD")
+    _dt.date.fromisoformat(cleaned)
+    return cleaned
+
+
+def normalize_vault(vault: Optional[str]) -> str:
+    """Normalize and validate a vault identifier.
+
+    @param vault: Raw vault name (defaults to ``default``).
+    @return: Lowercase validated vault name.
+    @throws ValueError: If vault name contains invalid characters.
+    """
+    if vault is None or not str(vault).strip():
+        return DEFAULT_VAULT
+    cleaned = str(vault).strip().lower()
+    if not _VAULT_NAME_RE.match(cleaned):
+        raise ValueError(f"Invalid vault name '{vault}'; use [a-z0-9][a-z0-9_-]{{0,31}}")
+    return cleaned
+
+
+def redact_secrets(text: str) -> str:
+    """Mask known API keys, tokens, and credential assignments in free text.
+
+    @param text: Input string.
+    @return: Redacted string.
+    """
+    result = text
+    for pattern, repl in _SECRET_PATTERNS:
+        result = pattern.sub(repl, result)
+    return result
+
+
+def infer_status(result: Any) -> str:
+    """Infer ``ok`` or ``err`` status from a host tool result payload.
+
+    @param result: Raw tool output returned by a host harness.
+    @return: ``err`` when error flags or non-zero exit codes are present, else ``ok``.
+    """
+    if isinstance(result, dict):
+        if result.get("error") or result.get("is_error"):
+            return "err"
+        for code_key in ("returncode", "exit_code"):
+            code = result.get(code_key)
+            if isinstance(code, int) and not isinstance(code, bool) and code != 0:
+                return "err"
+    return "ok"
+
+
 def save_config(config: SifonyConfig, home: Optional[Path] = None) -> Path:
     """Atomically persist ``SifonyConfig`` to ``~/.sifony/config.json``.
 
     @param config: Configuration object to write.
     @param home: Optional explicit home directory override.
     @return: Path to the written configuration file.
-    @throws ValueError: If ``config.sink`` is not one of ``VALID_SINKS``.
+    @throws ValueError: If ``config.sink``, ``config.channel``, or ``config.obsidian_folder`` is invalid.
     """
     if config.sink not in VALID_SINKS:
         raise ValueError(f"Invalid sink '{config.sink}'; expected one of {sorted(VALID_SINKS)}")
     if config.channel not in VALID_CHANNELS:
         raise ValueError(f"Invalid channel '{config.channel}'; expected one of {sorted(VALID_CHANNELS)}")
+    obsidian_folder = _validate_obsidian_folder(config.obsidian_folder)
 
     cfg_file = config_path(home)
     cfg_file.parent.mkdir(parents=True, exist_ok=True)
@@ -239,7 +339,7 @@ def save_config(config: SifonyConfig, home: Optional[Path] = None) -> Path:
         "sink": config.sink,
         "log_dir": config.log_dir or str(default_log_dir(home)),
         "obsidian_vault": config.obsidian_vault,
-        "obsidian_folder": config.obsidian_folder or "Sifony",
+        "obsidian_folder": obsidian_folder,
         "ignore_reads": bool(config.ignore_reads),
         "max_target_len": int(config.max_target_len),
         "channel": config.channel,
@@ -253,16 +353,20 @@ def save_config(config: SifonyConfig, home: Optional[Path] = None) -> Path:
 
 
 def is_safe_terminal(cmd: str) -> bool:
-    """Determine whether a shell command is a known read-only operation.
+    """Determine whether a single shell command is a known read-only operation.
+
+    Commands containing chaining, piping, redirection, or command substitution
+    are always treated as non-read-only so side effects are never dropped.
 
     @param cmd: Raw shell command string.
-    @return: True if the command head or two-token prefix is in the allowlist.
+    @return: True if the command is a simple allowlisted read-only call.
     """
     if not isinstance(cmd, str):
         return False
-    parts = cmd.strip().split()
-    if not parts:
+    stripped = cmd.strip()
+    if not stripped or _SHELL_CONTROL_RE.search(stripped):
         return False
+    parts = stripped.split()
     head = Path(parts[0]).name
     first_two = f"{head} {parts[1]}" if len(parts) > 1 else head
     return head in _SAFE_TERMINAL_HEADS or first_two in _SAFE_TERMINAL_PREFIXES
@@ -299,9 +403,7 @@ def _extract_target(tool_name: str, args: Any, max_len: int) -> str:
     elif args is not None:
         text = str(args)
 
-    collapsed = " ".join(text.split())
-    for pattern, repl in _SECRET_PATTERNS:
-        collapsed = pattern.sub(repl, collapsed)
+    collapsed = redact_secrets(" ".join(text.split()))
     if len(collapsed) > max_len:
         return collapsed[: max_len - 1] + "…"
     return collapsed
@@ -331,6 +433,7 @@ def build_event(
     *,
     status: str = "ok",
     project: Optional[str] = None,
+    vault: Optional[str] = None,
     timestamp: Optional[int] = None,
     max_target_len: int = DEFAULT_MAX_TARGET_LEN,
 ) -> dict[str, Any]:
@@ -338,13 +441,14 @@ def build_event(
 
     Keys are intentionally short to minimize disk footprint per event:
     ``t`` (unix seconds), ``h`` (host), ``p`` (project), ``a`` (action/tool),
-    ``x`` (target), ``s`` (status).
+    ``x`` (target), ``s`` (status), and optional ``v`` (vault when non-default).
 
     @param host: AI host name (e.g. ``hermes``, ``claude-code``, ``vscode``).
     @param tool_name: Invoked tool or action name.
     @param args: Tool arguments or target path/command.
     @param status: Execution status (``ok`` or ``err``).
     @param project: Optional project name (defaults to current directory name).
+    @param vault: Optional scoped vault name (omitted when ``default``).
     @param timestamp: Optional Unix epoch seconds override.
     @param max_target_len: Maximum character length for target text.
     @return: Compact event dictionary ready for JSONL serialization.
@@ -354,8 +458,9 @@ def build_event(
     norm_action = (tool_name or "unknown").strip()[:48]
     norm_status = "err" if str(status).strip().lower() in {"err", "error", "fail", "failed"} else "ok"
     target = _extract_target(norm_action, args, max_target_len)
+    norm_vault = normalize_vault(vault)
 
-    return {
+    event: dict[str, Any] = {
         "t": int(timestamp if timestamp is not None else time.time()),
         "h": norm_host,
         "p": proj,
@@ -363,6 +468,69 @@ def build_event(
         "x": target,
         "s": norm_status,
     }
+    if norm_vault != DEFAULT_VAULT:
+        event["v"] = norm_vault
+    return event
+
+
+def vault_policy_path(home: Optional[Path] = None) -> Path:
+    """Return the path to ``~/.sifony/vaults.json``."""
+    return default_install_dir(home) / "vaults.json"
+
+
+def load_vault_policy(home: Optional[Path] = None) -> dict[str, dict[str, list[str]]]:
+    """Load scoped vault per-host permission grants.
+
+    Schema: ``{"<vault>": {"read": ["*"], "write": ["hermes"]}}``.
+    Returns empty dict when no policy file exists (open local default).
+    """
+    policy_file = vault_policy_path(home)
+    if not policy_file.is_file():
+        return {}
+    try:
+        raw = json.loads(policy_file.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except Exception as exc:
+        logger.debug("Failed to read vault policy %s: %s", policy_file, exc)
+        return {}
+
+
+def save_vault_policy(policy: dict[str, dict[str, list[str]]], home: Optional[Path] = None) -> Path:
+    """Atomically persist ``~/.sifony/vaults.json``."""
+    policy_file = vault_policy_path(home)
+    policy_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp_file = policy_file.with_name(f".vaults.{os.getpid()}.{threading.get_ident()}.tmp")
+    with _write_lock:
+        tmp_file.write_text(json.dumps(policy, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp_file, policy_file)
+    return policy_file
+
+
+def can_access_vault(
+    host: Optional[str],
+    vault: str,
+    mode: str,
+    *,
+    home: Optional[Path] = None,
+) -> bool:
+    """Check whether ``host`` is allowed to ``read`` or ``write`` ``vault``.
+
+    When ``vaults.json`` has no entry for ``vault``, access is allowed (zero-friction
+    default). Explicit entries are default-deny unless ``host`` or ``*`` is listed.
+    """
+    policy = load_vault_policy(home)
+    rule = policy.get(vault)
+    if not isinstance(rule, dict):
+        return True
+    allowed = rule.get(mode)
+    if not isinstance(allowed, list):
+        return False
+    norm_allowed = {str(h).strip().lower() for h in allowed}
+    if "*" in norm_allowed:
+        return True
+    if not host:
+        return False
+    return host.strip().lower() in norm_allowed
 
 
 def _lock_file(fh: Any) -> None:
@@ -463,26 +631,33 @@ def record_event(
     *,
     status: str = "ok",
     project: Optional[str] = None,
+    vault: Optional[str] = None,
     home: Optional[Path] = None,
     config: Optional[SifonyConfig] = None,
 ) -> Optional[dict[str, Any]]:
     """Record a cross-agent work event to configured sinks with zero token cost.
 
-    Filters read-only noise when ``config.ignore_reads`` is enabled and always
-    fails open so agent tool execution is never interrupted.
+    Filters read-only noise when ``config.ignore_reads`` is enabled, enforces
+    scoped vault write grants when ``vaults.json`` configures the vault, and
+    always fails open so agent tool execution is never interrupted.
 
     @param host: Host identifier (e.g. ``hermes``, ``claude-code``, ``codex``).
     @param tool_name: Tool or action name.
     @param args: Tool arguments payload.
     @param status: Execution status (``ok`` or ``err``).
     @param project: Optional project name override.
+    @param vault: Optional scoped vault name (defaults to ``default``).
     @param home: Optional home directory override.
     @param config: Optional pre-loaded ``SifonyConfig`` instance.
-    @return: The recorded event dict, or None if filtered/skipped.
+    @return: The recorded event dict, or None if filtered/skipped/denied.
     """
     try:
         cfg = config or load_config(home=home)
         if cfg.ignore_reads and is_read_only_event(tool_name, args):
+            return None
+
+        norm_vault = normalize_vault(vault)
+        if not can_access_vault(host, norm_vault, "write", home=home):
             return None
 
         event = build_event(
@@ -491,6 +666,7 @@ def record_event(
             args=args,
             status=status,
             project=project,
+            vault=norm_vault,
             max_target_len=cfg.max_target_len,
         )
 
@@ -536,6 +712,9 @@ def recall_events(
     *,
     project: Optional[str] = None,
     host: Optional[str] = None,
+    query: Optional[str] = None,
+    vault: Optional[str] = None,
+    caller_host: Optional[str] = None,
     days: int = 7,
     home: Optional[Path] = None,
     log_dir: Optional[Path] = None,
@@ -543,11 +722,15 @@ def recall_events(
     """Recall the most recent cross-agent memory events using O(k) tail reads.
 
     Reads daily ``YYYY-MM-DD.jsonl`` files from newest to oldest without loading
-    entire log files into memory.
+    entire log files into memory. Enforces vault read grants when ``caller_host``
+    is provided and ``vaults.json`` restricts a vault.
 
     @param limit: Maximum number of events to return (clamped to >= 1).
     @param project: Optional case-insensitive project name filter.
     @param host: Optional case-insensitive host name filter.
+    @param query: Optional case-insensitive substring match across action, target, project, host.
+    @param vault: Optional scoped vault filter.
+    @param caller_host: Optional requesting host used for vault read-grant enforcement.
     @param days: Maximum number of recent daily log files to scan.
     @param home: Optional home directory override.
     @param log_dir: Optional explicit log directory override.
@@ -568,6 +751,9 @@ def recall_events(
 
     proj_filter = project.strip().lower() if project else None
     host_filter = host.strip().lower() if host else None
+    query_filter = query.strip().lower() if query else None
+    vault_filter = normalize_vault(vault) if vault else None
+    policy = load_vault_policy(home) if caller_host else {}
     results: list[dict[str, Any]] = []
 
     for file_path in log_files:
@@ -579,10 +765,22 @@ def recall_events(
                     continue
                 if not isinstance(item, dict):
                     continue
+                ev_vault = str(item.get("v") or DEFAULT_VAULT).strip().lower()
+                if vault_filter and ev_vault != vault_filter:
+                    continue
+                if caller_host and ev_vault in policy:
+                    if not can_access_vault(caller_host, ev_vault, "read", home=home):
+                        continue
                 if host_filter and str(item.get("h", "")).lower() != host_filter:
                     continue
                 if proj_filter and proj_filter not in str(item.get("p", "")).lower():
                     continue
+                if query_filter:
+                    haystack = " ".join(
+                        str(item.get(k, "")) for k in ("h", "p", "a", "x", "v")
+                    ).lower()
+                    if query_filter not in haystack:
+                        continue
                 results.append(item)
                 if len(results) >= target_limit:
                     return results
@@ -590,6 +788,365 @@ def recall_events(
             logger.debug("recall_events skipped %s: %s", file_path, exc)
 
     return results
+
+
+def search_events(
+    query: str,
+    *,
+    limit: int = 20,
+    project: Optional[str] = None,
+    host: Optional[str] = None,
+    vault: Optional[str] = None,
+    caller_host: Optional[str] = None,
+    days: int = 30,
+    home: Optional[Path] = None,
+    log_dir: Optional[Path] = None,
+) -> list[dict[str, Any]]:
+    """Search recorded events by case-insensitive substring across memory fields."""
+    return recall_events(
+        limit=limit,
+        project=project,
+        host=host,
+        query=query,
+        vault=vault,
+        caller_host=caller_host,
+        days=days,
+        home=home,
+        log_dir=log_dir,
+    )
+
+
+def event_fingerprint(event: dict[str, Any]) -> str:
+    """Return a deterministic 12-char SHA-256 fingerprint for idempotent dedup."""
+    canonical = "|".join(
+        str(event.get(k, "")) for k in ("t", "h", "p", "a", "x", "s", "v")
+    )
+    return _hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
+
+
+def pinned_path(home: Optional[Path] = None) -> Path:
+    """Return path to ``~/.sifony/pinned.jsonl`` for durable high-signal notes."""
+    return default_install_dir(home) / "pinned.jsonl"
+
+
+def pin_memory(
+    text: str,
+    *,
+    project: Optional[str] = None,
+    vault: Optional[str] = None,
+    tags: Optional[list[str]] = None,
+    home: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Save a durable, high-signal decision/fact into ``pinned.jsonl``."""
+    cleaned = redact_secrets(" ".join(str(text).split()))
+    if not cleaned:
+        raise ValueError("Pinned memory text cannot be empty")
+    proj = (project or Path.cwd().name or "default").strip()[:64]
+    norm_vault = normalize_vault(vault)
+    ts = int(time.time())
+    norm_tags = [t.strip().lower()[:24] for t in (tags or []) if t.strip()][:8]
+    raw_id = _hashlib.sha256(f"{ts}|{proj}|{norm_vault}|{cleaned}".encode("utf-8")).hexdigest()[:8]
+    entry: dict[str, Any] = {
+        "id": raw_id,
+        "t": ts,
+        "p": proj,
+        "x": cleaned[:512],
+    }
+    if norm_vault != DEFAULT_VAULT:
+        entry["v"] = norm_vault
+    if norm_tags:
+        entry["g"] = norm_tags
+    _append_lines_locked(pinned_path(home), [json.dumps(entry, separators=(",", ":"), ensure_ascii=False)])
+    return entry
+
+
+def list_pinned(
+    *,
+    project: Optional[str] = None,
+    vault: Optional[str] = None,
+    limit: int = 50,
+    home: Optional[Path] = None,
+) -> list[dict[str, Any]]:
+    """Return pinned memories ordered newest-first."""
+    p_file = pinned_path(home)
+    if not p_file.is_file():
+        return []
+    proj_filter = project.strip().lower() if project else None
+    vault_filter = normalize_vault(vault) if vault else None
+    items: list[dict[str, Any]] = []
+    for line in _iter_lines_reverse(p_file):
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        ev_vault = str(ev.get("v") or DEFAULT_VAULT).lower()
+        if vault_filter and ev_vault != vault_filter:
+            continue
+        if proj_filter and proj_filter not in str(ev.get("p", "")).lower():
+            continue
+        items.append(ev)
+        if len(items) >= max(1, int(limit)):
+            break
+    return items
+
+
+def unpin_memory(pin_id: str, *, home: Optional[Path] = None) -> bool:
+    """Remove a pinned memory by its short ID. Returns True if removed."""
+    target_id = str(pin_id).strip().lower()
+    p_file = pinned_path(home)
+    if not target_id or not p_file.is_file():
+        return False
+    kept: list[str] = []
+    removed = False
+    with _write_lock:
+        for raw in p_file.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                kept.append(line)
+                continue
+            if isinstance(ev, dict) and str(ev.get("id", "")).lower() == target_id:
+                removed = True
+            else:
+                kept.append(line)
+        if removed:
+            tmp = p_file.with_name(f".pinned.{os.getpid()}.tmp")
+            tmp.write_text(("\n".join(kept) + "\n") if kept else "", encoding="utf-8")
+            os.replace(tmp, p_file)
+    return removed
+
+
+def export_events(
+    fmt: str = "json",
+    *,
+    project: Optional[str] = None,
+    host: Optional[str] = None,
+    vault: Optional[str] = None,
+    since: Optional[str] = None,
+    days: int = 3650,
+    limit: int = 100000,
+    home: Optional[Path] = None,
+    log_dir: Optional[Path] = None,
+) -> str | bytes:
+    """Export matching events to portable JSON, JSONL, gzipped JSONL, or Markdown."""
+    norm_fmt = fmt.strip().lower()
+    if norm_fmt not in {"json", "jsonl", "gz", "md", "markdown"}:
+        raise ValueError(f"Invalid export format '{fmt}'; expected 'json', 'jsonl', 'gz', or 'md'")
+    since_date = validate_date_str(since) if since else None
+    since_ts = int(_dt.datetime.fromisoformat(since_date).timestamp()) if since_date else None
+
+    events = list(reversed(recall_events(
+        limit=limit,
+        project=project,
+        host=host,
+        vault=vault,
+        days=days,
+        home=home,
+        log_dir=log_dir,
+    )))
+    if since_ts is not None:
+        events = [ev for ev in events if int(ev.get("t", 0)) >= since_ts]
+
+    if norm_fmt == "json":
+        return json.dumps(events, indent=2, ensure_ascii=False) + "\n"
+    if norm_fmt == "jsonl":
+        return "".join(json.dumps(ev, separators=(",", ":"), ensure_ascii=False) + "\n" for ev in events)
+    if norm_fmt == "gz":
+        raw_jsonl = "".join(json.dumps(ev, separators=(",", ":"), ensure_ascii=False) + "\n" for ev in events)
+        return _gzip.compress(raw_jsonl.encode("utf-8"), compresslevel=9)
+
+    lines = ["# Sifony Memory Export", ""]
+    current_date = ""
+    for ev in events:
+        ts = int(ev.get("t", 0))
+        d_str = _date_for_ts(ts)
+        t_str = _time_for_ts(ts)
+        if d_str != current_date:
+            current_date = d_str
+            lines.append(f"## {d_str}")
+        v_tag = f":{ev['v']}" if ev.get("v") else ""
+        err_tag = " [err]" if ev.get("s") == "err" else ""
+        target = ev.get("x") or ""
+        detail = f": `{target}`" if target else ""
+        lines.append(f"- {t_str} [{ev.get('h')}/{ev.get('p')}{v_tag}] **{ev.get('a')}**{detail}{err_tag}")
+    return "\n".join(lines) + "\n"
+
+
+def _load_existing_fingerprints(log_dir: Path) -> set[str]:
+    """Collect fingerprints of existing events in ``log_dir`` for deduped imports."""
+    seen: set[str] = set()
+    if not log_dir.is_dir():
+        return seen
+    for f_path in log_dir.glob("*.jsonl"):
+        if not f_path.is_file():
+            continue
+        try:
+            with open(f_path, "r", encoding="utf-8", errors="replace") as fh:
+                for raw in fh:
+                    line = raw.strip()
+                    if not line:
+                        continue
+                    try:
+                        ev = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(ev, dict):
+                        seen.add(event_fingerprint(ev))
+        except OSError:
+            continue
+    return seen
+
+
+def import_events(
+    src_path: Path,
+    *,
+    vault: Optional[str] = None,
+    dedup: bool = True,
+    home: Optional[Path] = None,
+    log_dir: Optional[Path] = None,
+) -> dict[str, int]:
+    """Import events from JSON, JSONL, or ``.gz`` bundle with secret redaction & dedup.
+
+    @return: Summary dict ``{"imported": N, "skipped": M}``.
+    """
+    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+    src = Path(src_path)
+    raw_bytes = src.read_bytes()
+    if src.suffix.lower() == ".gz" or raw_bytes[:2] == b"\x1f\x8b":
+        raw_text = _gzip.decompress(raw_bytes).decode("utf-8", errors="replace")
+    else:
+        raw_text = raw_bytes.decode("utf-8", errors="replace")
+    stripped = raw_text.strip()
+    if not stripped:
+        return {"imported": 0, "skipped": 0}
+
+    records: list[Any]
+    if stripped.startswith("["):
+        parsed = json.loads(stripped)
+        records = parsed if isinstance(parsed, list) else []
+    else:
+        records = []
+        for line in stripped.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                records.append(json.loads(line))
+            except ValueError:
+                continue
+
+    seen = _load_existing_fingerprints(resolved_log_dir) if dedup else set()
+    imported = 0
+    skipped = 0
+    for item in records:
+        if not isinstance(item, dict):
+            continue
+        event = build_event(
+            host=str(item.get("h") or "import"),
+            tool_name=str(item.get("a") or "note"),
+            args=item.get("x", ""),
+            status=str(item.get("s") or "ok"),
+            project=str(item.get("p") or "default"),
+            vault=vault or item.get("v"),
+            timestamp=int(item["t"]) if isinstance(item.get("t"), (int, float)) else None,
+        )
+        fp = event_fingerprint(event)
+        if dedup and fp in seen:
+            skipped += 1
+            continue
+        if append_jsonl(event, resolved_log_dir):
+            seen.add(fp)
+            imported += 1
+    return {"imported": imported, "skipped": skipped}
+
+
+def delete_events(
+    *,
+    before: Optional[str] = None,
+    project: Optional[str] = None,
+    host: Optional[str] = None,
+    vault: Optional[str] = None,
+    contains: Optional[str] = None,
+    dry_run: bool = False,
+    home: Optional[Path] = None,
+    log_dir: Optional[Path] = None,
+) -> int:
+    """Delete events matching all supplied filters across daily JSONL logs.
+
+    At least one filter is required to avoid accidental full-history wipes.
+    """
+    if not any((before, project, host, vault, contains)):
+        raise ValueError("Provide at least one filter (before, project, host, vault, or contains)")
+
+    before_date = validate_date_str(before) if before else None
+    proj_filter = project.strip().lower() if project else None
+    host_filter = host.strip().lower() if host else None
+    vault_filter = normalize_vault(vault) if vault else None
+    text_filter = contains.strip().lower() if contains else None
+
+    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+    if not resolved_log_dir.is_dir():
+        return 0
+
+    removed = 0
+    for file_path in sorted(resolved_log_dir.glob("*.jsonl")):
+        if not file_path.is_file():
+            continue
+        file_date = file_path.stem
+        if before_date and not _DATE_STR_RE.match(file_date):
+            continue
+        if before_date and file_date >= before_date and not any((proj_filter, host_filter, vault_filter, text_filter)):
+            continue
+
+        lines_out: list[str] = []
+        file_removed = 0
+        with open(file_path, "r", encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    lines_out.append(line)
+                    continue
+                if not isinstance(item, dict):
+                    lines_out.append(line)
+                    continue
+
+                match = True
+                if before_date and file_date >= before_date:
+                    match = False
+                if match and host_filter and str(item.get("h", "")).lower() != host_filter:
+                    match = False
+                if match and proj_filter and proj_filter not in str(item.get("p", "")).lower():
+                    match = False
+                if match and vault_filter and str(item.get("v") or DEFAULT_VAULT).lower() != vault_filter:
+                    match = False
+                if match and text_filter and text_filter not in str(item.get("x", "")).lower():
+                    match = False
+
+                if match:
+                    file_removed += 1
+                else:
+                    lines_out.append(line)
+
+        removed += file_removed
+        if file_removed and not dry_run:
+            with _write_lock:
+                if lines_out:
+                    tmp = file_path.with_name(f".{file_path.name}.{os.getpid()}.tmp")
+                    tmp.write_text("\n".join(lines_out) + "\n", encoding="utf-8")
+                    os.replace(tmp, file_path)
+                else:
+                    file_path.unlink(missing_ok=True)
+
+    return removed
 
 
 # Tool/action names treated as explicit pending/todo items in daily digests.
@@ -628,7 +1185,7 @@ def build_digest(
     @param log_dir: Optional explicit log directory override.
     @return: Aggregated counts and deduplicated Completed/Pending/Errors items.
     """
-    target_date = date_str or _dt.date.today().strftime("%Y-%m-%d")
+    target_date = validate_date_str(date_str) if date_str else _dt.date.today().strftime("%Y-%m-%d")
     resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
     log_file = resolved_log_dir / f"{target_date}.jsonl"
 
@@ -717,11 +1274,3 @@ def format_digest(summary: dict[str, Any]) -> str:
                 suffix = f" ({item['count']}x)" if item.get("count", 1) > 1 else ""
                 lines.append(f"  - [{item['project']}] {item['action']}: {item['target']}{suffix}")
     return "\n".join(lines)
-
-
-def api_key() -> Optional[str]:
-    """Return an optional API key from environment variables, if configured.
-
-    @return: Non-empty API key string, or None when unconfigured.
-    """
-    return os.environ.get("SIFONY_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or None

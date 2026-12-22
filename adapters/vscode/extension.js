@@ -62,6 +62,28 @@ function loadSifonyConfig() {
   }
 }
 
+/** Patterns for redacting credentials before persisting paths or targets. */
+const SECRET_PATTERNS = [
+  [/(bearer\s+)[A-Za-z0-9._-]{4,}/gi, '$1[REDACTED]'],
+  [/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)([^@\s/]+)(@)/g, '$1[REDACTED]$3'],
+  [/\b(sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[REDACTED]'],
+  [/\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PAT)\s*=\s*)([^\s"']+|"[^"]*"|'[^']*')/gi, '$1[REDACTED]'],
+];
+
+/**
+ * Redact known secret patterns from a target string.
+ *
+ * @param {string} text - Raw target string.
+ * @returns {string} Redacted string.
+ */
+function redactSecrets(text) {
+  let out = String(text || '');
+  for (const [pattern, repl] of SECRET_PATTERNS) {
+    out = out.replace(pattern, repl);
+  }
+  return out;
+}
+
 /**
  * Append a line to a file, prepending a header if the file is new or empty.
  *
@@ -110,9 +132,10 @@ function recordSaveEvent(doc) {
     const workspaceFolder = vscode.workspace.getWorkspaceFolder(doc.uri);
     const project = String(workspaceFolder ? workspaceFolder.name : path.basename(path.dirname(filePath)) || 'default').slice(0, 64);
     const rawTarget = workspaceFolder ? path.relative(workspaceFolder.uri.fsPath, filePath) : filePath;
-    const target = rawTarget.length > cfg.maxTargetLen
-      ? rawTarget.slice(0, cfg.maxTargetLen - 1) + '…'
-      : rawTarget;
+    const redactedTarget = redactSecrets(rawTarget);
+    const target = redactedTarget.length > cfg.maxTargetLen
+      ? redactedTarget.slice(0, cfg.maxTargetLen - 1) + '…'
+      : redactedTarget;
 
     const now = new Date(nowMs);
     const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -171,4 +194,6 @@ function deactivate() {
 module.exports = {
   activate,
   deactivate,
+  redactSecrets,
+  recordSaveEvent,
 };

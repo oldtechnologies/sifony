@@ -99,6 +99,12 @@ def main() -> int:
                 post_tool_use(tool_name, args, status=status, project=project)
     except Exception:
         pass
+    try:
+        # Antigravity PostToolUse parses stdout strictly as protojson.
+        sys.stdout.write("{}\n")
+        sys.stdout.flush()
+    except Exception:
+        pass
     return 0
 
 

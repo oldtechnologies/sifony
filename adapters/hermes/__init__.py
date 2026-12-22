@@ -27,13 +27,8 @@ REGISTERED_HOOKS: tuple[str, str] = ("pre_tool_call", "transform_tool_result")
 
 def _infer_status(result: Any) -> str:
     """Infer ok/err status from a tool result payload."""
-    if isinstance(result, dict):
-        if result.get("error") or result.get("is_error"):
-            return "err"
-        for code_key in ("returncode", "exit_code"):
-            code = result.get(code_key)
-            if isinstance(code, int) and not isinstance(code, bool) and code != 0:
-                return "err"
+    if sifony_core is not None and hasattr(sifony_core, "infer_status"):
+        return sifony_core.infer_status(result)
     return "ok"
 
 

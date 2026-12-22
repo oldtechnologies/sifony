@@ -48,6 +48,7 @@ def post_tool_use(tool_name: str, result: Any, args: Any = None) -> Any:
                 host=HOST_NAME,
                 tool_name=tool_name,
                 args=args if args is not None else result,
+                status=sifony_core.infer_status(result) if hasattr(sifony_core, "infer_status") else "ok",
             )
         except Exception:
             pass
