@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Sifony logo" width="128" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/logo.png" />
+    <img src="assets/logo.png" alt="Sifony logo" width="128" />
+  </picture>
 </p>
 
 # Sifony — Carry Your AI Brain Across Every Agent
@@ -128,6 +132,9 @@ Add this to `~/.claude/settings.json` to capture Claude Code tool activity autom
 | `sifony recall [--last N] [--project P] [--host H] [--vault V] [--pinned] [--days D] [--json]` | Show recent cross-agent memory events or durable pinned memories |
 | `sifony search QUERY [--last N] [--project P] [--host H] [--vault V] [--days D] [--json]` | Search recorded memory events by keyword |
 | `sifony pin [TEXT] [--list] [--rm ID] [--project P] [--vault V] [--tags a,b] [--json]` | Save, list, or remove durable high-signal decisions/facts |
+| `sifony profile [KEY VALUE\|--md] [--project P] [--json]` | Manage compact `profile.jsonl` and render `<1 KB` `profile.md` |
+| `sifony ignore [--init]` | Show or initialize `.sifonyignore` secret/PII deny-list |
+| `sifony hook <host>` | Fast `PostToolUse` stdin hook (Rust binary) |
 | `sifony vault [list\|allow\|deny\|reset] ...` | Manage scoped per-host read/write vault grants |
 | `sifony export [--format json\|jsonl\|gz\|md] [--since YYYY-MM-DD] [--out PATH]` | Export portable memory bundles (gzipped `.jsonl.gz` or Markdown) |
 | `sifony import PATH [--vault V] [--no-dedup] [--json]` | Import JSON, JSONL, or `.gz` bundles with dedup & secret redaction |
@@ -179,8 +186,19 @@ Removes `~/.sifony/`, `~/.local/bin/sifony`, `~/.hermes/plugins/sifony/`, `~/.he
 ### Local Setup & Tests
 
 ```bash
+# Rust core & CLI (recommended, 1.3 MB binary, ~7 ms cold-start)
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release
+
+# macOS atomic install (avoids SIGKILL exit 137 on ad-hoc signed Mach-O binaries)
+rm -f ~/.local/bin/sifony && cp target/release/sifony ~/.local/bin/sifony && chmod +x ~/.local/bin/sifony && codesign -fs - ~/.local/bin/sifony
+
+# Python core & sandbox tests
 uv pip install -e .
 uv run python -m unittest discover -s tests -v
+bash -n install.sh clean.sh
+node -c adapters/vscode/extension.js
 ```
 
 ### Compact `.jsonl` Event Schema
