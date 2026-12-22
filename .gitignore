@@ -38,6 +38,8 @@ htmlcov/
 !.gitignore
 !.env.example
 !.coderabbit.yaml
+!.editorconfig
+!.pre-commit-config.yaml
 .agents/
 graphify-out/
 .github/*

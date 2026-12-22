@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sifony"
-version = "0.1.1"
+version = "0.1.1" # x-release-please-version
 description = "One Memory for All Your AI Agents — zero-token cross-host work collector"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -27,3 +27,10 @@ include = ["adapters*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py38"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

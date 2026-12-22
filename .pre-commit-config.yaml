@@ -1,0 +1,30 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+
+  - repo: local
+    hooks:
+      - id: bash-syntax
+        name: bash -n install.sh clean.sh
+        entry: bash -n install.sh clean.sh
+        language: system
+        pass_filenames: false
+        files: '\.sh$'
+      - id: vscode-ext-syntax
+        name: node -c adapters/vscode/extension.js
+        entry: node -c adapters/vscode/extension.js
+        language: system
+        pass_filenames: false
+        files: 'adapters/vscode/extension\.js$'
+      - id: version-sync
+        name: version sync across manifests
+        entry: make version-check
+        language: system
+        pass_filenames: false
+        files: '(Cargo\.toml|pyproject\.toml|sifony_core\.py|install\.sh|clean\.sh|plugin\.yaml)$'
