@@ -36,10 +36,10 @@ htmlcov/
 # Agent & local hidden files/folders
 .*
 !.gitignore
-!.gitattributes
 !.env.example
 !.coderabbit.yaml
 .agents/
+graphify-out/
 .github/*
 !.github/
 !.github/workflows/

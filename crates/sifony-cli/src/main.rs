@@ -8,11 +8,11 @@ use std::process::ExitCode;
 
 use serde_json::{json, Value};
 use sifony_core::{
-    build_digest, default_install_dir, default_log_dir, delete_events, export_events,
+    build_digest, compact_logs, default_install_dir, default_log_dir, delete_events, export_events,
     format_digest, handle_mcp_request, ignore_path, import_events, infer_status, list_pinned,
     list_profile, load_config, load_vault_policy, normalize_vault, pin_memory, recall_events,
     record_event, render_profile_md, save_config, save_vault_policy, set_profile, time_for_ts,
-    date_for_ts, unpin_memory, DEFAULT_IGNORE_PATTERNS, VERSION,
+    date_for_ts, unpin_memory, DEFAULT_COMPACT_KEEP_DAYS, DEFAULT_IGNORE_PATTERNS, VERSION,
 };
 
 fn flag_value(args: &[String], flag: &str) -> Option<String> {
@@ -181,6 +181,7 @@ fn cmd_help() {
     println!("  export [--format gz|md|...]   Export portable memory bundle");
     println!("  import PATH [--no-dedup]      Import JSON/JSONL/.gz bundle (deduped)");
     println!("  delete [filters] [--dry-run]  Delete matching events");
+    println!("  compact [--keep-days 30]      Archive old logs to .jsonl.gz + summary");
     println!("  ignore [--init]               Show or initialize .sifonyignore");
     println!("  mcp [--host H|--print-config] Run stdio MCP server");
     println!("  hook <host>                   Fast PostToolUse stdin hook");
@@ -595,6 +596,34 @@ fn main() -> ExitCode {
                         println!("{}", serde_json::to_string_pretty(&json!({"matched": count, "deleted": if dry_run { 0 } else { count }, "dry_run": dry_run})).unwrap_or_default());
                     } else {
                         println!("[sifony] {} {count} events.", if dry_run { "dry-run matched" } else { "deleted" });
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("[sifony] ERROR: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "compact" => {
+            let keep_days = flag_value(args, "--keep-days")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(DEFAULT_COMPACT_KEEP_DAYS);
+            let dry_run = has_flag(args, "--dry-run");
+            match compact_logs(keep_days, dry_run, None, None) {
+                Ok(s) => {
+                    if as_json {
+                        println!("{}", serde_json::to_string_pretty(&s).unwrap_or_default());
+                    } else if s.archived_files == 0 {
+                        println!("[sifony] nothing to compact (all logs within {keep_days} days).");
+                    } else {
+                        println!(
+                            "[sifony] {} {} files ({} events) into {:?}",
+                            if dry_run { "would archive" } else { "archived" },
+                            s.archived_files,
+                            s.archived_events,
+                            s.archive_months
+                        );
                     }
                     ExitCode::SUCCESS
                 }
