@@ -1,0 +1,18 @@
+name: Feature Request
+description: Suggest an improvement or new host adapter for Sifony.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      placeholder: "What friction does this solve?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      placeholder: "Keep it zero-Docker, zero-token default, and minimal."
+    validations:
+      required: true
