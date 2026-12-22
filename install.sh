@@ -1042,15 +1042,58 @@ CLIEOF
     mkdir -p "$INSTALL_DIR/logs"
     cat > "$INSTALL_DIR/config.json" <<CFGEOF
 {
+  "schema_v": 1,
   "sink": "jsonl",
   "log_dir": "$INSTALL_DIR/logs",
   "obsidian_vault": "",
   "obsidian_folder": "Sifony",
   "ignore_reads": true,
   "max_target_len": 160,
-  "channel": "$CHANNEL"
+  "channel": "$CHANNEL",
+  "auto_update": false
 }
 CFGEOF
+  fi
+
+  # Initialize default .sifonyignore if absent (never overwrite user rules)
+  if [[ ! -f "$INSTALL_DIR/.sifonyignore" ]]; then
+    cat > "$INSTALL_DIR/.sifonyignore" <<'IGNEOF'
+# Sifony ignore patterns (one glob per line)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*secret*
+IGNEOF
+  fi
+
+  # Safely merge sifony MCP server into ~/.gemini/config/mcp_config.json when present
+  local agy_mcp="$HOME/.gemini/config/mcp_config.json"
+  if [[ -f "$agy_mcp" ]] && have_cmd python3; then
+    python3 - "$agy_mcp" "$HOME/.local/bin/sifony" <<'PYEOF'
+import json
+import shutil
+import sys
+from pathlib import Path
+
+mcp_path = Path(sys.argv[1])
+sifony_bin = sys.argv[2]
+try:
+    data = json.loads(mcp_path.read_text(encoding="utf-8"))
+except Exception:
+    raise SystemExit(0)
+if not isinstance(data, dict):
+    raise SystemExit(0)
+servers = data.setdefault("mcpServers", {})
+if isinstance(servers, dict) and "sifony" not in servers:
+    shutil.copy2(mcp_path, mcp_path.with_suffix(".json.bak"))
+    servers["sifony"] = {"command": sifony_bin, "args": ["mcp"]}
+    mcp_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PYEOF
   fi
 
   detect_hosts
