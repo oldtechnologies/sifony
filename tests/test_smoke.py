@@ -72,8 +72,9 @@ class TestSecurityAndRegressions(unittest.TestCase):
 
     def test_update_check_hint_uses_channel_flag(self) -> None:
         buf = io.StringIO()
-        with patch("sifony_cli.fetch_remote_version", return_value="9.9.9"), redirect_stdout(buf):
-            rc = sifony_cli.main(["update", "--check"])
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"HOME": tmp}), patch("sifony_cli.fetch_remote_version", return_value="9.9.9"), redirect_stdout(buf):
+                rc = sifony_cli.main(["update", "--check"])
         self.assertEqual(rc, 0)
         out = buf.getvalue()
         self.assertIn("--channel stable", out)
@@ -81,6 +82,14 @@ class TestSecurityAndRegressions(unittest.TestCase):
 
     def test_search_files_is_filtered_as_read_only(self) -> None:
         self.assertTrue(sifony_core.is_read_only_event("search_files", {"pattern": "foo"}))
+
+    def test_python_sifonyignore_blocks_sensitive_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.assertIsNone(sifony_core.record_event("hermes", "edit_file", {"path": ".env"}, home=home))
+            self.assertIsNone(sifony_core.record_event("hermes", "edit_file", {"path": "certs/key.pem"}, home=home))
+            self.assertIsNotNone(sifony_core.record_event("hermes", "edit_file", {"path": "src/app.py"}, home=home))
+            self.assertEqual(len(sifony_core.recall_events(limit=5, home=home)), 1)
 
     def test_antigravity_adapter_emits_empty_json_stdout(self) -> None:
         import importlib.util
