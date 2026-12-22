@@ -1,0 +1,24 @@
+name: Release Please
+
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          release-type: rust
+          extra-files:
+            - pyproject.toml
+            - sifony_core.py
+            - install.sh
+            - clean.sh
+            - adapters/hermes/plugin.yaml
