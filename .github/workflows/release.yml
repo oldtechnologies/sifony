@@ -4,6 +4,28 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach binaries to (e.g. v0.1.2)"
+        required: true
+        type: string
+      source_ref:
+        description: "Optional git ref/branch to build from (defaults to tag)"
+        required: false
+        default: ""
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to build and attach binaries to"
+        required: true
+        type: string
+      source_ref:
+        description: "Optional git ref/branch to build from (defaults to tag)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -24,6 +46,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref || inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -39,6 +63,7 @@ jobs:
           fi
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: |
             ${{ matrix.asset }}
             ${{ matrix.asset }}.sha256

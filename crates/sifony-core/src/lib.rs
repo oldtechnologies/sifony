@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
 
-pub const VERSION: &str = "0.1.1";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const SCHEMA_VERSION: u32 = 1;
 pub const DEFAULT_INSTALL_DIR_NAME: &str = ".sifony";
 pub const DEFAULT_MAX_TARGET_LEN: usize = 160;
@@ -53,23 +53,46 @@ const VALID_CHANNELS: &[&str] = &["stable", "beta"];
 const PENDING_ACTIONS: &[&str] = &["todo", "pending", "blocker"];
 
 const SAFE_TERMINAL_HEADS: &[&str] = &[
-    "ls", "pwd", "cd", "cat", "less", "head", "tail", "grep", "rg", "ag", "find",
-    "file", "wc", "sort", "uniq", "awk", "sed", "echo", "printf", "which",
-    "whereis", "type", "stat", "du", "df",
+    "ls", "pwd", "cd", "cat", "less", "head", "tail", "grep", "rg", "ag", "find", "file", "wc",
+    "sort", "uniq", "awk", "sed", "echo", "printf", "which", "whereis", "type", "stat", "du", "df",
 ];
 
 const SAFE_TERMINAL_PREFIXES: &[&str] = &[
-    "git status", "git diff", "git log", "git show", "git branch",
+    "git status",
+    "git diff",
+    "git log",
+    "git show",
+    "git branch",
 ];
 
 const READ_ONLY_TOOLS: &[&str] = &[
-    "read", "read_file", "view_file", "view_file_outline", "view_code_item",
-    "list_dir", "find_by_name", "grep_search", "search_files", "ripgrep", "glob",
-    "ls", "cat", "search_web", "web_search", "read_resource", "list_resources", "get_file",
+    "read",
+    "read_file",
+    "view_file",
+    "view_file_outline",
+    "view_code_item",
+    "list_dir",
+    "find_by_name",
+    "grep_search",
+    "search_files",
+    "ripgrep",
+    "glob",
+    "ls",
+    "cat",
+    "search_web",
+    "web_search",
+    "read_resource",
+    "list_resources",
+    "get_file",
 ];
 
 const TERMINAL_TOOLS: &[&str] = &[
-    "terminal", "bash", "shell", "run_command", "exec", "execute_command",
+    "terminal",
+    "bash",
+    "shell",
+    "run_command",
+    "exec",
+    "execute_command",
 ];
 
 /// Default filename/path glob patterns skipped to prevent logging sensitive paths.
@@ -107,12 +130,24 @@ pub struct SifonyConfig {
     pub auto_update: bool,
 }
 
-fn default_schema_v() -> u32 { SCHEMA_VERSION }
-fn default_sink() -> String { "jsonl".to_string() }
-fn default_obsidian_folder() -> String { "Sifony".to_string() }
-fn default_true() -> bool { true }
-fn default_max_target_len() -> usize { DEFAULT_MAX_TARGET_LEN }
-fn default_channel() -> String { "stable".to_string() }
+fn default_schema_v() -> u32 {
+    SCHEMA_VERSION
+}
+fn default_sink() -> String {
+    "jsonl".to_string()
+}
+fn default_obsidian_folder() -> String {
+    "Sifony".to_string()
+}
+fn default_true() -> bool {
+    true
+}
+fn default_max_target_len() -> usize {
+    DEFAULT_MAX_TARGET_LEN
+}
+fn default_channel() -> String {
+    "stable".to_string()
+}
 
 impl SifonyConfig {
     pub fn defaults_for(home: Option<&Path>) -> Self {
@@ -368,7 +403,11 @@ pub fn validate_date_str(date_str: &str) -> Result<String, String> {
 }
 
 pub fn validate_obsidian_folder(folder: &str) -> Result<String, String> {
-    let cleaned = if folder.trim().is_empty() { "Sifony" } else { folder.trim() };
+    let cleaned = if folder.trim().is_empty() {
+        "Sifony"
+    } else {
+        folder.trim()
+    };
     let path = Path::new(cleaned);
     if path.is_absolute() || path.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(format!(
@@ -474,7 +513,10 @@ pub fn parse_version_tuple(version: &str) -> (u64, u64, u64, u8, u64) {
 // ── .sifonyignore ───────────────────────────────────────────────────
 
 pub fn load_ignore_patterns(home: Option<&Path>) -> Vec<String> {
-    let mut patterns: Vec<String> = DEFAULT_IGNORE_PATTERNS.iter().map(|s| s.to_string()).collect();
+    let mut patterns: Vec<String> = DEFAULT_IGNORE_PATTERNS
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     let file = ignore_path(home);
     if let Ok(content) = fs::read_to_string(file) {
         for raw in content.lines() {
@@ -573,7 +615,9 @@ pub fn is_safe_terminal(cmd: &str) -> bool {
 }
 
 fn extract_command_text(args: Option<&Value>) -> String {
-    let Some(val) = args else { return String::new() };
+    let Some(val) = args else {
+        return String::new();
+    };
     if let Some(s) = val.as_str() {
         return s.trim().to_string();
     }
@@ -620,7 +664,17 @@ pub fn extract_target(args: Option<&Value>, max_len: usize) -> String {
         Some(Value::String(s)) => s.clone(),
         Some(Value::Object(obj)) => {
             let mut found = String::new();
-            for key in ["path", "file_path", "Path", "TargetFile", "command", "cmd", "CommandLine", "url", "query"] {
+            for key in [
+                "path",
+                "file_path",
+                "Path",
+                "TargetFile",
+                "command",
+                "cmd",
+                "CommandLine",
+                "url",
+                "query",
+            ] {
                 if let Some(s) = obj.get(key).and_then(|v| v.as_str()) {
                     if !s.trim().is_empty() {
                         found = s.to_string();
@@ -670,7 +724,9 @@ fn atomic_write(path: &Path, content: &str) -> std::io::Result<()> {
     }
     let tmp = path.with_file_name(format!(
         ".{}.{}.tmp",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("sifony"),
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("sifony"),
         std::process::id()
     ));
     fs::write(&tmp, content)?;
@@ -679,11 +735,18 @@ fn atomic_write(path: &Path, content: &str) -> std::io::Result<()> {
 }
 
 fn append_lines_locked(path: &Path, lines: &[String], header: Option<&str>) -> bool {
-    let Some(parent) = path.parent() else { return false };
+    let Some(parent) = path.parent() else {
+        return false;
+    };
     if fs::create_dir_all(parent).is_err() {
         return false;
     }
-    let Ok(mut fh) = OpenOptions::new().create(true).append(true).read(true).open(path) else {
+    let Ok(mut fh) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .read(true)
+        .open(path)
+    else {
         return false;
     };
     lock_file(&fh);
@@ -742,10 +805,16 @@ pub fn load_config(home: Option<&Path>) -> SifonyConfig {
 
 pub fn save_config(cfg: &SifonyConfig, home: Option<&Path>) -> Result<PathBuf, String> {
     if !VALID_SINKS.contains(&cfg.sink.as_str()) {
-        return Err(format!("Invalid sink '{}'; expected one of {VALID_SINKS:?}", cfg.sink));
+        return Err(format!(
+            "Invalid sink '{}'; expected one of {VALID_SINKS:?}",
+            cfg.sink
+        ));
     }
     if !VALID_CHANNELS.contains(&cfg.channel.as_str()) {
-        return Err(format!("Invalid channel '{}'; expected one of {VALID_CHANNELS:?}", cfg.channel));
+        return Err(format!(
+            "Invalid channel '{}'; expected one of {VALID_CHANNELS:?}",
+            cfg.channel
+        ));
     }
     let folder = validate_obsidian_folder(&cfg.obsidian_folder)?;
     let mut clean = cfg.clone();
@@ -783,7 +852,12 @@ pub fn save_vault_policy(policy: &VaultPolicy, home: Option<&Path>) -> Result<Pa
     Ok(path)
 }
 
-pub fn can_access_with_policy(policy: &VaultPolicy, host: Option<&str>, vault: &str, mode: &str) -> bool {
+pub fn can_access_with_policy(
+    policy: &VaultPolicy,
+    host: Option<&str>,
+    vault: &str,
+    mode: &str,
+) -> bool {
     let Some(rule) = policy.get(vault) else {
         return true;
     };
@@ -827,8 +901,17 @@ pub fn build_event(
         .filter(|s| !s.trim().is_empty())
         .map(|s| s.trim().to_string())
         .unwrap_or(cwd_name);
-    let norm_host = if host.trim().is_empty() { "unknown" } else { host.trim() }.to_ascii_lowercase();
-    let norm_action = if tool_name.trim().is_empty() { "unknown" } else { tool_name.trim() };
+    let norm_host = if host.trim().is_empty() {
+        "unknown"
+    } else {
+        host.trim()
+    }
+    .to_ascii_lowercase();
+    let norm_action = if tool_name.trim().is_empty() {
+        "unknown"
+    } else {
+        tool_name.trim()
+    };
     let norm_status = match status.trim().to_ascii_lowercase().as_str() {
         "err" | "error" | "fail" | "failed" => "err",
         _ => "ok",
@@ -841,7 +924,11 @@ pub fn build_event(
         a: truncate_chars(norm_action, MAX_ACTION_LEN),
         x: extract_target(args, max_target_len),
         s: norm_status.to_string(),
-        v: if norm_vault == DEFAULT_VAULT { None } else { Some(norm_vault) },
+        v: if norm_vault == DEFAULT_VAULT {
+            None
+        } else {
+            Some(norm_vault)
+        },
     })
 }
 
@@ -861,7 +948,9 @@ pub fn event_fingerprint(ev: &Event) -> String {
 
 pub fn append_jsonl(ev: &Event, log_dir: &Path) -> bool {
     let file = log_dir.join(format!("{}.jsonl", date_for_ts(ev.t)));
-    let Ok(line) = serde_json::to_string(ev) else { return false };
+    let Ok(line) = serde_json::to_string(ev) else {
+        return false;
+    };
     append_lines_locked(&file, &[line], None)
 }
 
@@ -871,11 +960,20 @@ pub fn append_obsidian(ev: &Event, vault_path: &Path, folder: &str) -> bool {
     }
     let d_str = date_for_ts(ev.t);
     let t_str = time_for_ts(ev.t);
-    let file = vault_path.join(if folder.is_empty() { "Sifony" } else { folder }).join(format!("{d_str}.md"));
+    let file = vault_path
+        .join(if folder.is_empty() { "Sifony" } else { folder })
+        .join(format!("{d_str}.md"));
     let header = format!("# Sifony Work Memory — {d_str}\n\n");
     let err_suffix = if ev.s == "err" { " [err]" } else { "" };
-    let detail = if ev.x.is_empty() { String::new() } else { format!(": `{}`", ev.x) };
-    let bullet = format!("- {t_str} [{}/{}] **{}**{detail}{err_suffix}", ev.h, ev.p, ev.a);
+    let detail = if ev.x.is_empty() {
+        String::new()
+    } else {
+        format!(": `{}`", ev.x)
+    };
+    let bullet = format!(
+        "- {t_str} [{}/{}] **{}**{detail}{err_suffix}",
+        ev.h, ev.p, ev.a
+    );
     append_lines_locked(&file, &[bullet], Some(&header))
 }
 
@@ -976,7 +1074,17 @@ pub fn record_event(
     if !can_access_vault(Some(host), &norm_vault, "write", home) {
         return None;
     }
-    let ev = build_event(host, tool_name, args, status, project, Some(&norm_vault), None, cfg.max_target_len).ok()?;
+    let ev = build_event(
+        host,
+        tool_name,
+        args,
+        status,
+        project,
+        Some(&norm_vault),
+        None,
+        cfg.max_target_len,
+    )
+    .ok()?;
     if is_ignored_target(&ev.x, home) {
         return None;
     }
@@ -1063,17 +1171,32 @@ pub fn recall_events(
     files.sort_by(|a, b| b.file_name().cmp(&a.file_name()));
     files.truncate(target_days);
 
-    let proj_f = project.map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
-    let host_f = host.map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
-    let query_f = query.map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
+    let proj_f = project
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    let host_f = host
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    let query_f = query
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
     let vault_f = vault.and_then(|v| normalize_vault(Some(v)).ok());
-    let policy = if caller_host.is_some() { load_vault_policy(home) } else { VaultPolicy::new() };
+    let policy = if caller_host.is_some() {
+        load_vault_policy(home)
+    } else {
+        VaultPolicy::new()
+    };
 
     let mut results = Vec::new();
     for file in files {
         let _ = read_lines_reverse(&file, |line| {
-            let Ok(ev) = serde_json::from_str::<Event>(line) else { return true };
-            let ev_vault = ev.v.as_deref().unwrap_or(DEFAULT_VAULT).to_ascii_lowercase();
+            let Ok(ev) = serde_json::from_str::<Event>(line) else {
+                return true;
+            };
+            let ev_vault =
+                ev.v.as_deref()
+                    .unwrap_or(DEFAULT_VAULT)
+                    .to_ascii_lowercase();
             if let Some(vf) = &vault_f {
                 if &ev_vault != vf {
                     return true;
@@ -1095,7 +1218,8 @@ pub fn recall_events(
                 }
             }
             if let Some(qf) = &query_f {
-                let hay = format!("{} {} {} {} {}", ev.h, ev.p, ev.a, ev.x, ev_vault).to_ascii_lowercase();
+                let hay = format!("{} {} {} {} {}", ev.h, ev.p, ev.a, ev.x, ev_vault)
+                    .to_ascii_lowercase();
                 if !hay.contains(qf) {
                     return true;
                 }
@@ -1115,11 +1239,20 @@ pub fn recall_events(
 fn map_to_items(map: BTreeMap<(String, String, String), usize>, limit: usize) -> Vec<DigestItem> {
     map.into_iter()
         .take(limit)
-        .map(|((project, action, target), count)| DigestItem { project, action, target, count })
+        .map(|((project, action, target), count)| DigestItem {
+            project,
+            action,
+            target,
+            count,
+        })
         .collect()
 }
 
-pub fn build_digest(date_str: Option<&str>, home: Option<&Path>, log_dir_override: Option<&Path>) -> Result<Digest, String> {
+pub fn build_digest(
+    date_str: Option<&str>,
+    home: Option<&Path>,
+    log_dir_override: Option<&Path>,
+) -> Result<Digest, String> {
     let target_date = match date_str {
         Some(d) => validate_date_str(d)?,
         None => today_date_str(),
@@ -1144,15 +1277,24 @@ pub fn build_digest(date_str: Option<&str>, home: Option<&Path>, log_dir_overrid
             if line.is_empty() {
                 continue;
             }
-            let Ok(ev) = serde_json::from_str::<Event>(line) else { continue };
+            let Ok(ev) = serde_json::from_str::<Event>(line) else {
+                continue;
+            };
             total += 1;
             *by_host.entry(ev.h.clone()).or_insert(0) += 1;
             *by_project.entry(ev.p.clone()).or_insert(0) += 1;
             *by_action.entry(ev.a.clone()).or_insert(0) += 1;
-            if !ev.x.is_empty() && seen_targets.len() < MAX_DIGEST_TARGETS && seen_targets.insert(ev.x.clone()) {
+            if !ev.x.is_empty()
+                && seen_targets.len() < MAX_DIGEST_TARGETS
+                && seen_targets.insert(ev.x.clone())
+            {
                 targets.push(ev.x.clone());
             }
-            let key = (ev.p, ev.a.clone(), if ev.x.is_empty() { ev.a.clone() } else { ev.x });
+            let key = (
+                ev.p,
+                ev.a.clone(),
+                if ev.x.is_empty() { ev.a.clone() } else { ev.x },
+            );
             if ev.s == "err" {
                 errors += 1;
                 *error_items.entry(key).or_insert(0) += 1;
@@ -1180,13 +1322,20 @@ pub fn build_digest(date_str: Option<&str>, home: Option<&Path>, log_dir_overrid
 }
 
 pub fn format_digest(d: &Digest) -> String {
-    let mut lines = vec![format!("Sifony Digest — {} ({} events, {} errors)", d.date, d.total_events, d.errors)];
+    let mut lines = vec![format!(
+        "Sifony Digest — {} ({} events, {} errors)",
+        d.date, d.total_events, d.errors
+    )];
     if !d.by_host.is_empty() {
         let s: Vec<String> = d.by_host.iter().map(|(k, v)| format!("{k}={v}")).collect();
         lines.push(format!("By host: {}", s.join(", ")));
     }
     if !d.by_project.is_empty() {
-        let s: Vec<String> = d.by_project.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let s: Vec<String> = d
+            .by_project
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect();
         lines.push(format!("By project: {}", s.join(", ")));
     }
     for (heading, items) in [
@@ -1197,8 +1346,15 @@ pub fn format_digest(d: &Digest) -> String {
         if !items.is_empty() {
             lines.push(heading.to_string());
             for item in items.iter().take(20) {
-                let suffix = if item.count > 1 { format!(" ({}x)", item.count) } else { String::new() };
-                lines.push(format!("  - [{}] {}: {}{}", item.project, item.action, item.target, suffix));
+                let suffix = if item.count > 1 {
+                    format!(" ({}x)", item.count)
+                } else {
+                    String::new()
+                };
+                lines.push(format!(
+                    "  - [{}] {}: {}{}",
+                    item.project, item.action, item.target, suffix
+                ));
             }
         }
     }
@@ -1207,7 +1363,13 @@ pub fn format_digest(d: &Digest) -> String {
 
 // ── Pinned memories ─────────────────────────────────────────────────
 
-pub fn pin_memory(text: &str, project: Option<&str>, vault: Option<&str>, tags: &[String], home: Option<&Path>) -> Result<PinnedEntry, String> {
+pub fn pin_memory(
+    text: &str,
+    project: Option<&str>,
+    vault: Option<&str>,
+    tags: &[String],
+    home: Option<&Path>,
+) -> Result<PinnedEntry, String> {
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let cleaned = redact_secrets(&collapsed);
     if cleaned.is_empty() {
@@ -1218,7 +1380,13 @@ pub fn pin_memory(text: &str, project: Option<&str>, vault: Option<&str>, tags: 
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "default".to_string());
-    let proj = truncate_chars(project.filter(|s| !s.trim().is_empty()).unwrap_or(&cwd_name).trim(), MAX_PROJECT_LEN);
+    let proj = truncate_chars(
+        project
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&cwd_name)
+            .trim(),
+        MAX_PROJECT_LEN,
+    );
     let ts = now_unix();
     let id = sha256_hex(format!("{ts}|{proj}|{norm_vault}|{cleaned}").as_bytes())[..8].to_string();
     let norm_tags: Vec<String> = tags
@@ -1232,8 +1400,16 @@ pub fn pin_memory(text: &str, project: Option<&str>, vault: Option<&str>, tags: 
         t: ts,
         p: proj,
         x: truncate_chars(&cleaned, MAX_PIN_LEN),
-        v: if norm_vault == DEFAULT_VAULT { None } else { Some(norm_vault) },
-        g: if norm_tags.is_empty() { None } else { Some(norm_tags) },
+        v: if norm_vault == DEFAULT_VAULT {
+            None
+        } else {
+            Some(norm_vault)
+        },
+        g: if norm_tags.is_empty() {
+            None
+        } else {
+            Some(norm_tags)
+        },
     };
     let line = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
     if !append_lines_locked(&pinned_path(home), &[line], None) {
@@ -1242,17 +1418,30 @@ pub fn pin_memory(text: &str, project: Option<&str>, vault: Option<&str>, tags: 
     Ok(entry)
 }
 
-pub fn list_pinned(project: Option<&str>, vault: Option<&str>, limit: usize, home: Option<&Path>) -> Vec<PinnedEntry> {
+pub fn list_pinned(
+    project: Option<&str>,
+    vault: Option<&str>,
+    limit: usize,
+    home: Option<&Path>,
+) -> Vec<PinnedEntry> {
     let path = pinned_path(home);
     if !path.is_file() {
         return Vec::new();
     }
-    let proj_f = project.map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
+    let proj_f = project
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
     let vault_f = vault.and_then(|v| normalize_vault(Some(v)).ok());
     let mut out = Vec::new();
     let _ = read_lines_reverse(&path, |line| {
-        let Ok(item) = serde_json::from_str::<PinnedEntry>(line) else { return true };
-        let ev_vault = item.v.as_deref().unwrap_or(DEFAULT_VAULT).to_ascii_lowercase();
+        let Ok(item) = serde_json::from_str::<PinnedEntry>(line) else {
+            return true;
+        };
+        let ev_vault = item
+            .v
+            .as_deref()
+            .unwrap_or(DEFAULT_VAULT)
+            .to_ascii_lowercase();
         if let Some(vf) = &vault_f {
             if &ev_vault != vf {
                 return true;
@@ -1275,7 +1464,9 @@ pub fn unpin_memory(pin_id: &str, home: Option<&Path>) -> bool {
     if target.is_empty() || !path.is_file() {
         return false;
     }
-    let Ok(raw) = fs::read_to_string(&path) else { return false };
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return false;
+    };
     let mut kept = Vec::new();
     let mut removed = false;
     for line in raw.lines() {
@@ -1292,7 +1483,11 @@ pub fn unpin_memory(pin_id: &str, home: Option<&Path>) -> bool {
         kept.push(trimmed.to_string());
     }
     if removed {
-        let content = if kept.is_empty() { String::new() } else { format!("{}\n", kept.join("\n")) };
+        let content = if kept.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n", kept.join("\n"))
+        };
         let _ = atomic_write(&path, &content);
     }
     removed
@@ -1300,10 +1495,17 @@ pub fn unpin_memory(pin_id: &str, home: Option<&Path>) -> bool {
 
 // ── Profile (`profile.jsonl` -> rendered `profile.md`) ──────────────
 
-pub fn set_profile(key: &str, value: &str, project: Option<&str>, home: Option<&Path>) -> Result<ProfileEntry, String> {
+pub fn set_profile(
+    key: &str,
+    value: &str,
+    project: Option<&str>,
+    home: Option<&Path>,
+) -> Result<ProfileEntry, String> {
     let k = key.trim().to_ascii_lowercase();
     if k.is_empty() || k.len() > MAX_PROFILE_KEY_LEN {
-        return Err(format!("Profile key must be 1-{MAX_PROFILE_KEY_LEN} characters"));
+        return Err(format!(
+            "Profile key must be 1-{MAX_PROFILE_KEY_LEN} characters"
+        ));
     }
     let v = redact_secrets(&value.split_whitespace().collect::<Vec<_>>().join(" "));
     if v.is_empty() {
@@ -1312,7 +1514,9 @@ pub fn set_profile(key: &str, value: &str, project: Option<&str>, home: Option<&
     let entry = ProfileEntry {
         k,
         v: truncate_chars(&v, MAX_PROFILE_VALUE_LEN),
-        p: project.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+        p: project
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
         t: now_unix(),
     };
     let line = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
@@ -1328,10 +1532,14 @@ pub fn list_profile(project: Option<&str>, home: Option<&Path>) -> Vec<ProfileEn
     let Ok(raw) = fs::read_to_string(path) else {
         return Vec::new();
     };
-    let proj_f = project.map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty());
+    let proj_f = project
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
     let mut map: BTreeMap<(String, String), ProfileEntry> = BTreeMap::new();
     for line in raw.lines() {
-        let Ok(entry) = serde_json::from_str::<ProfileEntry>(line.trim()) else { continue };
+        let Ok(entry) = serde_json::from_str::<ProfileEntry>(line.trim()) else {
+            continue;
+        };
         let ep = entry.p.clone().unwrap_or_default();
         if let Some(pf) = &proj_f {
             if !ep.is_empty() && ep.to_ascii_lowercase() != *pf {
@@ -1349,7 +1557,10 @@ pub fn render_profile_md(project: Option<&str>, home: Option<&Path>) -> String {
     let mut lines = vec!["# Sifony Profile".to_string(), String::new()];
     if !entries.is_empty() {
         for e in &entries {
-            let scope = e.p.as_deref().map(|p| format!(" ({p})")).unwrap_or_default();
+            let scope =
+                e.p.as_deref()
+                    .map(|p| format!(" ({p})"))
+                    .unwrap_or_default();
             lines.push(format!("- **{}**{}: {}", e.k, scope, e.v));
         }
     }
@@ -1382,25 +1593,44 @@ pub fn export_events(
 ) -> Result<Vec<u8>, String> {
     let norm = fmt.trim().to_ascii_lowercase();
     if !["json", "jsonl", "gz", "md", "markdown"].contains(&norm.as_str()) {
-        return Err(format!("Invalid export format '{fmt}'; expected json, jsonl, gz, or md"));
+        return Err(format!(
+            "Invalid export format '{fmt}'; expected json, jsonl, gz, or md"
+        ));
     }
     let since_ts = if let Some(s) = since {
         let d = validate_date_str(s)?;
         let nd = NaiveDate::parse_from_str(&d, "%Y-%m-%d").map_err(|e| e.to_string())?;
         let dt = nd.and_hms_opt(0, 0, 0).ok_or("invalid date")?;
-        Local.from_local_datetime(&dt).single().map(|x| x.timestamp())
+        Local
+            .from_local_datetime(&dt)
+            .single()
+            .map(|x| x.timestamp())
     } else {
         None
     };
 
-    let mut events = recall_events(limit, project, host, None, vault, None, days, home, log_dir_override);
+    let mut events = recall_events(
+        limit,
+        project,
+        host,
+        None,
+        vault,
+        None,
+        days,
+        home,
+        log_dir_override,
+    );
     events.reverse();
     if let Some(st) = since_ts {
         events.retain(|ev| ev.t >= st);
     }
 
     match norm.as_str() {
-        "json" => Ok(format!("{}\n", serde_json::to_string_pretty(&events).map_err(|e| e.to_string())?).into_bytes()),
+        "json" => Ok(format!(
+            "{}\n",
+            serde_json::to_string_pretty(&events).map_err(|e| e.to_string())?
+        )
+        .into_bytes()),
         "jsonl" => {
             let mut s = String::new();
             for ev in &events {
@@ -1431,8 +1661,15 @@ pub fn export_events(
                 }
                 let v_tag = ev.v.as_deref().map(|v| format!(":{v}")).unwrap_or_default();
                 let err_tag = if ev.s == "err" { " [err]" } else { "" };
-                let detail = if ev.x.is_empty() { String::new() } else { format!(": `{}`", ev.x) };
-                lines.push(format!("- {t_str} [{}/{}{v_tag}] **{}**{detail}{err_tag}", ev.h, ev.p, ev.a));
+                let detail = if ev.x.is_empty() {
+                    String::new()
+                } else {
+                    format!(": `{}`", ev.x)
+                };
+                lines.push(format!(
+                    "- {t_str} [{}/{}{v_tag}] **{}**{detail}{err_tag}",
+                    ev.h, ev.p, ev.a
+                ));
             }
             lines.push(String::new());
             Ok(lines.join("\n").into_bytes())
@@ -1463,7 +1700,11 @@ pub fn import_events(
 ) -> Result<ImportSummary, String> {
     let log_dir = resolve_log_dir(home, log_dir_override);
     let raw_bytes = fs::read(src_path).map_err(|e| e.to_string())?;
-    let text = if src_path.extension().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("gz")).unwrap_or(false)
+    let text = if src_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.eq_ignore_ascii_case("gz"))
+        .unwrap_or(false)
         || (raw_bytes.len() >= 2 && raw_bytes[0] == 0x1f && raw_bytes[1] == 0x8b)
     {
         let mut dec = GzDecoder::new(&raw_bytes[..]);
@@ -1490,7 +1731,9 @@ pub fn import_events(
     let mut parsed_events = Vec::new();
     let mut dates = HashSet::new();
     for item in values {
-        let Some(obj) = item.as_object() else { continue };
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
         let h = obj.get("h").and_then(|v| v.as_str()).unwrap_or("import");
         let a = obj.get("a").and_then(|v| v.as_str()).unwrap_or("note");
         let p = obj.get("p").and_then(|v| v.as_str()).unwrap_or("default");
@@ -1504,7 +1747,11 @@ pub fn import_events(
     }
 
     // Date-scoped fingerprint lookup: O(delta) instead of scanning all history.
-    let mut seen = if dedup { load_fingerprints_for_dates(&log_dir, &dates) } else { HashSet::new() };
+    let mut seen = if dedup {
+        load_fingerprints_for_dates(&log_dir, &dates)
+    } else {
+        HashSet::new()
+    };
     let mut summary = ImportSummary::default();
     for ev in parsed_events {
         let fp = event_fingerprint(&ev);
@@ -1533,8 +1780,15 @@ pub fn delete_events(
     home: Option<&Path>,
     log_dir_override: Option<&Path>,
 ) -> Result<usize, String> {
-    if before.is_none() && project.is_none() && host.is_none() && vault.is_none() && contains.is_none() {
-        return Err("Provide at least one filter (before, project, host, vault, or contains)".to_string());
+    if before.is_none()
+        && project.is_none()
+        && host.is_none()
+        && vault.is_none()
+        && contains.is_none()
+    {
+        return Err(
+            "Provide at least one filter (before, project, host, vault, or contains)".to_string(),
+        );
     }
     let before_date = before.map(validate_date_str).transpose()?;
     let proj_f = project.map(|s| s.trim().to_ascii_lowercase());
@@ -1558,16 +1812,27 @@ pub fn delete_events(
 
     let mut removed = 0usize;
     for path in files {
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_string();
         if let Some(bd) = &before_date {
             if !date_re().is_match(&stem) {
                 continue;
             }
-            if &stem >= bd && proj_f.is_none() && host_f.is_none() && vault_f.is_none() && text_f.is_none() {
+            if &stem >= bd
+                && proj_f.is_none()
+                && host_f.is_none()
+                && vault_f.is_none()
+                && text_f.is_none()
+            {
                 continue;
             }
         }
-        let Ok(raw) = fs::read_to_string(&path) else { continue };
+        let Ok(raw) = fs::read_to_string(&path) else {
+            continue;
+        };
         let mut kept = Vec::new();
         let mut file_removed = 0usize;
         for line in raw.lines() {
@@ -1601,7 +1866,13 @@ pub fn delete_events(
             }
             if matched {
                 if let Some(vf) = &vault_f {
-                    if ev.v.as_deref().unwrap_or(DEFAULT_VAULT).to_ascii_lowercase() != *vf {
+                    if ev
+                        .v
+                        .as_deref()
+                        .unwrap_or(DEFAULT_VAULT)
+                        .to_ascii_lowercase()
+                        != *vf
+                    {
                         matched = false;
                     }
                 }
@@ -1641,7 +1912,10 @@ pub fn compact_logs(
 ) -> Result<CompactSummary, String> {
     let log_dir = resolve_log_dir(home, log_dir_override);
     if !log_dir.is_dir() {
-        return Ok(CompactSummary { dry_run, ..CompactSummary::default() });
+        return Ok(CompactSummary {
+            dry_run,
+            ..CompactSummary::default()
+        });
     }
     let cutoff_date = (Local::now() - chrono::Duration::days(i64::from(keep_days)))
         .format("%Y-%m-%d")
@@ -1661,7 +1935,10 @@ pub fn compact_logs(
         by_month.entry(month).or_default().push(path);
     }
 
-    let mut summary = CompactSummary { dry_run, ..CompactSummary::default() };
+    let mut summary = CompactSummary {
+        dry_run,
+        ..CompactSummary::default()
+    };
     let arch_root = archive_dir(home);
     let dig_root = digest_dir(home);
 
@@ -1677,27 +1954,39 @@ pub fn compact_logs(
 
         let arch_path = arch_root.join(format!("{month}.jsonl.gz"));
         if !dry_run && arch_path.is_file() {
-            if let Ok(bytes) = fs::read(&arch_path) {
-                let mut dec = GzDecoder::new(&bytes[..]);
-                let mut existing = String::new();
-                if dec.read_to_string(&mut existing).is_ok() {
-                    for l in existing.lines() {
-                        let t = l.trim();
-                        if !t.is_empty() {
-                            month_lines.push(t.to_string());
+            let bytes = fs::read(&arch_path).map_err(|e| format!("read archive failed: {e}"))?;
+            let mut dec = GzDecoder::new(&bytes[..]);
+            let mut existing = String::new();
+            dec.read_to_string(&mut existing)
+                .map_err(|e| format!("decode archive failed: {e}"))?;
+            for l in existing.lines() {
+                let t = l.trim();
+                if !t.is_empty() {
+                    if let Ok(ev) = serde_json::from_str::<Event>(t) {
+                        *by_host.entry(ev.h.clone()).or_insert(0) += 1;
+                        *by_project.entry(ev.p.clone()).or_insert(0) += 1;
+                        if ev.s == "err" {
+                            errors += 1;
                         }
                     }
+                    month_lines.push(t.to_string());
                 }
             }
         }
 
         let mut seen: HashSet<String> = month_lines
             .iter()
-            .filter_map(|l| serde_json::from_str::<Event>(l).ok().map(|e| event_fingerprint(&e)))
+            .filter_map(|l| {
+                serde_json::from_str::<Event>(l)
+                    .ok()
+                    .map(|e| event_fingerprint(&e))
+            })
             .collect();
 
         for file in &files {
-            let Ok(raw) = fs::read_to_string(file) else { continue };
+            let Ok(raw) = fs::read_to_string(file) else {
+                continue;
+            };
             for l in raw.lines() {
                 let t = l.trim();
                 if t.is_empty() {
@@ -1723,7 +2012,8 @@ pub fn compact_logs(
             fs::create_dir_all(&dig_root).map_err(|e| e.to_string())?;
             let payload = format!("{}\n", month_lines.join("\n"));
             let mut enc = GzEncoder::new(Vec::new(), Compression::best());
-            enc.write_all(payload.as_bytes()).map_err(|e| e.to_string())?;
+            enc.write_all(payload.as_bytes())
+                .map_err(|e| e.to_string())?;
             let gz_bytes = enc.finish().map_err(|e| e.to_string())?;
             let tmp = arch_path.with_file_name(format!(".{month}.{}.tmp", std::process::id()));
             fs::write(&tmp, gz_bytes).map_err(|e| e.to_string())?;
@@ -1755,7 +2045,10 @@ pub fn load_update_cache(home: Option<&Path>) -> Option<UpdateCheckCache> {
 }
 
 pub fn save_update_cache(cache: &UpdateCheckCache, home: Option<&Path>) -> Result<(), String> {
-    let content = format!("{}\n", serde_json::to_string_pretty(cache).map_err(|e| e.to_string())?);
+    let content = format!(
+        "{}\n",
+        serde_json::to_string_pretty(cache).map_err(|e| e.to_string())?
+    );
     atomic_write(&update_cache_path(home), &content).map_err(|e| e.to_string())
 }
 
@@ -1850,7 +2143,9 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
     let method = req.get("method").and_then(|v| v.as_str()).unwrap_or("");
     let params = req.get("params").and_then(|v| v.as_object());
 
-    if method == "notifications/initialized" || (req_id.is_none() && method.starts_with("notifications/")) {
+    if method == "notifications/initialized"
+        || (req_id.is_none() && method.starts_with("notifications/"))
+    {
         return None;
     }
     let id = req_id.unwrap_or(Value::Null);
@@ -1865,20 +2160,45 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
             }
         })),
         "ping" => Some(json!({"jsonrpc": "2.0", "id": id, "result": {}})),
-        "tools/list" => Some(json!({"jsonrpc": "2.0", "id": id, "result": {"tools": mcp_tools_schema()}})),
+        "tools/list" => {
+            Some(json!({"jsonrpc": "2.0", "id": id, "result": {"tools": mcp_tools_schema()}}))
+        }
         "tools/call" => {
-            let name = params.and_then(|p| p.get("name")).and_then(|v| v.as_str()).unwrap_or("");
-            let args = params.and_then(|p| p.get("arguments")).and_then(|v| v.as_object());
+            let name = params
+                .and_then(|p| p.get("name"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let args = params
+                .and_then(|p| p.get("arguments"))
+                .and_then(|v| v.as_object());
             let get_str = |k: &str| args.and_then(|a| a.get(k)).and_then(|v| v.as_str());
-            let get_u64 = |k: &str, d: u64| args.and_then(|a| a.get(k)).and_then(|v| v.as_u64()).unwrap_or(d) as usize;
+            let get_u64 = |k: &str, d: u64| {
+                args.and_then(|a| a.get(k))
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(d) as usize
+            };
             let result: Result<Value, String> = match name {
                 "sifony_recall" => Ok(json!(recall_events(
-                    get_u64("limit", DEFAULT_RECALL_LIMIT as u64), get_str("project"), get_str("host"), None,
-                    get_str("vault"), Some(caller_host), get_u64("days", DEFAULT_RECALL_DAYS as u64), home, None
+                    get_u64("limit", DEFAULT_RECALL_LIMIT as u64),
+                    get_str("project"),
+                    get_str("host"),
+                    None,
+                    get_str("vault"),
+                    Some(caller_host),
+                    get_u64("days", DEFAULT_RECALL_DAYS as u64),
+                    home,
+                    None
                 ))),
                 "sifony_search" => Ok(json!(recall_events(
-                    get_u64("limit", DEFAULT_RECALL_LIMIT as u64), get_str("project"), get_str("host"), get_str("query"),
-                    get_str("vault"), Some(caller_host), get_u64("days", DEFAULT_SEARCH_DAYS as u64), home, None
+                    get_u64("limit", DEFAULT_RECALL_LIMIT as u64),
+                    get_str("project"),
+                    get_str("host"),
+                    get_str("query"),
+                    get_str("vault"),
+                    Some(caller_host),
+                    get_u64("days", DEFAULT_SEARCH_DAYS as u64),
+                    home,
+                    None
                 ))),
                 "sifony_record" => {
                     let arg_val = args.and_then(|a| a.get("args"));
@@ -1896,8 +2216,13 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                 }
                 "sifony_digest" => build_digest(get_str("date"), home, None).map(|d| json!(d)),
                 "sifony_pin" => pin_memory(
-                    get_str("text").unwrap_or(""), get_str("project"), get_str("vault"), &[], home
-                ).map(|e| json!(e)),
+                    get_str("text").unwrap_or(""),
+                    get_str("project"),
+                    get_str("vault"),
+                    &[],
+                    home,
+                )
+                .map(|e| json!(e)),
                 "sifony_profile" => Ok(json!(render_profile_md(get_str("project"), home))),
                 _ => {
                     return Some(json!({
@@ -1943,8 +2268,12 @@ mod tests {
     use std::time::Duration;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO).as_nanos();
-        let dir = env::temp_dir().join(format!("sifony-rust-{name}-{}-{nanos}", std::process::id()));
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or(Duration::ZERO)
+            .as_nanos();
+        let dir =
+            env::temp_dir().join(format!("sifony-rust-{name}-{}-{nanos}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -1973,10 +2302,16 @@ mod tests {
         let aws = format!("{}{}", "AKIA", "IOSFODNN7EXAMPLE");
         for (input, secret) in [
             (format!("export GITHUB_PAT={gh_pat}"), gh_pat),
-            ("postgres://admin:supersecret@db.host/app".to_string(), "supersecret".to_string()),
+            (
+                "postgres://admin:supersecret@db.host/app".to_string(),
+                "supersecret".to_string(),
+            ),
             (format!("slack {slack}"), slack),
             (format!("aws {aws}"), aws),
-            ("Authorization: Bearer abc.def".to_string(), "abc.def".to_string()),
+            (
+                "Authorization: Bearer abc.def".to_string(),
+                "abc.def".to_string(),
+            ),
         ] {
             let out = redact_secrets(&input);
             assert!(!out.contains(&secret), "leaked in {out}");
@@ -2007,7 +2342,10 @@ mod tests {
         assert!(validate_obsidian_folder("../outside").is_err());
         assert!(normalize_vault(Some("work")).is_ok());
         assert!(normalize_vault(Some("BAD/VAULT")).is_err());
-        assert!(verify_sha256(b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+        assert!(verify_sha256(
+            b"abc",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        ));
         assert!(parse_version_tuple("0.1.0") < parse_version_tuple("0.1.1-beta.1"));
         assert!(parse_version_tuple("0.1.1-beta.1") < parse_version_tuple("0.1.1"));
     }
@@ -2019,24 +2357,84 @@ mod tests {
         let mut policy = VaultPolicy::new();
         policy.insert(
             "personal".to_string(),
-            VaultRule { read: vec!["claude".to_string()], write: vec!["claude".to_string()] },
+            VaultRule {
+                read: vec!["claude".to_string()],
+                write: vec!["claude".to_string()],
+            },
         );
         save_vault_policy(&policy, Some(&dir)).unwrap();
 
         // Ignored .env file is dropped
-        assert!(record_event("vscode", "save_file", Some(&json!(".env")), "ok", Some("app"), None, Some(&dir), None).is_none());
+        assert!(record_event(
+            "vscode",
+            "save_file",
+            Some(&json!(".env")),
+            "ok",
+            Some("app"),
+            None,
+            Some(&dir),
+            None
+        )
+        .is_none());
         // Denied write to personal
-        assert!(record_event("codex", "note", Some(&json!("secret")), "ok", Some("life"), Some("personal"), Some(&dir), None).is_none());
+        assert!(record_event(
+            "codex",
+            "note",
+            Some(&json!("secret")),
+            "ok",
+            Some("life"),
+            Some("personal"),
+            Some(&dir),
+            None
+        )
+        .is_none());
         // Allowed writes
-        assert!(record_event("claude", "note", Some(&json!("doctor appt")), "ok", Some("life"), Some("personal"), Some(&dir), None).is_some());
-        assert!(record_event("codex", "edit_file", Some(&json!("auth.rs")), "ok", Some("api"), Some("work"), Some(&dir), None).is_some());
+        assert!(record_event(
+            "claude",
+            "note",
+            Some(&json!("doctor appt")),
+            "ok",
+            Some("life"),
+            Some("personal"),
+            Some(&dir),
+            None
+        )
+        .is_some());
+        assert!(record_event(
+            "codex",
+            "edit_file",
+            Some(&json!("auth.rs")),
+            "ok",
+            Some("api"),
+            Some("work"),
+            Some(&dir),
+            None
+        )
+        .is_some());
 
-        let codex_view = recall_events(10, None, None, None, None, Some("codex"), 7, Some(&dir), None);
+        let codex_view = recall_events(
+            10,
+            None,
+            None,
+            None,
+            None,
+            Some("codex"),
+            7,
+            Some(&dir),
+            None,
+        );
         assert_eq!(codex_view.len(), 1);
         assert_eq!(codex_view[0].x, "auth.rs");
 
         // Pin & profile
-        let p = pin_memory("use rust core token=supersecret123", Some("sifony"), None, &["arch".to_string()], Some(&dir)).unwrap();
+        let p = pin_memory(
+            "use rust core token=supersecret123",
+            Some("sifony"),
+            None,
+            &["arch".to_string()],
+            Some(&dir),
+        )
+        .unwrap();
         assert!(!p.x.contains("supersecret123"));
         assert!(p.x.contains("[REDACTED]"));
         set_profile("lang", "Rust + TypeScript", None, Some(&dir)).unwrap();
@@ -2059,11 +2457,34 @@ mod tests {
         assert_eq!(s2.skipped, 2);
 
         // Delete
-        let dry = delete_events(None, None, None, None, Some("auth.rs"), true, Some(&dir), None).unwrap();
+        let dry = delete_events(
+            None,
+            None,
+            None,
+            None,
+            Some("auth.rs"),
+            true,
+            Some(&dir),
+            None,
+        )
+        .unwrap();
         assert_eq!(dry, 1);
-        let real = delete_events(None, None, None, None, Some("auth.rs"), false, Some(&dir), None).unwrap();
+        let real = delete_events(
+            None,
+            None,
+            None,
+            None,
+            Some("auth.rs"),
+            false,
+            Some(&dir),
+            None,
+        )
+        .unwrap();
         assert_eq!(real, 1);
-        assert_eq!(recall_events(10, None, None, None, None, None, 7, Some(&dir), None).len(), 1);
+        assert_eq!(
+            recall_events(10, None, None, None, None, None, 7, Some(&dir), None).len(),
+            1
+        );
 
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&dir2);
@@ -2072,14 +2493,27 @@ mod tests {
     #[test]
     fn mcp_roundtrip_and_notification_silence() {
         let dir = temp_dir("mcp");
-        assert!(handle_mcp_request(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}), "ide", Some(&dir)).is_none());
-        let init = handle_mcp_request(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}), "ide", Some(&dir)).unwrap();
+        assert!(handle_mcp_request(
+            &json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            "ide",
+            Some(&dir)
+        )
+        .is_none());
+        let init = handle_mcp_request(
+            &json!({"jsonrpc":"2.0","id":1,"method":"initialize"}),
+            "ide",
+            Some(&dir),
+        )
+        .unwrap();
         assert_eq!(init["result"]["serverInfo"]["version"], VERSION);
         let rec = handle_mcp_request(&json!({
             "jsonrpc":"2.0","id":2,"method":"tools/call",
             "params":{"name":"sifony_record","arguments":{"tool":"note","args":"rust mcp ok","project":"sifony"}}
         }), "ide", Some(&dir)).unwrap();
-        assert!(rec["result"]["content"][0]["text"].as_str().unwrap().contains("rust mcp ok"));
+        assert!(rec["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("rust mcp ok"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -2087,9 +2521,32 @@ mod tests {
     fn write_dedup_and_compact_archive() {
         let dir = temp_dir("compact");
         // Duplicate within 2s is skipped
-        assert!(record_event("antigravity", "edit_file", Some(&json!("app.rs")), "ok", Some("demo"), None, Some(&dir), None).is_some());
-        assert!(record_event("antigravity", "edit_file", Some(&json!("app.rs")), "ok", Some("demo"), None, Some(&dir), None).is_none());
-        assert_eq!(recall_events(10, None, None, None, None, None, 7, Some(&dir), None).len(), 1);
+        assert!(record_event(
+            "antigravity",
+            "edit_file",
+            Some(&json!("app.rs")),
+            "ok",
+            Some("demo"),
+            None,
+            Some(&dir),
+            None
+        )
+        .is_some());
+        assert!(record_event(
+            "antigravity",
+            "edit_file",
+            Some(&json!("app.rs")),
+            "ok",
+            Some("demo"),
+            None,
+            Some(&dir),
+            None
+        )
+        .is_none());
+        assert_eq!(
+            recall_events(10, None, None, None, None, None, 7, Some(&dir), None).len(),
+            1
+        );
 
         // Seed an old log from 2025-01-01 and compact
         let old_log = default_log_dir(Some(&dir)).join("2025-01-01.jsonl");
@@ -2106,7 +2563,35 @@ mod tests {
         assert_eq!(done.archived_events, 1);
         assert!(!old_log.is_file());
         assert!(archive_dir(Some(&dir)).join("2025-01.jsonl.gz").is_file());
-        assert!(digest_dir(Some(&dir)).join("2025-01.md").is_file());
+        let dig_path = digest_dir(Some(&dir)).join("2025-01.md");
+        assert!(dig_path.is_file());
+
+        // Incremental compact preserves prior host/project/error stats in digest
+        let old_log2 = default_log_dir(Some(&dir)).join("2025-01-02.jsonl");
+        fs::write(
+            &old_log2,
+            "{\"t\":1735776000,\"h\":\"vscode\",\"p\":\"demo\",\"a\":\"run_cmd\",\"x\":\"err.sh\",\"s\":\"err\"}\n",
+        ).unwrap();
+        let done2 = compact_logs(30, false, Some(&dir), None).unwrap();
+        assert_eq!(done2.archived_events, 1);
+        let md = fs::read_to_string(&dig_path).unwrap();
+        assert!(md.contains("Archived events: 2"), "digest: {md}");
+        assert!(md.contains("Errors: 1"), "digest: {md}");
+        assert!(md.contains("hermes=1"), "digest: {md}");
+        assert!(md.contains("vscode=1"), "digest: {md}");
+
+        // Corrupt existing archive fails loudly instead of silently overwriting
+        fs::write(
+            archive_dir(Some(&dir)).join("2025-01.jsonl.gz"),
+            b"not-gzip",
+        )
+        .unwrap();
+        fs::write(
+            &old_log2,
+            "{\"t\":1735862400,\"h\":\"vscode\",\"p\":\"demo\",\"a\":\"run_cmd\",\"x\":\"x.sh\",\"s\":\"ok\"}\n",
+        ).unwrap();
+        assert!(compact_logs(30, false, Some(&dir), None).is_err());
+        assert!(old_log2.is_file());
         let _ = fs::remove_dir_all(&dir);
     }
 }
