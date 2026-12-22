@@ -13,10 +13,12 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         with:
-          release-type: rust
+          release-type: simple
+          versioning-strategy: always-bump-patch
           extra-files: |
+            Cargo.toml
             pyproject.toml
             sifony_core.py
             install.sh
