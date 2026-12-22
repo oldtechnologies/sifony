@@ -15,8 +15,9 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@v4
         with:
-          release-type: rust
+          release-type: simple
           extra-files: |
+            Cargo.toml
             pyproject.toml
             sifony_core.py
             install.sh
