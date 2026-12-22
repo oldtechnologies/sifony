@@ -1,0 +1,38 @@
+name: Bug Report
+description: Report a reproducible bug in Sifony CLI, Rust core, or an adapter.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Rust CLI / core
+        - Python CLI / core
+        - install.sh / clean.sh
+        - Hermes adapter
+        - Antigravity hook
+        - VSCode / IDE extension
+        - Claude Code / Codex / OpenClaw adapter
+        - MCP server
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS & Version
+      placeholder: "macOS 15 / Ubuntu 24.04 — sifony 0.1.1"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: "1. Run ...\n2. Expected ...\n3. Actual ..."
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error Output (redact any secrets)
+      render: shell

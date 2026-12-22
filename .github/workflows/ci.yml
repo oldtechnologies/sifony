@@ -6,6 +6,10 @@ on:
   push:
     branches: [master, beta]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -17,8 +21,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+      - name: Check formatting (advisory until PR #7 merges)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - run: cargo build --release
@@ -34,6 +41,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Verify version sync across manifests
+        run: make version-check
       - run: python3 -m unittest discover -s tests -v
+      - name: Ruff lint (advisory)
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet "ruff>=0.4"
+          ruff check .
       - run: bash -n install.sh clean.sh
+      - run: shellcheck -S error install.sh clean.sh
       - run: node -c adapters/vscode/extension.js
+
+  python-38-compat:
+    name: Python 3.8 compat
+    # ubuntu-latest (26.04) dropped Python 3.8 builds in setup-python
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - run: python3 -m unittest discover -s tests -q
+
+  macos-bash-check:
+    name: macOS Bash 3.2 check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n install.sh clean.sh

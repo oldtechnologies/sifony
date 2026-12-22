@@ -36,13 +36,21 @@ htmlcov/
 # Agent & local hidden files/folders
 .*
 !.gitignore
-!.gitattributes
 !.env.example
+!.coderabbit.yaml
+!.editorconfig
+!.pre-commit-config.yaml
 .agents/
+graphify-out/
 .github/*
 !.github/
 !.github/workflows/
 !.github/workflows/*.yml
+!.github/dependabot.yml
+!.github/ISSUE_TEMPLATE/
+!.github/ISSUE_TEMPLATE/*.yml
+!.github/PULL_REQUEST_TEMPLATE.md
+!.github/copilot-instructions.md
 
 # Rust
 target/

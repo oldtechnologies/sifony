@@ -9,7 +9,7 @@
 //! - `~/.sifony/logs/YYYY-MM-DD.jsonl` (`{t,h,p,a,x,s,v?}`)
 //! - Optional Obsidian daily Markdown `<vault>/<folder>/YYYY-MM-DD.md`
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
@@ -31,6 +31,22 @@ pub const SCHEMA_VERSION: u32 = 1;
 pub const DEFAULT_INSTALL_DIR_NAME: &str = ".sifony";
 pub const DEFAULT_MAX_TARGET_LEN: usize = 160;
 pub const DEFAULT_VAULT: &str = "default";
+pub const MAX_HOST_LEN: usize = 32;
+pub const MAX_PROJECT_LEN: usize = 64;
+pub const MAX_ACTION_LEN: usize = 48;
+pub const MAX_PIN_LEN: usize = 512;
+pub const MAX_PROFILE_KEY_LEN: usize = 48;
+pub const MAX_PROFILE_VALUE_LEN: usize = 256;
+pub const MAX_TAG_LEN: usize = 24;
+pub const MAX_TAGS: usize = 8;
+pub const MAX_DIGEST_TARGETS: usize = 50;
+pub const MAX_DIGEST_ITEMS: usize = 50;
+pub const DEFAULT_RECALL_LIMIT: usize = 20;
+pub const DEFAULT_RECALL_DAYS: usize = 7;
+pub const DEFAULT_SEARCH_DAYS: usize = 30;
+pub const DEFAULT_PIN_LIMIT: usize = 50;
+pub const WRITE_DEDUP_SECS: i64 = 2;
+pub const DEFAULT_COMPACT_KEEP_DAYS: u32 = 30;
 
 const VALID_SINKS: &[&str] = &["jsonl", "obsidian", "both"];
 const VALID_CHANNELS: &[&str] = &["stable", "beta"];
@@ -186,6 +202,14 @@ pub struct ImportSummary {
     pub skipped: usize,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CompactSummary {
+    pub archived_files: usize,
+    pub archived_events: usize,
+    pub archive_months: Vec<String>,
+    pub dry_run: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateCheckCache {
     pub checked_at: i64,
@@ -220,6 +244,19 @@ pub fn default_log_dir(home: Option<&Path>) -> PathBuf {
     default_install_dir(home).join("logs")
 }
 
+/// Resolve log directory from explicit override, config, or default `~/.sifony/logs`.
+pub fn resolve_log_dir(home: Option<&Path>, log_dir_override: Option<&Path>) -> PathBuf {
+    if let Some(d) = log_dir_override {
+        return d.to_path_buf();
+    }
+    let cfg = load_config(home);
+    if cfg.log_dir.trim().is_empty() {
+        default_log_dir(home)
+    } else {
+        PathBuf::from(cfg.log_dir)
+    }
+}
+
 pub fn config_path(home: Option<&Path>) -> PathBuf {
     default_install_dir(home).join("config.json")
 }
@@ -238,6 +275,14 @@ pub fn profile_path(home: Option<&Path>) -> PathBuf {
 
 pub fn ignore_path(home: Option<&Path>) -> PathBuf {
     default_install_dir(home).join(".sifonyignore")
+}
+
+pub fn archive_dir(home: Option<&Path>) -> PathBuf {
+    default_install_dir(home).join("archive")
+}
+
+pub fn digest_dir(home: Option<&Path>) -> PathBuf {
+    default_install_dir(home).join("digest")
 }
 
 pub fn update_cache_path(home: Option<&Path>) -> PathBuf {
@@ -791,9 +836,9 @@ pub fn build_event(
 
     Ok(Event {
         t: timestamp.unwrap_or_else(now_unix),
-        h: truncate_chars(&norm_host, 32),
-        p: truncate_chars(&proj, 64),
-        a: truncate_chars(norm_action, 48),
+        h: truncate_chars(&norm_host, MAX_HOST_LEN),
+        p: truncate_chars(&proj, MAX_PROJECT_LEN),
+        a: truncate_chars(norm_action, MAX_ACTION_LEN),
         x: extract_target(args, max_target_len),
         s: norm_status.to_string(),
         v: if norm_vault == DEFAULT_VAULT { None } else { Some(norm_vault) },
@@ -834,6 +879,76 @@ pub fn append_obsidian(ev: &Event, vault_path: &Path, folder: &str) -> bool {
     append_lines_locked(&file, &[bullet], Some(&header))
 }
 
+/// Extensible sink interface (OCP/DIP) so new backends (e.g. R2/SQLite) need zero
+/// changes inside `record_event`.
+pub trait EventSink {
+    fn write(&self, ev: &Event) -> bool;
+}
+
+pub struct JsonlSink {
+    pub log_dir: PathBuf,
+}
+
+impl EventSink for JsonlSink {
+    fn write(&self, ev: &Event) -> bool {
+        append_jsonl(ev, &self.log_dir)
+    }
+}
+
+pub struct ObsidianSink {
+    pub vault_path: PathBuf,
+    pub folder: String,
+}
+
+impl EventSink for ObsidianSink {
+    fn write(&self, ev: &Event) -> bool {
+        append_obsidian(ev, &self.vault_path, &self.folder)
+    }
+}
+
+fn configured_sinks(cfg: &SifonyConfig, home: Option<&Path>) -> Vec<Box<dyn EventSink>> {
+    let mut sinks: Vec<Box<dyn EventSink>> = Vec::new();
+    if cfg.sink == "jsonl" || cfg.sink == "both" {
+        let log_dir = if cfg.log_dir.trim().is_empty() {
+            default_log_dir(home)
+        } else {
+            PathBuf::from(&cfg.log_dir)
+        };
+        sinks.push(Box::new(JsonlSink { log_dir }));
+    }
+    if (cfg.sink == "obsidian" || cfg.sink == "both") && !cfg.obsidian_vault.trim().is_empty() {
+        sinks.push(Box::new(ObsidianSink {
+            vault_path: PathBuf::from(&cfg.obsidian_vault),
+            folder: cfg.obsidian_folder.clone(),
+        }));
+    }
+    sinks
+}
+
+fn is_recent_duplicate(ev: &Event, log_dir: &Path) -> bool {
+    let file = log_dir.join(format!("{}.jsonl", date_for_ts(ev.t)));
+    if !file.is_file() {
+        return false;
+    }
+    let mut is_dup = false;
+    let _ = read_lines_reverse(&file, |line| {
+        if let Ok(prev) = serde_json::from_str::<Event>(line) {
+            if prev.h == ev.h
+                && prev.p == ev.p
+                && prev.a == ev.a
+                && prev.x == ev.x
+                && prev.s == ev.s
+                && prev.v == ev.v
+                && (ev.t - prev.t).abs() <= WRITE_DEDUP_SECS
+            {
+                is_dup = true;
+            }
+        }
+        false // check only the single most recent line
+    });
+    is_dup
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn record_event(
     host: &str,
@@ -865,17 +980,19 @@ pub fn record_event(
     if is_ignored_target(&ev.x, home) {
         return None;
     }
-
     if cfg.sink == "jsonl" || cfg.sink == "both" {
         let log_dir = if cfg.log_dir.trim().is_empty() {
             default_log_dir(home)
         } else {
             PathBuf::from(&cfg.log_dir)
         };
-        append_jsonl(&ev, &log_dir);
+        if is_recent_duplicate(&ev, &log_dir) {
+            return None;
+        }
     }
-    if (cfg.sink == "obsidian" || cfg.sink == "both") && !cfg.obsidian_vault.trim().is_empty() {
-        append_obsidian(&ev, Path::new(&cfg.obsidian_vault), &cfg.obsidian_folder);
+
+    for sink in configured_sinks(cfg, home) {
+        sink.write(&ev);
     }
     Some(ev)
 }
@@ -931,13 +1048,7 @@ pub fn recall_events(
 ) -> Vec<Event> {
     let target_limit = limit.max(1);
     let target_days = days.max(1);
-    let log_dir = match log_dir_override {
-        Some(d) => d.to_path_buf(),
-        None => {
-            let cfg = load_config(home);
-            if cfg.log_dir.trim().is_empty() { default_log_dir(home) } else { PathBuf::from(cfg.log_dir) }
-        }
-    };
+    let log_dir = resolve_log_dir(home, log_dir_override);
     if !log_dir.is_dir() {
         return Vec::new();
     }
@@ -1013,13 +1124,7 @@ pub fn build_digest(date_str: Option<&str>, home: Option<&Path>, log_dir_overrid
         Some(d) => validate_date_str(d)?,
         None => today_date_str(),
     };
-    let log_dir = match log_dir_override {
-        Some(d) => d.to_path_buf(),
-        None => {
-            let cfg = load_config(home);
-            if cfg.log_dir.trim().is_empty() { default_log_dir(home) } else { PathBuf::from(cfg.log_dir) }
-        }
-    };
+    let log_dir = resolve_log_dir(home, log_dir_override);
     let log_file = log_dir.join(format!("{target_date}.jsonl"));
 
     let mut by_host: BTreeMap<String, usize> = BTreeMap::new();
@@ -1044,7 +1149,7 @@ pub fn build_digest(date_str: Option<&str>, home: Option<&Path>, log_dir_overrid
             *by_host.entry(ev.h.clone()).or_insert(0) += 1;
             *by_project.entry(ev.p.clone()).or_insert(0) += 1;
             *by_action.entry(ev.a.clone()).or_insert(0) += 1;
-            if !ev.x.is_empty() && seen_targets.len() < 50 && seen_targets.insert(ev.x.clone()) {
+            if !ev.x.is_empty() && seen_targets.len() < MAX_DIGEST_TARGETS && seen_targets.insert(ev.x.clone()) {
                 targets.push(ev.x.clone());
             }
             let key = (ev.p, ev.a.clone(), if ev.x.is_empty() { ev.a.clone() } else { ev.x });
@@ -1068,9 +1173,9 @@ pub fn build_digest(date_str: Option<&str>, home: Option<&Path>, log_dir_overrid
         by_project,
         by_action,
         targets,
-        completed: map_to_items(completed, 50),
-        pending: map_to_items(pending, 50),
-        error_items: map_to_items(error_items, 50),
+        completed: map_to_items(completed, MAX_DIGEST_ITEMS),
+        pending: map_to_items(pending, MAX_DIGEST_ITEMS),
+        error_items: map_to_items(error_items, MAX_DIGEST_ITEMS),
     })
 }
 
@@ -1113,20 +1218,20 @@ pub fn pin_memory(text: &str, project: Option<&str>, vault: Option<&str>, tags: 
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "default".to_string());
-    let proj = truncate_chars(project.filter(|s| !s.trim().is_empty()).unwrap_or(&cwd_name).trim(), 64);
+    let proj = truncate_chars(project.filter(|s| !s.trim().is_empty()).unwrap_or(&cwd_name).trim(), MAX_PROJECT_LEN);
     let ts = now_unix();
     let id = sha256_hex(format!("{ts}|{proj}|{norm_vault}|{cleaned}").as_bytes())[..8].to_string();
     let norm_tags: Vec<String> = tags
         .iter()
-        .map(|t| truncate_chars(&t.trim().to_ascii_lowercase(), 24))
+        .map(|t| truncate_chars(&t.trim().to_ascii_lowercase(), MAX_TAG_LEN))
         .filter(|t| !t.is_empty())
-        .take(8)
+        .take(MAX_TAGS)
         .collect();
     let entry = PinnedEntry {
         id,
         t: ts,
         p: proj,
-        x: truncate_chars(&cleaned, 512),
+        x: truncate_chars(&cleaned, MAX_PIN_LEN),
         v: if norm_vault == DEFAULT_VAULT { None } else { Some(norm_vault) },
         g: if norm_tags.is_empty() { None } else { Some(norm_tags) },
     };
@@ -1197,8 +1302,8 @@ pub fn unpin_memory(pin_id: &str, home: Option<&Path>) -> bool {
 
 pub fn set_profile(key: &str, value: &str, project: Option<&str>, home: Option<&Path>) -> Result<ProfileEntry, String> {
     let k = key.trim().to_ascii_lowercase();
-    if k.is_empty() || k.len() > 48 {
-        return Err("Profile key must be 1-48 characters".to_string());
+    if k.is_empty() || k.len() > MAX_PROFILE_KEY_LEN {
+        return Err(format!("Profile key must be 1-{MAX_PROFILE_KEY_LEN} characters"));
     }
     let v = redact_secrets(&value.split_whitespace().collect::<Vec<_>>().join(" "));
     if v.is_empty() {
@@ -1206,7 +1311,7 @@ pub fn set_profile(key: &str, value: &str, project: Option<&str>, home: Option<&
     }
     let entry = ProfileEntry {
         k,
-        v: truncate_chars(&v, 256),
+        v: truncate_chars(&v, MAX_PROFILE_VALUE_LEN),
         p: project.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
         t: now_unix(),
     };
@@ -1356,13 +1461,7 @@ pub fn import_events(
     home: Option<&Path>,
     log_dir_override: Option<&Path>,
 ) -> Result<ImportSummary, String> {
-    let log_dir = match log_dir_override {
-        Some(d) => d.to_path_buf(),
-        None => {
-            let cfg = load_config(home);
-            if cfg.log_dir.trim().is_empty() { default_log_dir(home) } else { PathBuf::from(cfg.log_dir) }
-        }
-    };
+    let log_dir = resolve_log_dir(home, log_dir_override);
     let raw_bytes = fs::read(src_path).map_err(|e| e.to_string())?;
     let text = if src_path.extension().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("gz")).unwrap_or(false)
         || (raw_bytes.len() >= 2 && raw_bytes[0] == 0x1f && raw_bytes[1] == 0x8b)
@@ -1443,13 +1542,7 @@ pub fn delete_events(
     let vault_f = vault.map(|v| normalize_vault(Some(v))).transpose()?;
     let text_f = contains.map(|s| s.trim().to_ascii_lowercase());
 
-    let log_dir = match log_dir_override {
-        Some(d) => d.to_path_buf(),
-        None => {
-            let cfg = load_config(home);
-            if cfg.log_dir.trim().is_empty() { default_log_dir(home) } else { PathBuf::from(cfg.log_dir) }
-        }
-    };
+    let log_dir = resolve_log_dir(home, log_dir_override);
     if !log_dir.is_dir() {
         return Ok(0);
     }
@@ -1536,6 +1629,122 @@ pub fn delete_events(
         }
     }
     Ok(removed)
+}
+
+// ── Hot/Cold Compaction (`archive/YYYY-MM.jsonl.gz` + `digest/YYYY-MM.md`) ──
+
+pub fn compact_logs(
+    keep_days: u32,
+    dry_run: bool,
+    home: Option<&Path>,
+    log_dir_override: Option<&Path>,
+) -> Result<CompactSummary, String> {
+    let log_dir = resolve_log_dir(home, log_dir_override);
+    if !log_dir.is_dir() {
+        return Ok(CompactSummary { dry_run, ..CompactSummary::default() });
+    }
+    let cutoff_date = (Local::now() - chrono::Duration::days(i64::from(keep_days)))
+        .format("%Y-%m-%d")
+        .to_string();
+
+    let mut by_month: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    for entry in fs::read_dir(&log_dir).map_err(|e| e.to_string())?.flatten() {
+        let path = entry.path();
+        if !path.is_file() || path.extension().and_then(|s| s.to_str()) != Some("jsonl") {
+            continue;
+        }
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        if !date_re().is_match(stem) || stem >= cutoff_date.as_str() {
+            continue;
+        }
+        let month = stem[..7].to_string();
+        by_month.entry(month).or_default().push(path);
+    }
+
+    let mut summary = CompactSummary { dry_run, ..CompactSummary::default() };
+    let arch_root = archive_dir(home);
+    let dig_root = digest_dir(home);
+
+    for (month, mut files) in by_month {
+        files.sort();
+        summary.archive_months.push(month.clone());
+        summary.archived_files += files.len();
+
+        let mut month_lines: Vec<String> = Vec::new();
+        let mut by_host: BTreeMap<String, usize> = BTreeMap::new();
+        let mut by_project: BTreeMap<String, usize> = BTreeMap::new();
+        let mut errors = 0usize;
+
+        let arch_path = arch_root.join(format!("{month}.jsonl.gz"));
+        if !dry_run && arch_path.is_file() {
+            if let Ok(bytes) = fs::read(&arch_path) {
+                let mut dec = GzDecoder::new(&bytes[..]);
+                let mut existing = String::new();
+                if dec.read_to_string(&mut existing).is_ok() {
+                    for l in existing.lines() {
+                        let t = l.trim();
+                        if !t.is_empty() {
+                            month_lines.push(t.to_string());
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut seen: HashSet<String> = month_lines
+            .iter()
+            .filter_map(|l| serde_json::from_str::<Event>(l).ok().map(|e| event_fingerprint(&e)))
+            .collect();
+
+        for file in &files {
+            let Ok(raw) = fs::read_to_string(file) else { continue };
+            for l in raw.lines() {
+                let t = l.trim();
+                if t.is_empty() {
+                    continue;
+                }
+                if let Ok(ev) = serde_json::from_str::<Event>(t) {
+                    if !seen.insert(event_fingerprint(&ev)) {
+                        continue;
+                    }
+                    *by_host.entry(ev.h.clone()).or_insert(0) += 1;
+                    *by_project.entry(ev.p.clone()).or_insert(0) += 1;
+                    if ev.s == "err" {
+                        errors += 1;
+                    }
+                    summary.archived_events += 1;
+                    month_lines.push(t.to_string());
+                }
+            }
+        }
+
+        if !dry_run && !month_lines.is_empty() {
+            fs::create_dir_all(&arch_root).map_err(|e| e.to_string())?;
+            fs::create_dir_all(&dig_root).map_err(|e| e.to_string())?;
+            let payload = format!("{}\n", month_lines.join("\n"));
+            let mut enc = GzEncoder::new(Vec::new(), Compression::best());
+            enc.write_all(payload.as_bytes()).map_err(|e| e.to_string())?;
+            let gz_bytes = enc.finish().map_err(|e| e.to_string())?;
+            let tmp = arch_path.with_file_name(format!(".{month}.{}.tmp", std::process::id()));
+            fs::write(&tmp, gz_bytes).map_err(|e| e.to_string())?;
+            fs::rename(&tmp, &arch_path).map_err(|e| e.to_string())?;
+
+            let hosts_s: Vec<String> = by_host.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let projs_s: Vec<String> = by_project.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let md = format!(
+                "# Sifony Monthly Summary — {month}\n\n- Archived events: {}\n- Errors: {errors}\n- By host: {}\n- By project: {}\n- Archive: `{}`\n",
+                month_lines.len(),
+                hosts_s.join(", "),
+                projs_s.join(", "),
+                arch_path.display()
+            );
+            let _ = atomic_write(&dig_root.join(format!("{month}.md")), &md);
+            for file in &files {
+                let _ = fs::remove_file(file);
+            }
+        }
+    }
+    Ok(summary)
 }
 
 // ── Update cache (24h TTL, non-blocking) ────────────────────────────
@@ -1664,12 +1873,12 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
             let get_u64 = |k: &str, d: u64| args.and_then(|a| a.get(k)).and_then(|v| v.as_u64()).unwrap_or(d) as usize;
             let result: Result<Value, String> = match name {
                 "sifony_recall" => Ok(json!(recall_events(
-                    get_u64("limit", 20), get_str("project"), get_str("host"), None,
-                    get_str("vault"), Some(caller_host), get_u64("days", 7), home, None
+                    get_u64("limit", DEFAULT_RECALL_LIMIT as u64), get_str("project"), get_str("host"), None,
+                    get_str("vault"), Some(caller_host), get_u64("days", DEFAULT_RECALL_DAYS as u64), home, None
                 ))),
                 "sifony_search" => Ok(json!(recall_events(
-                    get_u64("limit", 20), get_str("project"), get_str("host"), get_str("query"),
-                    get_str("vault"), Some(caller_host), get_u64("days", 30), home, None
+                    get_u64("limit", DEFAULT_RECALL_LIMIT as u64), get_str("project"), get_str("host"), get_str("query"),
+                    get_str("vault"), Some(caller_host), get_u64("days", DEFAULT_SEARCH_DAYS as u64), home, None
                 ))),
                 "sifony_record" => {
                     let arg_val = args.and_then(|a| a.get("args"));
@@ -1725,10 +1934,6 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
         })),
     }
 }
-
-/// Suppress unused warnings for HashMap if kept for future indexing.
-#[allow(dead_code)]
-fn _unused_map() -> HashMap<String, usize> { HashMap::new() }
 
 // ── Tests ───────────────────────────────────────────────────────────
 
@@ -1875,6 +2080,33 @@ mod tests {
             "params":{"name":"sifony_record","arguments":{"tool":"note","args":"rust mcp ok","project":"sifony"}}
         }), "ide", Some(&dir)).unwrap();
         assert!(rec["result"]["content"][0]["text"].as_str().unwrap().contains("rust mcp ok"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_dedup_and_compact_archive() {
+        let dir = temp_dir("compact");
+        // Duplicate within 2s is skipped
+        assert!(record_event("antigravity", "edit_file", Some(&json!("app.rs")), "ok", Some("demo"), None, Some(&dir), None).is_some());
+        assert!(record_event("antigravity", "edit_file", Some(&json!("app.rs")), "ok", Some("demo"), None, Some(&dir), None).is_none());
+        assert_eq!(recall_events(10, None, None, None, None, None, 7, Some(&dir), None).len(), 1);
+
+        // Seed an old log from 2025-01-01 and compact
+        let old_log = default_log_dir(Some(&dir)).join("2025-01-01.jsonl");
+        fs::write(
+            &old_log,
+            "{\"t\":1735689600,\"h\":\"hermes\",\"p\":\"demo\",\"a\":\"edit_file\",\"x\":\"old.py\",\"s\":\"ok\"}\n",
+        ).unwrap();
+        let dry = compact_logs(30, true, Some(&dir), None).unwrap();
+        assert_eq!(dry.archived_files, 1);
+        assert!(old_log.is_file());
+
+        let done = compact_logs(30, false, Some(&dir), None).unwrap();
+        assert_eq!(done.archived_files, 1);
+        assert_eq!(done.archived_events, 1);
+        assert!(!old_log.is_file());
+        assert!(archive_dir(Some(&dir)).join("2025-01.jsonl.gz").is_file());
+        assert!(digest_dir(Some(&dir)).join("2025-01.md").is_file());
         let _ = fs::remove_dir_all(&dir);
     }
 }

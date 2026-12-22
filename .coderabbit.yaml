@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  profile: assertive
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - master
+      - beta
+  path_instructions:
+    - path: "crates/**"
+      instructions: "Focus on panics/unwrap/expect safety, file-locking races, path traversal, secret leaks, and allocation efficiency."
+    - path: "**/*.py"
+      instructions: "Enforce stdlib-only runtime, fail-open hooks (always exit 0), None-safety, and secret redaction."
+    - path: "*.sh"
+      instructions: "Verify compatibility with both macOS Bash 3.2 and Linux Bash 5.x (e.g. never ${#ARR[@]:-0})."

@@ -9,6 +9,7 @@ VSCode/Antigravity.
 from __future__ import annotations
 
 import datetime as _dt
+import fnmatch as _fnmatch
 import gzip as _gzip
 import hashlib as _hashlib
 import json
@@ -32,7 +33,7 @@ except ImportError:  # POSIX
     _msvcrt = None  # type: ignore[assignment]
 
 # Package version shared across core, CLI, and installer.
-VERSION: str = "0.1.1"
+VERSION: str = "0.1.1"  # x-release-please-version
 
 # Default directory name under user home for sifony state and logs.
 DEFAULT_INSTALL_DIR_NAME: str = ".sifony"
@@ -45,6 +46,19 @@ VALID_SINKS: frozenset[str] = frozenset({"jsonl", "obsidian", "both"})
 
 # Valid release channels for installs and updates.
 VALID_CHANNELS: frozenset[str] = frozenset({"stable", "beta"})
+
+# Default filename/path glob patterns skipped to prevent logging sensitive paths.
+DEFAULT_IGNORE_PATTERNS: tuple[str, ...] = (
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa*",
+    "id_ed25519*",
+    "*secret*",
+)
 
 # Shared logger for all sifony modules and adapters.
 logger: logging.Logger = logging.getLogger("sifony")
@@ -196,6 +210,46 @@ def default_log_dir(home: Optional[Path] = None) -> Path:
     @return: Path to the daily JSONL log directory.
     """
     return default_install_dir(home) / "logs"
+
+
+def ignore_path(home: Optional[Path] = None) -> Path:
+    """Return path to ``~/.sifony/.sifonyignore``."""
+    return default_install_dir(home) / ".sifonyignore"
+
+
+def load_ignore_patterns(home: Optional[Path] = None) -> list[str]:
+    """Load default plus user-defined glob ignore patterns from ``.sifonyignore``."""
+    patterns = list(DEFAULT_IGNORE_PATTERNS)
+    file = ignore_path(home)
+    if file.is_file():
+        try:
+            for raw in file.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = raw.strip()
+                if line and not line.startswith("#") and line.lower() not in {p.lower() for p in patterns}:
+                    patterns.append(line)
+        except OSError:
+            pass
+    return patterns
+
+
+def is_ignored_target(target: str, home: Optional[Path] = None) -> bool:
+    """Return True if target path or any whitespace-delimited token matches ``.sifonyignore``."""
+    cleaned = (target or "").strip()
+    if not cleaned:
+        return False
+    patterns = load_ignore_patterns(home)
+    base = Path(cleaned).name.lower()
+    full = cleaned.lower()
+    tokens = [tok.lower() for tok in cleaned.split()]
+    tok_bases = [Path(tok).name for tok in tokens]
+    for pat in patterns:
+        p = pat.lower()
+        if _fnmatch.fnmatchcase(base, p) or _fnmatch.fnmatchcase(full, p):
+            return True
+        for tok, tb in zip(tokens, tok_bases):
+            if _fnmatch.fnmatchcase(tb, p) or _fnmatch.fnmatchcase(tok, p):
+                return True
+    return False
 
 
 def config_path(home: Optional[Path] = None) -> Path:
@@ -669,6 +723,8 @@ def record_event(
             vault=norm_vault,
             max_target_len=cfg.max_target_len,
         )
+        if is_ignored_target(event.get("x", ""), home=home):
+            return None
 
         if cfg.sink in {"jsonl", "both"}:
             log_path = Path(cfg.log_dir) if cfg.log_dir else default_log_dir(home)
@@ -707,6 +763,13 @@ def _iter_lines_reverse(path: Path, chunk_size: int = 8192):
                 yield text
 
 
+def resolve_log_dir(home: Optional[Path] = None, log_dir: Optional[Path] = None) -> Path:
+    """Resolve the active log directory from explicit override, config, or default."""
+    if log_dir is not None:
+        return Path(log_dir)
+    return Path(load_config(home).log_dir or default_log_dir(home))
+
+
 def recall_events(
     limit: int = 20,
     *,
@@ -738,7 +801,7 @@ def recall_events(
     """
     target_limit = max(1, int(limit))
     target_days = max(1, int(days))
-    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+    resolved_log_dir = resolve_log_dir(home, log_dir)
 
     if not resolved_log_dir.is_dir():
         return []
@@ -1014,7 +1077,7 @@ def import_events(
 
     @return: Summary dict ``{"imported": N, "skipped": M}``.
     """
-    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+    resolved_log_dir = resolve_log_dir(home, log_dir)
     src = Path(src_path)
     raw_bytes = src.read_bytes()
     if src.suffix.lower() == ".gz" or raw_bytes[:2] == b"\x1f\x8b":
@@ -1089,7 +1152,7 @@ def delete_events(
     vault_filter = normalize_vault(vault) if vault else None
     text_filter = contains.strip().lower() if contains else None
 
-    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+    resolved_log_dir = resolve_log_dir(home, log_dir)
     if not resolved_log_dir.is_dir():
         return 0
 
@@ -1186,7 +1249,7 @@ def build_digest(
     @return: Aggregated counts and deduplicated Completed/Pending/Errors items.
     """
     target_date = validate_date_str(date_str) if date_str else _dt.date.today().strftime("%Y-%m-%d")
-    resolved_log_dir = Path(log_dir) if log_dir is not None else Path(load_config(home).log_dir or default_log_dir(home))
+    resolved_log_dir = resolve_log_dir(home, log_dir)
     log_file = resolved_log_dir / f"{target_date}.jsonl"
 
     by_host: dict[str, int] = {}
