@@ -30,12 +30,30 @@
 
 ## Why Sifony?
 
-| | Sifony | Cloud memory tools |
-|---|---|---|
-| Price | **Free** | Paid tiers |
-| Runs on | **Your computer (local files)** | Someone else's servers |
-| Setup | **1 command, no Docker** | Accounts, keys, containers |
-| Extra AI tokens | **0** | Extra LLM calls per save |
+| | Sifony | Self-hosted DB / Docker tools | Cloud memory APIs |
+|---|---|---|---|
+| Price | **Free (MIT)** | Free (infra cost) | Paid tiers / quotas |
+| Storage | **Plain JSONL (`~/.sifony/`)** | Postgres / Qdrant / Neo4j | Remote servers |
+| Setup | **1 command, 0 containers** | Docker + DB migrations | Accounts + API keys |
+| Extra LLM tokens | **0** | Often LLM-per-write | LLM-per-write / summarize |
+| Secret safety | **Redacted + `.sifonyignore`** | Varies | Sent off-device |
+| Offline | **100%** | Local only | No |
+
+## Benchmarks
+
+Measured locally on macOS (`arm64`) with `sifony v0.1.3` release binary:
+
+| Metric | Result |
+|---|---|
+| Rust binary size | **1.4 MB** |
+| `sifony record` latency (median / p95) | **6.8 ms / 7.8 ms** |
+| `sifony recall --last 10` latency (median) | **5.3 ms** |
+| Python fallback `record` (median) | **86.6 ms** |
+| 1,000 events on disk (raw JSONL) | **137 KB** |
+| 1,000 events compacted (`.gz`) | **6 KB** |
+| Background daemons / LLM calls | **0 / 0** |
+
+*Trade-off: keyword search over local JSONL instead of vector/semantic search — keeping Sifony fast, auditable, and zero-dependency.*
 
 ## Quick Install
 
