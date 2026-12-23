@@ -80,3 +80,37 @@ jobs:
       - uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  config-and-workflows:
+    name: YAML, JSON & TOML checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate YAML files (workflows, templates, configs)
+        run: |
+          ruby -ryaml -e '
+            files = Dir.glob(".github/**/*.{yml,yaml}") + [".coderabbit.yaml", ".pre-commit-config.yaml", "adapters/hermes/plugin.yaml"]
+            files.select { |f| File.exist?(f) }.each do |f|
+              YAML.load_file(f)
+              puts "YAML OK: #{f}"
+            end
+          '
+      - name: Validate JSON files
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          for f in ["server.json", "glama.json", "release-please-config.json", ".release-please-manifest.json", "adapters/vscode/package.json"]:
+              json.loads(pathlib.Path(f).read_text(encoding="utf-8"))
+              print("JSON OK:", f)
+          PY
+      - name: Validate TOML files
+        run: |
+          python3 - <<'PY'
+          import tomllib, pathlib
+          for f in ["Cargo.toml", "crates/sifony-cli/Cargo.toml", "crates/sifony-core/Cargo.toml", "pyproject.toml"]:
+              tomllib.loads(pathlib.Path(f).read_text(encoding="utf-8"))
+              print("TOML OK:", f)
+          PY
