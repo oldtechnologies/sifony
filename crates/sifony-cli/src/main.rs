@@ -196,6 +196,7 @@ fn cmd_help() {
     println!("  delete [filters] [--dry-run]  Delete matching events");
     println!("  compact [--keep-days 30]      Archive old logs to .jsonl.gz + summary");
     println!("  ignore [--init]               Show or initialize .sifonyignore");
+    println!("  update [--check]              Show current version and upgrade commands");
     println!("  mcp [--host H|--print-config] Run stdio MCP server");
     println!("  hook <host>                   Fast PostToolUse stdin hook");
 }
@@ -213,6 +214,16 @@ fn main() -> ExitCode {
     match cmd {
         "version" | "-v" | "--version" => {
             println!("sifony {VERSION}");
+            ExitCode::SUCCESS
+        }
+        "update" => {
+            println!("sifony {VERSION}");
+            println!("Upgrade with the manager you installed with:");
+            println!("  brew:   brew upgrade sifony");
+            println!("  uv:     uv tool upgrade sifony");
+            println!("  pip:    pip install -U sifony");
+            println!("  cargo:  cargo install sifony-cli");
+            println!("  script: curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash");
             ExitCode::SUCCESS
         }
         "help" | "-h" | "--help" => {
