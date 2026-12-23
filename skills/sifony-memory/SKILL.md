@@ -13,7 +13,7 @@ When starting work in a project, load the user's preferences, pinned decisions, 
 sifony profile --md --project <project-name>
 sifony recall --last 15 --project <project-name>
 ```
-If connected via MCP (`sifony mcp`), call `sifony_profile` and `sifony_recall` instead.
+If connected via MCP (`sifony mcp`), call `profile` and `recall` instead.
 
 ## After a Spike, Decision, or Milestone (Record Context)
 File edits and commands are captured automatically by hooks, but pure design decisions or preferences are not. Save them cleanly:

@@ -2057,7 +2057,7 @@ pub fn save_update_cache(cache: &UpdateCheckCache, home: Option<&Path>) -> Resul
 pub fn mcp_tools_schema() -> Value {
     json!([
         {
-            "name": "sifony_recall",
+            "name": "recall",
             "description": "Recall recent cross-agent work memory events (zero LLM tokens).",
             "inputSchema": {
                 "type": "object",
@@ -2071,7 +2071,7 @@ pub fn mcp_tools_schema() -> Value {
             }
         },
         {
-            "name": "sifony_search",
+            "name": "search",
             "description": "Search cross-agent memory events by keyword.",
             "inputSchema": {
                 "type": "object",
@@ -2087,7 +2087,7 @@ pub fn mcp_tools_schema() -> Value {
             }
         },
         {
-            "name": "sifony_record",
+            "name": "record",
             "description": "Record a milestone, decision, or action into Sifony memory.",
             "inputSchema": {
                 "type": "object",
@@ -2103,7 +2103,7 @@ pub fn mcp_tools_schema() -> Value {
             }
         },
         {
-            "name": "sifony_digest",
+            "name": "digest",
             "description": "Return a zero-token daily summary (Completed / Pending / Errors).",
             "inputSchema": {
                 "type": "object",
@@ -2113,7 +2113,7 @@ pub fn mcp_tools_schema() -> Value {
             }
         },
         {
-            "name": "sifony_pin",
+            "name": "pin",
             "description": "Save a durable high-signal decision or fact.",
             "inputSchema": {
                 "type": "object",
@@ -2126,7 +2126,7 @@ pub fn mcp_tools_schema() -> Value {
             }
         },
         {
-            "name": "sifony_profile",
+            "name": "profile",
             "description": "Return the compact <1KB universal profile.md context card.",
             "inputSchema": {
                 "type": "object",
@@ -2178,7 +2178,7 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                     .unwrap_or(d) as usize
             };
             let result: Result<Value, String> = match name {
-                "sifony_recall" => Ok(json!(recall_events(
+                "recall" | "sifony_recall" => Ok(json!(recall_events(
                     get_u64("limit", DEFAULT_RECALL_LIMIT as u64),
                     get_str("project"),
                     get_str("host"),
@@ -2189,7 +2189,7 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                     home,
                     None
                 ))),
-                "sifony_search" => Ok(json!(recall_events(
+                "search" | "sifony_search" => Ok(json!(recall_events(
                     get_u64("limit", DEFAULT_RECALL_LIMIT as u64),
                     get_str("project"),
                     get_str("host"),
@@ -2200,7 +2200,7 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                     home,
                     None
                 ))),
-                "sifony_record" => {
+                "record" | "sifony_record" => {
                     let arg_val = args.and_then(|a| a.get("args"));
                     let ev = record_event(
                         get_str("host").unwrap_or(caller_host),
@@ -2214,8 +2214,10 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                     );
                     Ok(json!({"recorded": ev.is_some(), "event": ev}))
                 }
-                "sifony_digest" => build_digest(get_str("date"), home, None).map(|d| json!(d)),
-                "sifony_pin" => pin_memory(
+                "digest" | "sifony_digest" => {
+                    build_digest(get_str("date"), home, None).map(|d| json!(d))
+                }
+                "pin" | "sifony_pin" => pin_memory(
                     get_str("text").unwrap_or(""),
                     get_str("project"),
                     get_str("vault"),
@@ -2223,7 +2225,9 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                     home,
                 )
                 .map(|e| json!(e)),
-                "sifony_profile" => Ok(json!(render_profile_md(get_str("project"), home))),
+                "profile" | "sifony_profile" => {
+                    Ok(json!(render_profile_md(get_str("project"), home)))
+                }
                 _ => {
                     return Some(json!({
                         "jsonrpc": "2.0",
@@ -2508,7 +2512,7 @@ mod tests {
         assert_eq!(init["result"]["serverInfo"]["version"], VERSION);
         let rec = handle_mcp_request(&json!({
             "jsonrpc":"2.0","id":2,"method":"tools/call",
-            "params":{"name":"sifony_record","arguments":{"tool":"note","args":"rust mcp ok","project":"sifony"}}
+            "params":{"name":"record","arguments":{"tool":"note","args":"rust mcp ok","project":"sifony"}}
         }), "ide", Some(&dir)).unwrap();
         assert!(rec["result"]["content"][0]["text"]
             .as_str()

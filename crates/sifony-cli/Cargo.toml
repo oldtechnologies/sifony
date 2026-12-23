@@ -1,9 +1,14 @@
 [package]
 name = "sifony-cli"
+description = "One memory for all your AI agents — local CLI and MCP server"
+readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [[bin]]
 name = "sifony"
@@ -12,4 +17,4 @@ path = "src/main.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sifony-core = { path = "../sifony-core" }
+sifony-core = { version = "0.1.2", path = "../sifony-core" } # x-release-please-version
