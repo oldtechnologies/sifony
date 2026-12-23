@@ -22,7 +22,7 @@ jobs:
           stale-issue-label: stale
           stale-pr-label: stale
           exempt-issue-labels: good first issue,help wanted,pinned,security,enhancement
-          exempt-pr-labels: pinned,dependencies,autorelease: pending
+          exempt-pr-labels: "pinned,dependencies,autorelease: pending"
           remove-stale-when-updated: true
           stale-issue-message: >
             This issue has been inactive for 60 days and is marked stale.
