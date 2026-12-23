@@ -43,8 +43,7 @@ jobs:
       - name: Verify version sync across manifests
         run: make version-check
       - run: python3 -m unittest discover -s tests -v
-      - name: Ruff lint (advisory)
-        continue-on-error: true
+      - name: Ruff lint
         run: |
           python3 -m pip install --quiet "ruff>=0.4"
           ruff check .
@@ -66,6 +65,8 @@ jobs:
   macos-bash-check:
     name: macOS Bash 3.2 check
     runs-on: macos-latest
+    # Advisory: free-tier macOS runners occasionally queue/cancel on concurrency limits
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - run: bash -n install.sh clean.sh
