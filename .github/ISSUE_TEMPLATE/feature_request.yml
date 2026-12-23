@@ -1,7 +1,21 @@
 name: Feature Request
-description: Suggest an improvement or new host adapter for Sifony.
+description: Suggest an improvement, CLI command, or workflow enhancement for Sifony.
 labels: ["enhancement"]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Rust CLI / core
+        - Python CLI / core
+        - MCP server
+        - Hooks / install.sh / clean.sh
+        - Existing agent adapter
+        - Docs / onboarding
+        - Other
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:
@@ -16,3 +30,15 @@ body:
       placeholder: "Keep it zero-Docker, zero-token default, and minimal."
     validations:
       required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      placeholder: "Optional — any workaround or design trade-off?"
+  - type: checkbox
+    id: checklist
+    attributes:
+      label: Design Fit
+      options:
+        - label: Works offline with zero extra LLM tokens
+        - label: I'm open to submitting a PR for this

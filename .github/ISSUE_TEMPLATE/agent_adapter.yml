@@ -1,12 +1,12 @@
 name: New Agent Adapter
-description: Request or claim support for another AI agent or IDE (Cursor, Cline, Windsurf, Zed, etc.).
+description: Request or claim support for another AI agent or IDE (Cursor, Windsurf, GitHub Copilot, Gemini CLI, etc.).
 labels: ["enhancement", "good first issue"]
 body:
   - type: input
     id: agent
     attributes:
       label: Agent / IDE Name
-      placeholder: "e.g. Cursor, Cline, Windsurf, Zed"
+      placeholder: "e.g. Cursor, Windsurf, GitHub Copilot, Gemini CLI"
     validations:
       required: true
   - type: textarea

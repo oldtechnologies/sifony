@@ -17,6 +17,20 @@ body:
         - MCP server
     validations:
       required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Install Method
+      options:
+        - install.sh
+        - Homebrew
+        - uv
+        - pip
+        - Cargo
+        - VS Code Marketplace
+        - Source / dev
+    validations:
+      required: true
   - type: input
     id: environment
     attributes:
@@ -35,4 +49,5 @@ body:
     id: output
     attributes:
       label: Error Output (redact any secrets)
+      description: "Paste relevant output from the command or `sifony doctor`."
       render: shell
