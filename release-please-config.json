@@ -10,7 +10,10 @@
         { "type": "generic", "path": "sifony_core.py" },
         { "type": "generic", "path": "install.sh" },
         { "type": "generic", "path": "clean.sh" },
-        { "type": "generic", "path": "adapters/hermes/plugin.yaml" }
+        { "type": "generic", "path": "adapters/hermes/plugin.yaml" },
+        { "type": "json", "path": "server.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "server.json", "jsonpath": "$.packages[0].version" },
+        { "type": "json", "path": "adapters/vscode/package.json", "jsonpath": "$.version" }
       ]
     }
   }
