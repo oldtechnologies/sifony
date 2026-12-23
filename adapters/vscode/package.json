@@ -2,7 +2,7 @@
   "name": "sifony",
   "displayName": "Sifony",
   "description": "One memory for all your AI agents — free, local, zero-token workspace activity capture.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "oldtechnologies",
   "license": "MIT",
   "icon": "icon.png",
