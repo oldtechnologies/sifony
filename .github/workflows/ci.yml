@@ -64,7 +64,8 @@ jobs:
 
   macos-bash-check:
     name: macOS Bash 3.2 check
-    runs-on: macos-latest
+    runs-on: macos-15
+    timeout-minutes: 10
     # Advisory: free-tier macOS runners occasionally queue/cancel on concurrency limits
     continue-on-error: true
     steps:

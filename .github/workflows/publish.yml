@@ -82,7 +82,18 @@ jobs:
           fi
           export VER="${TAG#v}"
           export TAG
-          gh release download "$TAG" -R "${{ github.repository }}" -p "*.sha256" -D /tmp/sums
+          mkdir -p /tmp/sums
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            gh release download "$TAG" -R "${{ github.repository }}" -p "*.sha256" -D /tmp/sums --clobber && \
+              [ -s /tmp/sums/sifony-linux-x86_64.tar.gz.sha256 ] && \
+              [ -s /tmp/sums/sifony-macos-arm64.tar.gz.sha256 ] && break
+            echo "Waiting for release checksums (attempt $attempt/10)..."
+            sleep 30
+          done
+          if [ ! -s /tmp/sums/sifony-linux-x86_64.tar.gz.sha256 ] || [ ! -s /tmp/sums/sifony-macos-arm64.tar.gz.sha256 ]; then
+            echo "Release checksums not ready yet — skipping Homebrew tap update."
+            exit 0
+          fi
           export LINUX_SHA=$(awk '{print $1}' /tmp/sums/sifony-linux-x86_64.tar.gz.sha256)
           export MAC_SHA=$(awk '{print $1}' /tmp/sums/sifony-macos-arm64.tar.gz.sha256)
           git clone "https://x-access-token:${GH_TOKEN}@github.com/oldtechnologies/homebrew-tap.git" /tmp/tap
