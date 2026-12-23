@@ -158,3 +158,37 @@ jobs:
       - run: ./mcp-publisher validate server.json
       - run: ./mcp-publisher login github-oidc
       - run: ./mcp-publisher publish server.json
+
+  vscode-extension:
+    name: Publish VS Code & Open VSX extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref || inputs.tag || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Package .vsix
+        working-directory: adapters/vscode
+        run: npx --yes @vscode/vsce package --no-dependencies -o sifony.vsix
+      - name: Publish to VS Code Marketplace
+        working-directory: adapters/vscode
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "VSCE_PAT not set — skipping VS Code Marketplace publish."
+            exit 0
+          fi
+          npx --yes @vscode/vsce publish --packagePath sifony.vsix -p "$VSCE_PAT"
+      - name: Publish to Open VSX
+        working-directory: adapters/vscode
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "OVSX_PAT not set — skipping Open VSX publish."
+            exit 0
+          fi
+          npx --yes ovsx publish sifony.vsix -p "$OVSX_PAT"
