@@ -289,6 +289,18 @@ class TestMcpStdioServer(unittest.TestCase):
                     "method": "tools/call",
                     "params": {"name": "digest", "arguments": {}},
                 },
+                {
+                    "jsonrpc": "2.0",
+                    "id": 6,
+                    "method": "tools/call",
+                    "params": {"name": "pin", "arguments": {"text": "Use UTC everywhere", "project": "web"}},
+                },
+                {
+                    "jsonrpc": "2.0",
+                    "id": 7,
+                    "method": "tools/call",
+                    "params": {"name": "profile", "arguments": {"project": "web"}},
+                },
             ]
             stdin_data = "\n".join(json.dumps(r) for r in requests) + "\n{broken\n"
             stdout_buf = io.StringIO()
@@ -297,11 +309,14 @@ class TestMcpStdioServer(unittest.TestCase):
             self.assertEqual(rc, 0)
 
             replies = [json.loads(line) for line in stdout_buf.getvalue().splitlines() if line.strip()]
-            self.assertEqual(len(replies), 6)  # 5 requests + 1 parse error (notification silent)
+            self.assertEqual(len(replies), 8)  # 7 requests + 1 parse error (notification silent)
             self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "sifony")
             tool_names = [t["name"] for t in replies[1]["result"]["tools"]]
-            self.assertEqual(tool_names, ["recall", "search", "record", "digest"])
+            self.assertEqual(tool_names, ["recall", "search", "record", "digest", "pin", "profile"])
             self.assertIn("use D1", replies[3]["result"]["content"][0]["text"])
+            self.assertIn("Use UTC everywhere", replies[5]["result"]["content"][0]["text"])
+            self.assertIn("# Sifony Profile", replies[6]["result"]["content"][0]["text"])
+            self.assertIn("Use UTC everywhere", replies[6]["result"]["content"][0]["text"])
             self.assertEqual(replies[-1]["error"]["code"], -32700)
 
 
