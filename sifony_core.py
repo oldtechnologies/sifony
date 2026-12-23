@@ -984,6 +984,53 @@ def unpin_memory(pin_id: str, *, home: Optional[Path] = None) -> bool:
     return removed
 
 
+def profile_path(home: Optional[Path] = None) -> Path:
+    return default_install_dir(home) / "profile.jsonl"
+
+
+def list_profile(project: Optional[str] = None, *, home: Optional[Path] = None) -> list[dict[str, Any]]:
+    """Collapse append-only profile.jsonl into the latest entry per (key, project)."""
+    p_file = profile_path(home)
+    if not p_file.is_file():
+        return []
+    proj_f = project.strip().lower() if isinstance(project, str) and project.strip() else None
+    latest: dict[tuple[str, str], dict[str, Any]] = {}
+    for raw in p_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or "k" not in entry:
+            continue
+        ep = str(entry.get("p") or "")
+        if proj_f and ep and ep.lower() != proj_f:
+            continue
+        latest[(str(entry["k"]), ep)] = entry
+    return [latest[k] for k in sorted(latest)]
+
+
+def render_profile_md(project: Optional[str] = None, *, home: Optional[Path] = None) -> str:
+    """Render profile.jsonl and top pinned decisions into a compact Markdown context card."""
+    entries = list_profile(project=project, home=home)
+    pins = list_pinned(project=project, limit=10, home=home)
+    lines = ["# Sifony Profile", ""]
+    for e in entries:
+        ep = e.get("p")
+        scope = f" ({ep})" if ep else ""
+        lines.append(f"- **{e.get('k', '')}**{scope}: {e.get('v', '')}")
+    if pins:
+        if entries:
+            lines.append("")
+        lines.append("## Pinned Decisions")
+        for p in pins:
+            lines.append(f"- [{p.get('p', '')}] {p.get('x', '')}")
+    lines.append("")
+    return "\n".join(lines)
+
+
 def export_events(
     fmt: str = "json",
     *,
