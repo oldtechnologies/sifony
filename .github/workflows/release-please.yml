@@ -33,7 +33,7 @@ jobs:
       contents: write
 
   publish:
-    needs: [release-please, build-assets]
+    needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     uses: ./.github/workflows/publish.yml
     with:
