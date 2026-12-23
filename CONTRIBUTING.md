@@ -13,7 +13,7 @@ Thanks for helping make Sifony better!
 make check
 ```
 
-That runs version checks, Rust tests, Python tests, Clippy, Bash syntax checks, and the VS Code extension syntax check.
+That runs version checks, Rust tests, Python tests, Clippy, Bash syntax checks, and the VS Code extension syntax check. CI also checks `cargo fmt --all -- --check`, YAML/JSON/TOML config validity, and `cargo-audit`.
 
 If you change Rust code, also run:
 
@@ -26,6 +26,7 @@ cargo fmt --all
 - Keep hooks fast and fail-open (always exit `0`).
 - Never log or commit secrets, tokens, or personal files.
 - Include a test with every bug fix.
+- Follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Releases
 Maintainers promote `beta` -> `master` via PR. GitHub Actions automatically cuts the version, builds binaries, and updates releases.
