@@ -1,18 +1,22 @@
 name: Feature Request
-description: Suggest an improvement, CLI command, or workflow enhancement for Sifony.
+description: Suggest an improvement, command, or workflow enhancement for Sifony.
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep proposals aligned with Sifony's core: **zero-token, zero-Docker, local-first, fail-open (`exit 0`)**.
+        For new AI agent/IDE adapters, use the **New Agent Adapter** template instead.
   - type: dropdown
     id: area
     attributes:
       label: Area
       options:
-        - Rust CLI / core
-        - Python CLI / core
+        - CLI command / UX
         - MCP server
-        - Hooks / install.sh / clean.sh
-        - Existing agent adapter
-        - Docs / onboarding
+        - Memory format / compaction
+        - Privacy / secret redaction / .sifonyignore
+        - Install / package manager / docs
         - Other
     validations:
       required: true
@@ -20,25 +24,18 @@ body:
     id: problem
     attributes:
       label: Problem / Motivation
-      placeholder: "What friction does this solve?"
+      placeholder: "What friction or missing workflow does this solve?"
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: Proposed Solution
-      placeholder: "Keep it zero-Docker, zero-token default, and minimal."
+      placeholder: "Describe the smallest clean solution. No required cloud, Docker, or LLM calls."
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives Considered
-      placeholder: "Optional — any workaround or design trade-off?"
-  - type: checkbox
-    id: checklist
-    attributes:
-      label: Design Fit
-      options:
-        - label: Works offline with zero extra LLM tokens
-        - label: I'm open to submitting a PR for this
+      label: Alternatives Considered (optional)
+      placeholder: "Any workarounds or trade-offs?"

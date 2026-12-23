@@ -102,6 +102,10 @@ Run `sifony mcp` as a local stdio MCP server:
 }
 ```
 
+Listed on [Glama](https://glama.ai/mcp/servers/oldtechnologies/sifony) — browse tools, check its quality score, or test it with MCP Inspector.
+
+[![oldtechnologies/sifony MCP server](https://glama.ai/mcp/servers/oldtechnologies/sifony/badges/score.svg)](https://glama.ai/mcp/servers/oldtechnologies/sifony)
+
 It exposes 6 short tools (old `sifony_*` names still work as aliases):
 
 | Tool | What it does |
