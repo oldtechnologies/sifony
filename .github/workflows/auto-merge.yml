@@ -1,0 +1,65 @@
+name: Auto-Merge
+
+on:
+  pull_request:
+    branches: [beta]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  dependabot:
+    name: Dependabot (patch & minor)
+    runs-on: ubuntu-latest
+    if: github.actor == 'dependabot[bot]'
+    steps:
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+      - name: Enable auto-merge for patch and minor updates
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docs-only:
+    name: Docs-only PR
+    runs-on: ubuntu-latest
+    if: github.actor != 'dependabot[bot]' && !github.event.pull_request.draft
+    steps:
+      - name: Check changed files are docs/assets only
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUM}/files" --jq '.[].filename')
+          if [ -z "$files" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          while IFS= read -r f; do
+            case "$f" in
+              *.md|docs/*|assets/*) ;;
+              *)
+                echo "Non-doc file changed: $f"
+                echo "docs_only=false" >> "$GITHUB_OUTPUT"
+                exit 0
+                ;;
+            esac
+          done <<< "$files"
+          echo "All changed files are docs/assets."
+          echo "docs_only=true" >> "$GITHUB_OUTPUT"
+      - name: Enable auto-merge for docs-only PR
+        if: steps.check.outputs.docs_only == 'true'
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

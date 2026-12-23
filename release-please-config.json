@@ -2,7 +2,7 @@
   "release-type": "simple",
   "packages": {
     ".": {
-      "versioning-strategy": "always-bump-patch",
+      "versioning": "always-bump-patch",
       "extra-files": [
         { "type": "generic", "path": "Cargo.toml" },
         { "type": "generic", "path": "crates/sifony-cli/Cargo.toml" },
