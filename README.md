@@ -13,6 +13,10 @@
   Sifony saves what your agents do in plain local files on your computer — no cloud, no Docker, no API keys, no extra tokens.
 </p>
 
+<p align="center">
+  <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="760">
+</p>
+
 ---
 
 ## Why Sifony?

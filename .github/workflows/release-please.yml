@@ -21,6 +21,7 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          versioning-strategy: always-bump-patch
 
   build-assets:
     needs: release-please
