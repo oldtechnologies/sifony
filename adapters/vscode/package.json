@@ -1,0 +1,42 @@
+{
+  "name": "sifony",
+  "displayName": "Sifony",
+  "description": "One memory for all your AI agents — free, local, zero-token workspace activity capture.",
+  "version": "0.1.2",
+  "publisher": "oldtechnologies",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oldtecky/sifony"
+  },
+  "homepage": "https://github.com/oldtecky/sifony",
+  "bugs": {
+    "url": "https://github.com/oldtecky/sifony/issues"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "ai",
+    "agents",
+    "memory",
+    "mcp",
+    "obsidian"
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "sifony.helloWorld",
+        "title": "Sifony: Check Status"
+      }
+    ]
+  }
+}
