@@ -14,6 +14,7 @@
   <a href="https://crates.io/crates/sifony-cli"><img src="https://img.shields.io/crates/v/sifony-cli?style=flat-square" alt="Crates.io"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=oldtechnologies.sifony"><img src="https://img.shields.io/visual-studio-marketplace/v/oldtechnologies.sifony?style=flat-square&label=VS%20Code" alt="VS Code Marketplace"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License"></a>
+  <a href="https://github.com/oldtechnologies/sifony/stargazers"><img src="https://img.shields.io/github/stars/oldtechnologies/sifony?style=flat-square" alt="Stars"></a>
 </p>
 
 <p align="center">
@@ -88,7 +89,20 @@ sifony help                            # Full command list
 
 ## Connect via MCP (6 Clean Tools)
 
-Run `sifony mcp` as a local stdio MCP server. It exposes 6 short tools (old `sifony_*` names still work as aliases):
+Run `sifony mcp` as a local stdio MCP server:
+
+```json
+{
+  "mcpServers": {
+    "sifony": {
+      "command": "sifony",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+It exposes 6 short tools (old `sifony_*` names still work as aliases):
 
 | Tool | What it does |
 |---|---|

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a Question / Share Ideas
+    url: https://github.com/oldtechnologies/sifony/discussions
+    about: Use Discussions for setup help, MCP configs, workflow tips, and agent adapter ideas.
+  - name: Security Vulnerability
+    url: https://github.com/oldtechnologies/sifony/blob/master/SECURITY.md
+    about: Report secret leaks, redaction bypasses, or path issues privately.
