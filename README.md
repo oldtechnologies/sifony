@@ -34,14 +34,14 @@
 Installs Sifony and connects your detected AI agents automatically:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash
 ```
 
 ### Option 2: Package manager (installs the `sifony` command only)
 
 ```bash
 # Homebrew (macOS arm64 / Linux x86_64)
-brew install oldtecky/tap/sifony
+brew install oldtechnologies/tap/sifony
 
 # uv (Python)
 uv tool install sifony
@@ -128,4 +128,4 @@ Bug reports, ideas, and PRs are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT — [Old Technologies](https://github.com/oldtecky/sifony)
+MIT — [Old Technologies](https://github.com/oldtechnologies/sifony)

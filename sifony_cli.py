@@ -27,7 +27,7 @@ import sifony_core
 DEFAULT_INSTALL_DIR_NAME: str = ".sifony"
 
 # Base GitHub raw URL template per release channel.
-REPO_RAW_BASE: str = "https://raw.githubusercontent.com/oldtecky/sifony"
+REPO_RAW_BASE: str = "https://raw.githubusercontent.com/oldtechnologies/sifony"
 
 
 def channel_raw_base(channel: str = "stable") -> str:

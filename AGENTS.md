@@ -1,6 +1,6 @@
 # Sifony — AI Agent Instructions & Coding Standards
 
-Follow these rules in every PR and commit for `oldtecky/sifony`.
+Follow these rules in every PR and commit for `oldtechnologies/sifony`.
 
 ## Core Principles
 - **Zero-token, zero-Docker, fail-open default:** Never require LLM calls, databases, or background daemons for core capture/recall. Hooks must always exit `0` and never block host tools.

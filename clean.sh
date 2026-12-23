@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sifony clean — remove sifony installation artifacts everywhere
-# curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/clean.sh | bash
+# curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/clean.sh | bash
 set -uo pipefail
 
 VERSION="${SIFONY_VERSION:-0.1.2}" # x-release-please-version
@@ -187,5 +187,5 @@ echo ""
 echo "All sifony artifacts have been removed."
 echo ""
 echo "To re-install:"
-echo "  curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash"
+echo "  curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash"
 echo ""
