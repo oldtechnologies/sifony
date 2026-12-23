@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="760">
+  <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="880">
 </p>
 
 ---
