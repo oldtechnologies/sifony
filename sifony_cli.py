@@ -777,57 +777,128 @@ def run_update(
 _MCP_TOOLS: tuple[dict[str, Any], ...] = (
     {
         "name": "recall",
-        "description": "Recall recent cross-agent work memory events (zero LLM tokens).",
+        "title": "Recall Recent Memory",
+        "description": "Retrieve recent cross-agent work events from local Sifony JSONL logs (~/.sifony/) with zero LLM tokens. Use at the start of a session or when switching agents to see recent file edits, commands, and errors. Returns a JSON array of matching events ordered newest first.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
-                "limit": {"type": "integer", "default": 20},
-                "project": {"type": "string"},
-                "host": {"type": "string"},
-                "vault": {"type": "string"},
-                "days": {"type": "integer", "default": 7},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 20, "description": "Maximum number of recent events to return."},
+                "project": {"type": "string", "description": "Optional project name filter (case-insensitive)."},
+                "host": {"type": "string", "description": "Optional source agent host filter (e.g. claude-code, codex, antigravity, vscode)."},
+                "vault": {"type": "string", "description": "Optional vault namespace filter to isolate memories."},
+                "days": {"type": "integer", "minimum": 1, "maximum": 365, "default": 7, "description": "Number of past days of logs to scan."},
             },
         },
     },
     {
         "name": "search",
-        "description": "Search cross-agent memory events by keyword.",
+        "title": "Search Memory",
+        "description": "Search local cross-agent Sifony memory events by case-insensitive keyword with zero LLM tokens. Use when you need prior context about a specific file, feature, bug, or decision. Returns a JSON array of matching events ordered newest first.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
-                "query": {"type": "string"},
-                "limit": {"type": "integer", "default": 20},
-                "project": {"type": "string"},
-                "host": {"type": "string"},
-                "vault": {"type": "string"},
-                "days": {"type": "integer", "default": 30},
+                "query": {"type": "string", "minLength": 1, "description": "Keyword or phrase to match across recorded event fields."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 20, "description": "Maximum number of matching events to return."},
+                "project": {"type": "string", "description": "Optional project name filter (case-insensitive)."},
+                "host": {"type": "string", "description": "Optional source agent host filter."},
+                "vault": {"type": "string", "description": "Optional vault namespace filter."},
+                "days": {"type": "integer", "minimum": 1, "maximum": 365, "default": 30, "description": "Number of past days of logs to search."},
             },
             "required": ["query"],
         },
     },
     {
         "name": "record",
-        "description": "Record a milestone, decision, or action into Sifony memory.",
+        "title": "Record Event",
+        "description": "Append a milestone, decision, or action to local Sifony memory (~/.sifony/) with automatic secret redaction and .sifonyignore enforcement. Use to save context so other agents can recall it later. Returns a JSON object indicating whether the event was recorded.",
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
-                "host": {"type": "string"},
-                "tool": {"type": "string"},
-                "args": {"type": "string"},
-                "project": {"type": "string"},
-                "vault": {"type": "string"},
-                "status": {"type": "string", "enum": ["ok", "err"], "default": "ok"},
+                "host": {"type": "string", "description": "Agent host name recording the event (defaults to the MCP caller host)."},
+                "tool": {"type": "string", "minLength": 1, "description": "Event category or tool name (e.g. decision, milestone, edit, shell)."},
+                "args": {"type": "string", "description": "Short summary or details of the action (secrets are redacted before write)."},
+                "project": {"type": "string", "description": "Optional project name to tag the event with."},
+                "vault": {"type": "string", "description": "Optional vault namespace to write the event into."},
+                "status": {"type": "string", "enum": ["ok", "err"], "default": "ok", "description": "Outcome status of the action: 'ok' for success or 'err' for failure."},
             },
             "required": ["tool"],
         },
     },
     {
         "name": "digest",
-        "description": "Return a zero-token daily summary (Completed / Pending / Errors).",
+        "title": "Daily Digest",
+        "description": "Generate a zero-token daily summary grouped into completed actions, pending items, and errors from local Sifony logs. Use for standups, handoffs, or end-of-day reviews. Returns a structured JSON digest object.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "inputSchema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
-                "date": {"type": "string", "description": "YYYY-MM-DD (default: today)"},
+                "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Target date in YYYY-MM-DD format (defaults to today)."},
+            },
+        },
+    },
+    {
+        "name": "pin",
+        "title": "Pin Decision",
+        "description": "Save a durable, high-signal decision, convention, or fact to ~/.sifony/pinned.jsonl so it persists across log compaction and appears in the profile card. Use for architectural decisions or rules future agents must follow. Returns the saved pin JSON object.",
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "text": {"type": "string", "minLength": 1, "description": "Concise decision or fact to pin (secrets are redacted before write)."},
+                "project": {"type": "string", "description": "Optional project scope for the pinned memory."},
+                "vault": {"type": "string", "description": "Optional vault namespace for the pinned memory."},
+            },
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "profile",
+        "title": "Get Profile Card",
+        "description": "Return the compact (<1 KB) Markdown context card combining profile.jsonl facts and top pinned decisions. Use at the start of a session to load durable preferences and project conventions with minimal tokens. Returns Markdown text.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "project": {"type": "string", "description": "Optional project filter to scope profile entries and pinned decisions."},
             },
         },
     },
@@ -891,16 +962,25 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                 data = {"recorded": ev is not None, "event": ev}
             elif tool_name in ("digest", "sifony_digest"):
                 data = sifony_core.build_digest(date_str=arguments.get("date"))
+            elif tool_name in ("pin", "sifony_pin"):
+                data = sifony_core.pin_memory(
+                    str(arguments.get("text") or ""),
+                    project=arguments.get("project"),
+                    vault=arguments.get("vault"),
+                )
+            elif tool_name in ("profile", "sifony_profile"):
+                data = sifony_core.render_profile_md(project=arguments.get("project"))
             else:
                 return {
                     "jsonrpc": "2.0",
                     "id": req_id,
                     "error": {"code": -32601, "message": f"Unknown tool: {tool_name}"},
                 }
+            text = data if isinstance(data, str) else json.dumps(data, indent=2)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
-                "result": {"content": [{"type": "text", "text": json.dumps(data, indent=2)}]},
+                "result": {"content": [{"type": "text", "text": text}]},
             }
         except Exception as exc:
             return {
