@@ -1,0 +1,24 @@
+name: New Agent Adapter
+description: Request or claim support for another AI agent or IDE (Cursor, Windsurf, GitHub Copilot, Aider, etc.).
+labels: ["enhancement", "good first issue"]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent / IDE Name
+      placeholder: "e.g. Cursor, Windsurf, GitHub Copilot, Aider"
+    validations:
+      required: true
+  - type: textarea
+    id: hooks
+    attributes:
+      label: Hook / MCP Support
+      placeholder: "Does it support shell hooks, MCP stdio, or an extension API?"
+    validations:
+      required: true
+  - type: checkbox
+    id: claim
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd like to submit a PR for this adapter
