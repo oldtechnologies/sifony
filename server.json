@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oldtecky/sifony",
+  "title": "Sifony",
+  "description": "One local, zero-token memory for all your AI agents (recall, search, record, digest, pin, profile).",
+  "repository": {
+    "url": "https://github.com/oldtecky/sifony",
+    "source": "github"
+  },
+  "version": "0.1.2",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "sifony",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
