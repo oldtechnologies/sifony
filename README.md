@@ -41,7 +41,7 @@
 
 ## Benchmarks
 
-Measured locally on macOS (`arm64`) with `sifony v0.1.3` release binary:
+Measured locally on macOS (`arm64`) with the Rust release binary:
 
 | Metric | Result |
 |---|---|
@@ -166,11 +166,11 @@ No. The Rust binary runs in milliseconds and skips noisy read-only calls.
 - Cargo: `cargo install sifony-cli`
 
 **How do I uninstall?**
-Run `./clean.sh` (or `brew uninstall sifony`, `uv tool uninstall sifony`, `pip uninstall sifony`, `cargo uninstall sifony-cli`).
+Run `curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/clean.sh | bash` (or `./clean.sh` from a cloned repo; or `brew uninstall sifony`, `uv tool uninstall sifony`, `pip uninstall sifony`, `cargo uninstall sifony-cli`).
 
 ## Contributing
 
-Bug reports, ideas, and PRs are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, ideas, and PRs are welcome! Start a thread in [Discussions](https://github.com/oldtechnologies/sifony/discussions), pick a [`good first issue`](https://github.com/oldtechnologies/sifony/labels/good%20first%20issue), or see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

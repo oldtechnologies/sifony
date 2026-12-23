@@ -16,9 +16,9 @@ Follow these rules in every PR and commit for `oldtechnologies/sifony`.
 - **Python (`sifony_core.py`, `sifony_cli.py`, `adapters/`):**
   - Stdlib only (Python 3.8+ compatible). No external runtime dependencies.
   - Must pass `python3 -m unittest discover -s tests -q`.
-- **Shell & IDE (`install.sh`, `clean.sh`, `adapters/vscode/extension.js`):**
+- **Shell, IDE & Configs (`install.sh`, `clean.sh`, `adapters/vscode/extension.js`, `.github/`, `*.json`, `*.toml`):**
   - Keep `install.sh` compatible with **both** macOS Bash 3.2 and Linux Bash 5.x (e.g. never `${#ARR[@]:-0}`).
-  - Must pass `bash -n install.sh clean.sh` and `node -c adapters/vscode/extension.js`.
+  - Must pass `bash -n install.sh clean.sh`, `node -c adapters/vscode/extension.js`, and valid YAML/JSON/TOML syntax checks when touching workflows, templates, or manifests (`glama.json`, `server.json`, `Cargo.toml`, `pyproject.toml`).
 
 ## Commit Message Standard (Conventional Commits)
 Format: `<type>(<scope>): <imperative summary>` (<= 72 chars on subject).
