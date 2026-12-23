@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # sifony installer — one-command cross-host setup for Old Technologies
-# curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash
+# curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash
 set -uo pipefail
 
 CHANNEL="${SIFONY_CHANNEL:-stable}"
 if [[ "$CHANNEL" == "beta" ]]; then
-  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sifony/beta}"
+  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtechnologies/sifony/beta}"
 else
   CHANNEL="stable"
-  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtecky/sifony/master}"
+  REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtechnologies/sifony/master}"
 fi
 INSTALL_DIR="$HOME/.sifony"
 LOG="$INSTALL_DIR/install.log"
@@ -105,12 +105,12 @@ parse_args() {
         ;;
       --beta)
         CHANNEL="beta"
-        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sifony/beta"
+        REPO_RAW="https://raw.githubusercontent.com/oldtechnologies/sifony/beta"
         shift
         ;;
       --stable)
         CHANNEL="stable"
-        REPO_RAW="https://raw.githubusercontent.com/oldtecky/sifony/master"
+        REPO_RAW="https://raw.githubusercontent.com/oldtechnologies/sifony/master"
         shift
         ;;
       -y|--yes|--non-interactive)
@@ -518,7 +518,7 @@ Zero-token, fail-open workspace activity collector for VSCode, Antigravity IDE, 
 Installed automatically by the Sifony installer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/oldtecky/sifony/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash
 ```
 
 ## Extension Commands & Usage
@@ -547,7 +547,7 @@ READMEEOF
   "version": "$VERSION",
   "publisher": "oldtechnologies",
   $icon_line
-  "repository": "https://github.com/oldtecky/sifony",
+  "repository": "https://github.com/oldtechnologies/sifony",
   "engines": {
     "vscode": "^1.80.0"
   },

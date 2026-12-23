@@ -8,11 +8,11 @@
   "icon": "icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/oldtecky/sifony"
+    "url": "https://github.com/oldtechnologies/sifony"
   },
-  "homepage": "https://github.com/oldtecky/sifony",
+  "homepage": "https://github.com/oldtechnologies/sifony",
   "bugs": {
-    "url": "https://github.com/oldtecky/sifony/issues"
+    "url": "https://github.com/oldtechnologies/sifony/issues"
   },
   "categories": [
     "Other"
