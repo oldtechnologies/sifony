@@ -12,7 +12,7 @@ else
 fi
 INSTALL_DIR="$HOME/.sifony"
 LOG="$INSTALL_DIR/install.log"
-VERSION="${SIFONY_VERSION:-0.1.3}" # x-release-please-version
+VERSION="${SIFONY_VERSION:-0.1.4}" # x-release-please-version
 
 # Resolve directory where this script lives (fallback to $0 when piped via curl | bash)
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
