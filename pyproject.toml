@@ -10,7 +10,23 @@ readme = "README.md"
 requires-python = ">=3.8"
 authors = [{ name = "Old Technologies" }]
 license = { text = "MIT" }
+keywords = ["ai", "agents", "memory", "mcp", "cli", "obsidian"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.8",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Libraries",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/oldtecky/sifony"
+Repository = "https://github.com/oldtecky/sifony"
+Issues = "https://github.com/oldtecky/sifony/issues"
 
 [project.optional-dependencies]
 http = ["httpx>=0.27,<0.30; python_version >= '3.10'"]

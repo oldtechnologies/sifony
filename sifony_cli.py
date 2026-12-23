@@ -776,7 +776,7 @@ def run_update(
 
 _MCP_TOOLS: tuple[dict[str, Any], ...] = (
     {
-        "name": "sifony_recall",
+        "name": "recall",
         "description": "Recall recent cross-agent work memory events (zero LLM tokens).",
         "inputSchema": {
             "type": "object",
@@ -790,7 +790,7 @@ _MCP_TOOLS: tuple[dict[str, Any], ...] = (
         },
     },
     {
-        "name": "sifony_search",
+        "name": "search",
         "description": "Search cross-agent memory events by keyword.",
         "inputSchema": {
             "type": "object",
@@ -806,7 +806,7 @@ _MCP_TOOLS: tuple[dict[str, Any], ...] = (
         },
     },
     {
-        "name": "sifony_record",
+        "name": "record",
         "description": "Record a milestone, decision, or action into Sifony memory.",
         "inputSchema": {
             "type": "object",
@@ -822,7 +822,7 @@ _MCP_TOOLS: tuple[dict[str, Any], ...] = (
         },
     },
     {
-        "name": "sifony_digest",
+        "name": "digest",
         "description": "Return a zero-token daily summary (Completed / Pending / Errors).",
         "inputSchema": {
             "type": "object",
@@ -860,7 +860,7 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
         tool_name = str(params.get("name") or "")
         arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
         try:
-            if tool_name == "sifony_recall":
+            if tool_name in ("recall", "sifony_recall"):
                 data: Any = sifony_core.recall_events(
                     limit=int(arguments.get("limit", 20)),
                     project=arguments.get("project"),
@@ -869,7 +869,7 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                     caller_host=caller_host,
                     days=int(arguments.get("days", 7)),
                 )
-            elif tool_name == "sifony_search":
+            elif tool_name in ("search", "sifony_search"):
                 data = sifony_core.search_events(
                     query=str(arguments.get("query") or ""),
                     limit=int(arguments.get("limit", 20)),
@@ -879,7 +879,7 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                     caller_host=caller_host,
                     days=int(arguments.get("days", 30)),
                 )
-            elif tool_name == "sifony_record":
+            elif tool_name in ("record", "sifony_record"):
                 ev = sifony_core.record_event(
                     host=str(arguments.get("host") or caller_host),
                     tool_name=str(arguments.get("tool") or ""),
@@ -889,7 +889,7 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                     status=str(arguments.get("status") or "ok"),
                 )
                 data = {"recorded": ev is not None, "event": ev}
-            elif tool_name == "sifony_digest":
+            elif tool_name in ("digest", "sifony_digest"):
                 data = sifony_core.build_digest(date_str=arguments.get("date"))
             else:
                 return {

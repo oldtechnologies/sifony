@@ -275,19 +275,19 @@ class TestMcpStdioServer(unittest.TestCase):
                     "jsonrpc": "2.0",
                     "id": 3,
                     "method": "tools/call",
-                    "params": {"name": "sifony_record", "arguments": {"tool": "decision", "args": "use D1", "project": "web"}},
+                    "params": {"name": "record", "arguments": {"tool": "decision", "args": "use D1", "project": "web"}},
                 },
                 {
                     "jsonrpc": "2.0",
                     "id": 4,
                     "method": "tools/call",
-                    "params": {"name": "sifony_search", "arguments": {"query": "use D1"}},
+                    "params": {"name": "search", "arguments": {"query": "use D1"}},
                 },
                 {
                     "jsonrpc": "2.0",
                     "id": 5,
                     "method": "tools/call",
-                    "params": {"name": "sifony_digest", "arguments": {}},
+                    "params": {"name": "digest", "arguments": {}},
                 },
             ]
             stdin_data = "\n".join(json.dumps(r) for r in requests) + "\n{broken\n"
@@ -300,7 +300,7 @@ class TestMcpStdioServer(unittest.TestCase):
             self.assertEqual(len(replies), 6)  # 5 requests + 1 parse error (notification silent)
             self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "sifony")
             tool_names = [t["name"] for t in replies[1]["result"]["tools"]]
-            self.assertEqual(tool_names, ["sifony_recall", "sifony_search", "sifony_record", "sifony_digest"])
+            self.assertEqual(tool_names, ["recall", "search", "record", "digest"])
             self.assertIn("use D1", replies[3]["result"]["content"][0]["text"])
             self.assertEqual(replies[-1]["error"]["code"], -32700)
 

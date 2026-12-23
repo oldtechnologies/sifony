@@ -1,19 +1,17 @@
 # Security Policy
 
 ## Reporting a Vulnerability
-Do **not** open a public GitHub issue for security vulnerabilities.
+If you find a security issue, please **do not** open a public GitHub issue.
 
-Use GitHub **Private Vulnerability Reporting**:
-https://github.com/oldtecky/sifony/security/advisories/new
+Instead, report it privately via **GitHub Security Advisories** (`Security` tab -> `Report a vulnerability`) or contact the maintainer directly.
 
-Include:
-- Affected version / commit SHA
-- Minimal reproduction steps
-- Impact (e.g., secret leak, path traversal, hook failure)
+Please include:
+- What happened and how to reproduce it
+- Your Sifony version (`sifony version`) and OS
 
-We aim to acknowledge reports within 48 hours and ship a fix on `beta` and `master` promptly.
-
-## Security Guarantees
-- Core capture runs 100% locally with zero LLM calls and automatic secret redaction.
-- `.sifonyignore` excludes `.env*`, keys, certs, and `*secret*` paths by default.
-- Release artifacts include SHA-256 checksums.
+## What Sifony Protects By Default
+- **Local only:** all data stays in `~/.sifony/` on your computer.
+- **Secret redaction:** common API keys and tokens are scrubbed before writing logs.
+- **Ignore rules:** `.sifonyignore` blocks sensitive files like `.env`, `*.pem`, and `*.key`.
+- **Safe paths:** dates and paths are validated against traversal attacks.
+- **No external runtime deps:** Python core uses only the standard library.
