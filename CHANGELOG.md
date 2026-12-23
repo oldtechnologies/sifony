@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.4](https://github.com/oldtechnologies/sifony/compare/v0.1.3...v0.1.4) (2026-12-23)
+
+
+### Features
+
+* **cli:** add profile and compact parity in Python fallback, link skill ([3023fba](https://github.com/oldtechnologies/sifony/commit/3023fba72b6c77a99cffd6fdaa068a95925148aa))
+
+
+### Bug Fixes
+
+* **ci:** grant checks:write to cargo-audit and update contributor docs ([7864e25](https://github.com/oldtechnologies/sifony/commit/7864e25a4aaff25c9bbbbb4eac123a05a974d821))
+* **ci:** grant checks:write to cargo-audit job ([6c9b778](https://github.com/oldtechnologies/sifony/commit/6c9b7785b89641e158a5f051b5f0efc09c8f9b4a))
+* **ci:** pass --delete-branch on auto-merge PRs ([5b9486c](https://github.com/oldtechnologies/sifony/commit/5b9486ce286981c181ddc10408f5d8607f5d8ec1))
+* **ci:** pass --delete-branch on auto-merge PRs ([6741251](https://github.com/oldtechnologies/sifony/commit/67412513bf53d2b7fcf3a2418a3fbbf6d5b8caac))
+* **ci:** quote exempt-pr-labels in stale.yml ([c131a96](https://github.com/oldtechnologies/sifony/commit/c131a96d0ad29d8ae484e32b92bef3263f00af4e))
+* **ci:** quote exempt-pr-labels in stale.yml ([6b30ac4](https://github.com/oldtechnologies/sifony/commit/6b30ac40b545faa1ff927476a19baf3379f60542))
+* **ci:** use --allow-dirty instead of --locked on cargo publish ([75ec3d1](https://github.com/oldtechnologies/sifony/commit/75ec3d17725085f93042dba5e62fc42b5aa32e24))
+* **ci:** use --allow-dirty instead of --locked on cargo publish ([824e4a6](https://github.com/oldtechnologies/sifony/commit/824e4a68c04fec8763179b5c7c66ee036fc019a4))
+* **mcp:** sync 6 tools across Rust/Python, improve TDQS, add glama.json ([c20d73f](https://github.com/oldtechnologies/sifony/commit/c20d73f85e27239fed184a4e82553ebdae1f1dc7))
+* **mcp:** sync 6 tools across Rust/Python, improve TDQS, add glama.json ([3e79c09](https://github.com/oldtechnologies/sifony/commit/3e79c0990c1254fcf4a29cae3302399bb820ef82))
+* **release:** retry gh release upload for release creation race ([c00a295](https://github.com/oldtechnologies/sifony/commit/c00a29580770767b4472a4e7caa52036be6541c8))
+* **release:** retry gh release upload for release creation race ([2bc6c9b](https://github.com/oldtechnologies/sifony/commit/2bc6c9bb7753f5cd3a53885761c161461d309ed4))
+
 ## [0.1.3](https://github.com/oldtechnologies/sifony/compare/v0.1.2...v0.1.3) (2026-12-23)
 
 
