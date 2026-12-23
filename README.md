@@ -9,6 +9,14 @@
 <p align="center"><strong>One memory for all your AI agents — free, local, and private.</strong></p>
 
 <p align="center">
+  <a href="https://github.com/oldtechnologies/sifony/releases"><img src="https://img.shields.io/github/v/release/oldtechnologies/sifony?style=flat-square" alt="Release"></a>
+  <a href="https://pypi.org/project/sifony/"><img src="https://img.shields.io/pypi/v/sifony?style=flat-square" alt="PyPI"></a>
+  <a href="https://crates.io/crates/sifony-cli"><img src="https://img.shields.io/crates/v/sifony-cli?style=flat-square" alt="Crates.io"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=oldtechnologies.sifony"><img src="https://img.shields.io/visual-studio-marketplace/v/oldtechnologies.sifony?style=flat-square&label=VS%20Code" alt="VS Code Marketplace"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License"></a>
+</p>
+
+<p align="center">
   Stop repeating yourself when you switch between Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code.<br>
   Sifony saves what your agents do in plain local files on your computer — no cloud, no Docker, no API keys, no extra tokens.
 </p>

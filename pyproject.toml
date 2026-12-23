@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sifony"
-version = "0.1.2" # x-release-please-version
+version = "0.1.3" # x-release-please-version
 description = "One Memory for All Your AI Agents — zero-token cross-host work collector"
 readme = "README.md"
 requires-python = ">=3.8"
