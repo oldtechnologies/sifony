@@ -41,6 +41,7 @@ htmlcov/
 !.editorconfig
 !.pre-commit-config.yaml
 !.release-please-manifest.json
+!adapters/vscode/.vscodeignore
 .agents/
 graphify-out/
 .github/*

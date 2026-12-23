@@ -16,6 +16,7 @@ from typing import Optional
 SIFONY_PROJECT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIFONY_PROJECT))
 import sifony_core  # noqa: E402
+
 INSTALL_SH = SIFONY_PROJECT / "install.sh"
 CLEAN_SH = SIFONY_PROJECT / "clean.sh"
 
@@ -283,8 +284,6 @@ class TestInstallAndCleanSandbox(unittest.TestCase):
         self.assertEqual(calls.count("plugins enable sifony"), 2)
 
     def test_vscode_antigravity_empty_extensions_json_and_idempotency(self) -> None:
-        import zipfile
-
         bindir = self.sandbox_home / "bin"
         bindir.mkdir()
         _create_fake_cmd(bindir, "code", "#!/usr/bin/env bash\nexit 0\n")
