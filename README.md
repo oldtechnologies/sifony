@@ -129,3 +129,5 @@ Bug reports, ideas, and PRs are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT — [Old Technologies](https://github.com/oldtechnologies/sifony)
+
+<!-- mcp-name: io.github.oldtechnologies/sifony -->
