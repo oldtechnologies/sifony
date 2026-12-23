@@ -139,6 +139,8 @@ It exposes 6 short tools (old `sifony_*` names still work as aliases):
 
 `antigravity` · `claude-code` · `codex` · `hermes` · `openclaw` · `vscode`
 
+Agent skill prompt included at [`skills/sifony-memory`](skills/sifony-memory).
+
 ## Privacy & Safety
 
 - Everything stays inside `~/.sifony/` (optional Obsidian daily Markdown export).

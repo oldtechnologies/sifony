@@ -261,6 +261,44 @@ class TestSearchVaultPortabilityAndDelete(unittest.TestCase):
                     self.assertEqual(sifony_cli.main(["pin", "--rm", pinned["id"], "--json"]), 0)
                 self.assertEqual(sifony_core.list_pinned(home=home), [])
 
+    def test_profile_and_compact_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            with patch.dict(os.environ, {"HOME": tmp}):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(sifony_cli.main(["profile", "team", "Old Tech", "--json"]), 0)
+                self.assertEqual(json.loads(out.getvalue())["k"], "team")
+
+                md_out = io.StringIO()
+                with redirect_stdout(md_out):
+                    self.assertEqual(sifony_cli.main(["profile", "--md"]), 0)
+                self.assertIn("**team**: Old Tech", md_out.getvalue())
+
+                log_dir = home / ".sifony" / "logs"
+                log_dir.mkdir(parents=True, exist_ok=True)
+                old_log = log_dir / "2020-01-02.jsonl"
+                old_log.write_text(
+                    json.dumps({"t": 1, "h": "codex", "tl": "edit", "a": "a.py", "p": "demo", "s": "ok"}) + "\n",
+                    encoding="utf-8",
+                )
+
+                dry_out = io.StringIO()
+                with redirect_stdout(dry_out):
+                    self.assertEqual(sifony_cli.main(["compact", "--keep-days", "30", "--dry-run", "--json"]), 0)
+                dry_summary = json.loads(dry_out.getvalue())
+                self.assertTrue(dry_summary["dry_run"])
+                self.assertEqual(dry_summary["archived_files"], 1)
+                self.assertTrue(old_log.is_file())
+
+                real_out = io.StringIO()
+                with redirect_stdout(real_out):
+                    self.assertEqual(sifony_cli.main(["compact", "--keep-days", "30", "--json"]), 0)
+                summary = json.loads(real_out.getvalue())
+                self.assertEqual(summary["archived_events"], 1)
+                self.assertFalse(old_log.is_file())
+                self.assertTrue((home / ".sifony" / "archive" / "2020-01.jsonl.gz").is_file())
+
 
 class TestMcpStdioServer(unittest.TestCase):
     """Verify stdio JSON-RPC 2.0 MCP server contract."""
