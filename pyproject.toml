@@ -24,9 +24,9 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/oldtecky/sifony"
-Repository = "https://github.com/oldtecky/sifony"
-Issues = "https://github.com/oldtecky/sifony/issues"
+Homepage = "https://github.com/oldtechnologies/sifony"
+Repository = "https://github.com/oldtechnologies/sifony"
+Issues = "https://github.com/oldtechnologies/sifony/issues"
 
 [project.optional-dependencies]
 http = ["httpx>=0.27,<0.30; python_version >= '3.10'"]

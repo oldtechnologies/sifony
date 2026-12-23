@@ -69,7 +69,7 @@ jobs:
     name: Update Homebrew tap (brew)
     runs-on: ubuntu-latest
     steps:
-      - name: Update Formula/sifony.rb in oldtecky/homebrew-tap
+      - name: Update Formula/sifony.rb in oldtechnologies/homebrew-tap
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAG: ${{ inputs.tag }}
@@ -83,27 +83,27 @@ jobs:
           gh release download "$TAG" -R "${{ github.repository }}" -p "*.sha256" -D /tmp/sums
           export LINUX_SHA=$(awk '{print $1}' /tmp/sums/sifony-linux-x86_64.tar.gz.sha256)
           export MAC_SHA=$(awk '{print $1}' /tmp/sums/sifony-macos-arm64.tar.gz.sha256)
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/oldtecky/homebrew-tap.git" /tmp/tap
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/oldtechnologies/homebrew-tap.git" /tmp/tap
           python3 - <<'PY'
           import os, textwrap
           from pathlib import Path
           content = f"""
           class Sifony < Formula
             desc "One memory for all your AI agents — local CLI and MCP server"
-            homepage "https://github.com/oldtecky/sifony"
+            homepage "https://github.com/oldtechnologies/sifony"
             version "{os.environ['VER']}"
             license "MIT"
 
             on_macos do
               if Hardware::CPU.arm?
-                url "https://github.com/oldtecky/sifony/releases/download/{os.environ['TAG']}/sifony-macos-arm64.tar.gz"
+                url "https://github.com/oldtechnologies/sifony/releases/download/{os.environ['TAG']}/sifony-macos-arm64.tar.gz"
                 sha256 "{os.environ['MAC_SHA']}"
               end
             end
 
             on_linux do
               if Hardware::CPU.intel?
-                url "https://github.com/oldtecky/sifony/releases/download/{os.environ['TAG']}/sifony-linux-x86_64.tar.gz"
+                url "https://github.com/oldtechnologies/sifony/releases/download/{os.environ['TAG']}/sifony-linux-x86_64.tar.gz"
                 sha256 "{os.environ['LINUX_SHA']}"
               end
             end
@@ -153,7 +153,7 @@ jobs:
           cosign verify-blob \
             --bundle "$archive.sigstore.json" \
             --certificate-identity-regexp "https://github.com/modelcontextprotocol/registry/.github/workflows/.*" \
-            --certificate-issuer "https://token.actions.githubusercontent.com" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             "$archive"
           tar -xzf "$archive"
       - run: ./mcp-publisher validate server.json
