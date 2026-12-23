@@ -128,6 +128,7 @@ jobs:
   mcp-registry:
     name: Publish to MCP Registry (OIDC)
     needs: pypi
+    if: always()
     runs-on: ubuntu-latest
     permissions:
       id-token: write
