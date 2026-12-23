@@ -70,3 +70,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: bash -n install.sh clean.sh
+
+  cargo-audit:
+    name: Rust security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
