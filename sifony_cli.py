@@ -397,6 +397,18 @@ def build_parser() -> argparse.ArgumentParser:
     pin_parser.add_argument("--last", type=int, default=50, help="Max pinned memories to list.")
     pin_parser.add_argument("--json", action="store_true", help="Output as JSON.")
 
+    profile_parser = subparsers.add_parser("profile", help="Manage profile.jsonl facts or render the compact profile.md card.")
+    profile_parser.add_argument("key", nargs="?", default="", help="Profile key to set (omit to list or render).")
+    profile_parser.add_argument("value", nargs="?", default="", help="Profile value to set.")
+    profile_parser.add_argument("--project", default=None, help="Optional project scope.")
+    profile_parser.add_argument("--md", action="store_true", help="Render the compact Markdown context card.")
+    profile_parser.add_argument("--json", action="store_true", help="Output as JSON.")
+
+    compact_parser = subparsers.add_parser("compact", help="Archive daily logs older than --keep-days into monthly .jsonl.gz files.")
+    compact_parser.add_argument("--keep-days", type=int, default=30, help="Keep recent daily logs uncompressed (default: 30).")
+    compact_parser.add_argument("--dry-run", action="store_true", help="Preview what would be archived without modifying files.")
+    compact_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+
     search_parser = subparsers.add_parser("search", help="Search cross-agent memory events by keyword.")
     search_parser.add_argument("query", help="Case-insensitive substring to search across events.")
     search_parser.add_argument("--last", type=int, default=20, help="Maximum matches to return (default: 20).")
@@ -1148,6 +1160,44 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(json.dumps(entry, indent=2))
         else:
             print(f"[sifony] pinned [{entry['id']}]: {entry['x']}")
+        return 0
+
+    if args.command == "profile":
+        if args.md:
+            print(sifony_core.render_profile_md(project=args.project), end="")
+            return 0
+        if args.key and args.value:
+            try:
+                entry = sifony_core.set_profile(args.key, args.value, project=args.project)
+            except ValueError as exc:
+                print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(json.dumps(entry, indent=2))
+            else:
+                print(f"[sifony] profile {entry['k']} = {entry['v']}")
+            return 0
+        entries = sifony_core.list_profile(project=args.project)
+        if args.json:
+            print(json.dumps({"count": len(entries), "profile": entries}, indent=2))
+        elif not entries:
+            print('No profile entries yet. Run: sifony profile stack "Rust + TypeScript"')
+        else:
+            for e in entries:
+                scope = f" ({e['p']})" if e.get("p") else ""
+                print(f"{e.get('k')}{scope} = {e.get('v')}")
+        return 0
+
+    if args.command == "compact":
+        summary = sifony_core.compact_logs(keep_days=args.keep_days, dry_run=bool(args.dry_run))
+        if args.json:
+            print(json.dumps(summary, indent=2))
+        else:
+            prefix = "[dry-run] " if summary["dry_run"] else ""
+            print(
+                f"[sifony] {prefix}archived {summary['archived_files']} file(s) "
+                f"({summary['archived_events']} event(s)) across {len(summary['archive_months'])} month(s)."
+            )
         return 0
 
     if args.command == "search":

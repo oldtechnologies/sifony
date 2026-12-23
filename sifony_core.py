@@ -988,6 +988,110 @@ def profile_path(home: Optional[Path] = None) -> Path:
     return default_install_dir(home) / "profile.jsonl"
 
 
+def set_profile(
+    key: str,
+    value: str,
+    *,
+    project: Optional[str] = None,
+    home: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Append a redacted key/value preference or fact to profile.jsonl."""
+    k = str(key).strip().lower()
+    if not k or len(k) > 48:
+        raise ValueError("Profile key must be 1-48 characters")
+    v = redact_secrets(" ".join(str(value).split()))
+    if not v:
+        raise ValueError("Profile value cannot be empty")
+    entry: dict[str, Any] = {"k": k, "v": v[:240], "t": int(time.time())}
+    if isinstance(project, str) and project.strip():
+        entry["p"] = project.strip()
+    p_file = profile_path(home)
+    with _write_lock:
+        p_file.parent.mkdir(parents=True, exist_ok=True)
+        with p_file.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, separators=(",", ":")) + "\n")
+    return entry
+
+
+def compact_logs(
+    *,
+    keep_days: int = 30,
+    dry_run: bool = False,
+    home: Optional[Path] = None,
+    log_dir: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Archive daily YYYY-MM-DD.jsonl logs older than keep_days into monthly .jsonl.gz files."""
+    resolved = resolve_log_dir(home=home, log_dir=log_dir)
+    summary: dict[str, Any] = {
+        "dry_run": bool(dry_run),
+        "archived_files": 0,
+        "archived_events": 0,
+        "archive_months": [],
+    }
+    if not resolved.is_dir():
+        return summary
+    cutoff_date = (_dt.datetime.now() - _dt.timedelta(days=max(0, int(keep_days)))).strftime("%Y-%m-%d")
+    by_month: dict[str, list[Path]] = {}
+    for path in sorted(resolved.glob("*.jsonl")):
+        stem = path.stem
+        if len(stem) != 10 or not re.match(r"^\d{4}-\d{2}-\d{2}$", stem):
+            continue
+        if stem >= cutoff_date:
+            continue
+        by_month.setdefault(stem[:7], []).append(path)
+
+    arch_root = default_install_dir(home) / "archive"
+    for month in sorted(by_month):
+        files = by_month[month]
+        summary["archive_months"].append(month)
+        summary["archived_files"] += len(files)
+        month_lines: list[str] = []
+        seen: set[str] = set()
+        arch_path = arch_root / f"{month}.jsonl.gz"
+
+        if not dry_run and arch_path.is_file():
+            raw_existing = _gzip.decompress(arch_path.read_bytes()).decode("utf-8", errors="replace")
+            for raw in raw_existing.splitlines():
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(ev, dict):
+                    seen.add(event_fingerprint(ev))
+                month_lines.append(line)
+
+        for file in files:
+            for raw in file.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(ev, dict):
+                    continue
+                fp = event_fingerprint(ev)
+                if fp in seen:
+                    continue
+                seen.add(fp)
+                summary["archived_events"] += 1
+                month_lines.append(line)
+
+        if not dry_run and month_lines:
+            arch_root.mkdir(parents=True, exist_ok=True)
+            payload = ("\n".join(month_lines) + "\n").encode("utf-8")
+            tmp = arch_path.with_name(f".{month}.{os.getpid()}.tmp")
+            tmp.write_bytes(_gzip.compress(payload, compresslevel=9))
+            os.replace(tmp, arch_path)
+            for file in files:
+                file.unlink()
+    return summary
+
+
 def list_profile(project: Optional[str] = None, *, home: Optional[Path] = None) -> list[dict[str, Any]]:
     """Collapse append-only profile.jsonl into the latest entry per (key, project)."""
     p_file = profile_path(home)
