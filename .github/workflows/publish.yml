@@ -1,0 +1,116 @@
+name: Publish Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.1.2)"
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to publish"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    name: Publish to PyPI (pip / uv)
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --quiet build
+      - run: python3 -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  crates:
+    name: Publish to crates.io (cargo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish sifony-core and sifony-cli
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "CARGO_REGISTRY_TOKEN not set — skipping crates.io publish."
+            exit 0
+          fi
+          cargo publish -p sifony-core --locked
+          sleep 20
+          cargo publish -p sifony-cli --locked
+
+  homebrew:
+    name: Update Homebrew tap (brew)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update Formula/sifony.rb in oldtecky/homebrew-tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "HOMEBREW_TAP_TOKEN not set — skipping Homebrew tap update."
+            exit 0
+          fi
+          export VER="${TAG#v}"
+          export TAG
+          gh release download "$TAG" -R "${{ github.repository }}" -p "*.sha256" -D /tmp/sums
+          export LINUX_SHA=$(awk '{print $1}' /tmp/sums/sifony-linux-x86_64.tar.gz.sha256)
+          export MAC_SHA=$(awk '{print $1}' /tmp/sums/sifony-macos-arm64.tar.gz.sha256)
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/oldtecky/homebrew-tap.git" /tmp/tap
+          python3 - <<'PY'
+          import os, textwrap
+          from pathlib import Path
+          content = f"""
+          class Sifony < Formula
+            desc "One memory for all your AI agents — local CLI and MCP server"
+            homepage "https://github.com/oldtecky/sifony"
+            version "{os.environ['VER']}"
+            license "MIT"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/oldtecky/sifony/releases/download/{os.environ['TAG']}/sifony-macos-arm64.tar.gz"
+                sha256 "{os.environ['MAC_SHA']}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.intel?
+                url "https://github.com/oldtecky/sifony/releases/download/{os.environ['TAG']}/sifony-linux-x86_64.tar.gz"
+                sha256 "{os.environ['LINUX_SHA']}"
+              end
+            end
+
+            def install
+              bin.install "sifony"
+            end
+
+            test do
+              assert_match "sifony #{{version}}", shell_output("#{{bin}}/sifony version")
+            end
+          end
+          """
+          Path("/tmp/tap/Formula/sifony.rb").write_text(textwrap.dedent(content).lstrip())
+          PY
+          cd /tmp/tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/sifony.rb
+          git diff --cached --quiet || (git commit -m "sifony ${VER}" && git push)

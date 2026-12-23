@@ -5,6 +5,7 @@
     ".": {
       "extra-files": [
         { "type": "generic", "path": "Cargo.toml" },
+        { "type": "generic", "path": "crates/sifony-cli/Cargo.toml" },
         { "type": "generic", "path": "pyproject.toml" },
         { "type": "generic", "path": "sifony_core.py" },
         { "type": "generic", "path": "install.sh" },

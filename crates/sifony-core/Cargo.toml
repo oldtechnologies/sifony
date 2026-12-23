@@ -1,9 +1,14 @@
 [package]
 name = "sifony-core"
+description = "Local-first, zero-token memory engine for AI coding agents"
+readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

@@ -10,6 +10,9 @@ version = "0.1.2" # x-release-please-version
 edition = "2021"
 license = "MIT"
 authors = ["Old Technologies"]
+repository = "https://github.com/oldtecky/sifony"
+keywords = ["ai", "memory", "mcp", "cli", "agents"]
+categories = ["command-line-utilities", "development-tools"]
 
 [profile.release]
 opt-level = "z"
