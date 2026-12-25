@@ -26,3 +26,6 @@ database_id = "8d21c4d3-10ab-48fd-b828-de910f65dadd"
 GITHUB_REPO = "oldtechnologies/sifony"
 # Set read token via secret (never commit):
 #   npx wrangler secret put STATS_TOKEN
+
+# Required by wrangler 4+ for PR preview builds (`npx wrangler preview`).
+[previews]
