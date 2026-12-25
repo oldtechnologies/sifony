@@ -49,6 +49,47 @@ pub const MAX_PASSWORD_LEN: usize = 18;
 /// Allowed special characters inside passwords.
 pub const ALLOWED_PASSWORD_SYMBOLS: &str = "!@#$*_-";
 
+/// Common disposable / temporary email domains blocked at signup (server-side).
+pub const DISPOSABLE_EMAIL_DOMAINS: &[&str] = &[
+    "10minutemail.com",
+    "10minutemail.net",
+    "dispostable.com",
+    "fakeinbox.com",
+    "getairmail.com",
+    "guerrillamail.biz",
+    "guerrillamail.com",
+    "guerrillamail.de",
+    "guerrillamail.info",
+    "guerrillamail.net",
+    "guerrillamail.org",
+    "maildrop.cc",
+    "mailinator.com",
+    "mailinator.net",
+    "mailnesia.com",
+    "mintemail.com",
+    "mohmal.com",
+    "sharklasers.com",
+    "temp-mail.io",
+    "temp-mail.org",
+    "tempail.com",
+    "tempmail.com",
+    "tempmail.net",
+    "throwawaymail.com",
+    "trashmail.com",
+    "trashmail.net",
+    "yopmail.com",
+    "yopmail.fr",
+    "yopmail.net",
+];
+
+/// Return true if the email domain (or any parent domain) is a known disposable provider.
+pub fn is_disposable_email_domain(domain: &str) -> bool {
+    let lower = domain.trim().to_ascii_lowercase();
+    DISPOSABLE_EMAIL_DOMAINS
+        .iter()
+        .any(|d| lower == *d || lower.ends_with(&format!(".{d}")))
+}
+
 /// Normalized auth validation errors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AuthValidationError {
@@ -56,6 +97,7 @@ pub enum AuthValidationError {
     InvalidUsername,
     ReservedUsername,
     InvalidEmail,
+    DisposableEmail,
     PasswordTooShort,
     PasswordTooLong,
     PasswordTooWeak,
@@ -69,6 +111,7 @@ impl AuthValidationError {
             Self::InvalidUsername => "invalid_username",
             Self::ReservedUsername => "username_reserved",
             Self::InvalidEmail => "invalid_email",
+            Self::DisposableEmail => "disposable_email",
             Self::PasswordTooShort => "password_too_short",
             Self::PasswordTooLong => "password_too_long",
             Self::PasswordTooWeak => "password_too_weak",
@@ -122,6 +165,9 @@ pub fn normalize_email(raw: &str) -> Result<String, AuthValidationError> {
         || domain.ends_with('.')
     {
         return Err(AuthValidationError::InvalidEmail);
+    }
+    if is_disposable_email_domain(domain) {
+        return Err(AuthValidationError::DisposableEmail);
     }
     Ok(email)
 }
@@ -326,6 +372,31 @@ mod tests {
         assert_eq!(
             normalize_email("a@.example.com"),
             Err(AuthValidationError::InvalidEmail)
+        );
+    }
+
+    #[test]
+    fn blocks_disposable_emails() {
+        assert!(is_disposable_email_domain("mailinator.com"));
+        assert!(is_disposable_email_domain("sub.yopmail.com"));
+        assert!(!is_disposable_email_domain("gmail.com"));
+        assert!(!is_disposable_email_domain("oldtechnologies.com"));
+        assert_eq!(
+            normalize_email("test@10minutemail.com"),
+            Err(AuthValidationError::DisposableEmail)
+        );
+        assert_eq!(
+            normalize_email("bot@sub.guerrillamail.com"),
+            Err(AuthValidationError::DisposableEmail)
+        );
+    }
+
+    #[test]
+    fn worker_never_uses_immutable_response_redirect() {
+        let src = include_str!("lib.rs");
+        assert!(
+            !src.contains("Response::redirect("),
+            "Use redirect_with_cookies() (Response::empty + 302) instead of Response::redirect()"
         );
     }
 

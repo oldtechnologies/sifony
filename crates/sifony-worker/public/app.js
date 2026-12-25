@@ -327,6 +327,7 @@
       invalid_username: 'Username must be 4–8 alphanumeric characters (letters & numbers only).',
       username_reserved: 'That username is reserved. Please choose another.',
       invalid_email: 'Please enter a valid email address.',
+      disposable_email: 'Temporary/disposable email addresses are not allowed.',
       password_too_short: 'Password must be at least 6 characters.',
       password_too_long: 'Password must be 18 characters or fewer.',
       password_too_weak: 'Password must contain at least one letter and one number.',
