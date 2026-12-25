@@ -820,14 +820,21 @@ mod edge {
         attempts: f64,
     }
 
+    fn brevo_sender_email(env: &Env) -> Option<String> {
+        env.var("BREVO_SENDER_EMAIL")
+            .or_else(|_| env.secret("BREVO_SENDER_EMAIL"))
+            .ok()
+            .map(|v| v.to_string().trim().to_string())
+            .filter(|v| !v.is_empty())
+    }
+
     async fn send_brevo_otp(env: &Env, to_email: &str, code: &str) -> Result<bool> {
         let Ok(api_key) = env.secret("BREVO_API_KEY") else {
             return Ok(false);
         };
-        let sender_email = env
-            .var("BREVO_SENDER_EMAIL")
-            .map(|v| v.to_string())
-            .unwrap_or_else(|_| "no-reply@sifony.com".to_string());
+        let Some(sender_email) = brevo_sender_email(env) else {
+            return Ok(false);
+        };
         let body = serde_json::to_string(&json!({
             "sender": { "name": "Sifony", "email": sender_email },
             "to": [{ "email": to_email }],
@@ -857,7 +864,7 @@ mod edge {
         if user.email_verified {
             return json_response(200, &json!({ "ok": true, "already_verified": true }));
         }
-        if env.secret("BREVO_API_KEY").is_err() {
+        if env.secret("BREVO_API_KEY").is_err() || brevo_sender_email(env).is_none() {
             return json_response(503, &json!({ "ok": false, "error": "brevo_not_configured" }));
         }
         let code = generate_otp_code().map_err(|e| Error::RustError(e.to_string()))?;
