@@ -211,6 +211,30 @@ mod edge {
     const RATE_MAX_KEYS: usize = 4096;
     static RATE_BUCKETS: OnceLock<Mutex<HashMap<String, (u64, u32)>>> = OnceLock::new();
 
+    fn is_same_origin(req: &Request) -> bool {
+        if let Ok(Some(site)) = req.headers().get("Sec-Fetch-Site") {
+            if site.eq_ignore_ascii_case("cross-site") {
+                return false;
+            }
+        }
+        if let Ok(Some(origin_hdr)) = req.headers().get("Origin") {
+            if let Ok(url) = req.url() {
+                let expected = url.origin().ascii_serialization();
+                if origin_hdr.trim() != expected {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn current_session_hash(req: &Request) -> String {
+        let cookie_hdr = req.headers().get("Cookie").ok().flatten();
+        extract_cookie(cookie_hdr.as_deref(), SESSION_COOKIE)
+            .map(|t| sha256_hex(t.as_bytes()))
+            .unwrap_or_default()
+    }
+
     fn check_rate_limit(req: &Request, bucket: &str, max_per_min: u32) -> bool {
         let ip = req
             .headers()
@@ -225,8 +249,11 @@ mod edge {
         let Ok(mut guard) = map.lock() else {
             return true;
         };
-        if guard.len() > RATE_MAX_KEYS {
+        if guard.len() >= RATE_MAX_KEYS {
             guard.retain(|_, (start, _)| now.saturating_sub(*start) < RATE_WINDOW_SECS);
+            if guard.len() >= RATE_MAX_KEYS && !guard.contains_key(key) {
+                return false;
+            }
         }
         let entry = guard.entry(key.to_string()).or_insert((now, 0));
         if now.saturating_sub(entry.0) >= RATE_WINDOW_SECS {
@@ -521,10 +548,17 @@ mod edge {
         let mut salt = [0u8; 16];
         getrandom::getrandom(&mut salt).map_err(|e| Error::RustError(e.to_string()))?;
         let new_hash = hash_password_with_salt(&body.new_password, &salt);
+        let cur_hash = current_session_hash(&req);
         db.prepare("UPDATE users SET password_hash = ?1, has_password = 1 WHERE id = ?2")
-            .bind(&[new_hash.into(), user.id.into()])?
+            .bind(&[new_hash.into(), user.id.clone().into()])?
             .run()
             .await?;
+        // Revoke all other active sessions so stolen tokens cannot survive a password change.
+        let _ = db
+            .prepare("DELETE FROM sessions WHERE user_id = ?1 AND token_hash != ?2")
+            .bind(&[user.id.into(), cur_hash.into()])?
+            .run()
+            .await;
         json_response(200, &json!({ "ok": true, "has_password": true }))
     }
 
@@ -648,6 +682,9 @@ mod edge {
             .map(|t| sha256_hex(t.as_bytes()))
             .unwrap_or_default();
         let text = req.text().await.unwrap_or_default();
+        if text.len() > MAX_EVENT_BODY_BYTES {
+            return json_response(413, &json!({ "ok": false, "error": "payload_too_large" }));
+        }
         let body: RevokeBody = serde_json::from_str(&text).unwrap_or(RevokeBody {
             id_prefix: None,
             others: false,
@@ -721,6 +758,9 @@ mod edge {
             return json_response(401, &json!({ "ok": false, "error": "unauthorized" }));
         };
         let text = req.text().await.unwrap_or_default();
+        if text.len() > MAX_EVENT_BODY_BYTES {
+            return json_response(413, &json!({ "ok": false, "error": "payload_too_large" }));
+        }
         let body: DisconnectBody = match serde_json::from_str(&text) {
             Ok(v) => v,
             Err(_) => return json_response(400, &json!({ "ok": false, "error": "invalid_json" })),
@@ -789,8 +829,10 @@ mod edge {
         if taken.is_none() {
             return Ok(base);
         }
-        let suffix = random_hex(3).map_err(|e| Error::RustError(e.to_string()))?;
-        Ok(format!("{base}_{suffix}"))
+        // Keep generated username strictly 4..=8 alphanumeric chars (`4 + 4 = 8`).
+        let short: String = base.chars().take(4).collect();
+        let suffix = random_hex(2).map_err(|e| Error::RustError(e.to_string()))?;
+        Ok(format!("{short}{suffix}"))
     }
 
     fn verify_oauth_state(req: &Request) -> Option<String> {
@@ -1042,22 +1084,23 @@ mod edge {
         };
         let gh_login = gh_user.get("login").and_then(|v| v.as_str()).unwrap_or("github_user");
         let gh_name = gh_user.get("name").and_then(|v| v.as_str()).unwrap_or(gh_login);
-        let mut gh_email = gh_user.get("email").and_then(|v| v.as_str()).unwrap_or("").to_string();
-        if gh_email.is_empty() {
-            let mut em_init = RequestInit::new();
-            em_init.with_method(Method::Get);
-            em_init.with_headers(gh_headers);
-            let em_req = Request::new_with_init("https://api.github.com/user/emails", &em_init)?;
-            if let Ok(mut em_resp) = Fetch::Request(em_req).send().await {
-                if let Ok(emails) = em_resp.json::<Vec<Value>>().await {
-                    if let Some(found) = emails
-                        .iter()
-                        .find(|e| e.get("primary").and_then(|v| v.as_bool()) == Some(true)
-                            && e.get("verified").and_then(|v| v.as_bool()) == Some(true))
-                        .and_then(|e| e.get("email").and_then(|v| v.as_str()))
-                    {
-                        gh_email = found.to_string();
-                    }
+        // Always require primary + verified email from /user/emails (never trust unverified /user.email).
+        let mut gh_email = String::new();
+        let mut em_init = RequestInit::new();
+        em_init.with_method(Method::Get);
+        em_init.with_headers(gh_headers);
+        let em_req = Request::new_with_init("https://api.github.com/user/emails", &em_init)?;
+        if let Ok(mut em_resp) = Fetch::Request(em_req).send().await {
+            if let Ok(emails) = em_resp.json::<Vec<Value>>().await {
+                if let Some(found) = emails
+                    .iter()
+                    .find(|e| {
+                        e.get("primary").and_then(|v| v.as_bool()) == Some(true)
+                            && e.get("verified").and_then(|v| v.as_bool()) == Some(true)
+                    })
+                    .and_then(|e| e.get("email").and_then(|v| v.as_str()))
+                {
+                    gh_email = found.to_string();
                 }
             }
         }
@@ -1227,20 +1270,46 @@ mod edge {
                 }
                 return handle_login(req, &env).await;
             }
-            (Method::Post, "/api/auth/logout") => return handle_logout(req, &env).await,
+            (Method::Post, "/api/auth/logout") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
+                return handle_logout(req, &env).await;
+            }
             (Method::Get, "/api/auth/me") => return handle_me(req, &env).await,
-            (Method::Post, "/api/auth/profile") => return handle_profile_update(req, &env).await,
+            (Method::Post, "/api/auth/profile") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
+                return handle_profile_update(req, &env).await;
+            }
             (Method::Post, "/api/auth/password") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
                 if !check_rate_limit(&req, "auth_pw", 10) {
                     return too_many_requests();
                 }
                 return handle_password_change(req, &env).await;
             }
             (Method::Get, "/api/auth/sessions") => return handle_sessions_list(req, &env).await,
-            (Method::Post, "/api/auth/sessions/revoke") => return handle_sessions_revoke(req, &env).await,
+            (Method::Post, "/api/auth/sessions/revoke") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
+                return handle_sessions_revoke(req, &env).await;
+            }
             (Method::Get, "/api/auth/export") => return handle_account_export(req, &env).await,
-            (Method::Post, "/api/auth/delete") => return handle_account_delete(req, &env).await,
+            (Method::Post, "/api/auth/delete") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
+                return handle_account_delete(req, &env).await;
+            }
             (Method::Post, "/api/auth/disconnect") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
                 return handle_provider_disconnect(req, &env).await;
             }
             (Method::Get, "/api/auth/providers") => return handle_providers(&env).await,
