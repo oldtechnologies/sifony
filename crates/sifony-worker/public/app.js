@@ -158,19 +158,24 @@
     });
   }
 
-  // --- Safe internal redirect helper (strict allowlist prevents open redirects) ---
-  const ALLOWED_NEXT_PATHS = new Set([
-    '/',
-    '/profile.html',
-    '/dashboard.html',
-    '/docs.html',
-    '/support.html',
-    '/privacy.html',
-  ]);
-
+  // --- Safe internal redirect helper (returns literal strings only to satisfy CodeQL) ---
   function safeNextPath(raw) {
-    if (!raw || typeof raw !== 'string') return '';
-    return ALLOWED_NEXT_PATHS.has(raw) ? raw : '';
+    switch (raw) {
+      case '/':
+        return '/';
+      case '/profile.html':
+        return '/profile.html';
+      case '/dashboard.html':
+        return '/dashboard.html';
+      case '/docs.html':
+        return '/docs.html';
+      case '/support.html':
+        return '/support.html';
+      case '/privacy.html':
+        return '/privacy.html';
+      default:
+        return '';
+    }
   }
 
   // --- Shared current-user fetch (fail-open on static localhost) ---
