@@ -158,11 +158,19 @@
     });
   }
 
-  // --- Safe internal redirect helper (blocks //evil.com and backslash tricks) ---
+  // --- Safe internal redirect helper (strict allowlist prevents open redirects) ---
+  const ALLOWED_NEXT_PATHS = new Set([
+    '/',
+    '/profile.html',
+    '/dashboard.html',
+    '/docs.html',
+    '/support.html',
+    '/privacy.html',
+  ]);
+
   function safeNextPath(raw) {
     if (!raw || typeof raw !== 'string') return '';
-    if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '';
-    return raw;
+    return ALLOWED_NEXT_PATHS.has(raw) ? raw : '';
   }
 
   // --- Shared current-user fetch (fail-open on static localhost) ---
@@ -455,7 +463,7 @@
       }
       if (adminLink) {
         adminLink.hidden = u.role !== 'admin';
-        adminLink.href = isPreview ? '/dashboard.html?preview=1' : '/dashboard.html';
+        adminLink.href = '/dashboard.html';
       }
       const pwCurrentField = document.getElementById('pw-current-field');
       const pwCurrentInput = document.getElementById('pw-current');
@@ -476,18 +484,6 @@
           btn.href = '#';
           btn.onclick = async (e) => {
             e.preventDefault();
-            if (isPreview) {
-              const updated = { ...u };
-              if (provider === 'google') {
-                updated.google_connected = false;
-                updated.google_email = null;
-              } else {
-                updated.github_connected = false;
-                updated.github_login = null;
-              }
-              showUser(updated);
-              return;
-            }
             const res = await fetch('/api/auth/disconnect', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -507,7 +503,6 @@
       wireProviderBtn(githubBtn, githubStatus, u.github_connected, u.github_login ? `@${u.github_login}` : 'Connected', 'github');
     }
 
-    const isPreview = isLocalHost() && new URLSearchParams(location.search).get('preview') === '1';
     const sessionsList = document.getElementById('sessions-list');
     const revokeOthersBtn = document.getElementById('revoke-others-btn');
     const sessionsMsg = document.getElementById('sessions-msg');
@@ -552,7 +547,6 @@
           btn.className = 'btn';
           btn.textContent = 'Revoke';
           btn.addEventListener('click', async () => {
-            if (isPreview) return;
             await fetch('/api/auth/sessions/revoke', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -568,56 +562,25 @@
     }
 
     function loadSessions() {
-      if (isPreview) {
-        const now = Math.floor(Date.now() / 1000);
-        renderSessions([
-          { id_prefix: 'a1b2c3d4e5f6', created_at: now - 3600, is_current: true },
-          { id_prefix: '9f8e7d6c5b4a', created_at: now - 86400 * 3, is_current: false },
-        ]);
-        return;
-      }
       fetch('/api/auth/sessions', { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : null))
         .then((body) => renderSessions(body && body.sessions ? body.sessions : []))
         .catch(() => renderSessions([]));
     }
 
-    // Localhost-only visual preview mode (never active in production).
-    if (isPreview) {
-      showUser({
-        full_name: 'Ada Lovelace',
-        username: 'ada01',
-        username_changed: false,
-        email: 'ada@example.com',
-        role: 'admin',
-        type: 'Admin',
-        google_connected: true,
-        google_email: 'ada@gmail.com',
-        github_connected: false,
+    fetchCurrentUser()
+      .then((user) => {
+        if (user) {
+          showUser(user);
+          loadSessions();
+        } else {
+          if (gate) gate.hidden = false;
+          content.hidden = true;
+        }
       });
-      loadSessions();
-    } else {
-      fetchCurrentUser()
-        .then((user) => {
-          if (user) {
-            showUser(user);
-            loadSessions();
-          } else {
-            if (gate) gate.hidden = false;
-            content.hidden = true;
-          }
-        });
-    }
 
     if (revokeOthersBtn) {
       revokeOthersBtn.addEventListener('click', async () => {
-        if (isPreview) {
-          if (sessionsMsg) {
-            sessionsMsg.textContent = 'Preview mode: other sessions would be revoked on the live Worker.';
-            sessionsMsg.className = 'form-msg is-ok';
-          }
-          return;
-        }
         const res = await fetch('/api/auth/sessions/revoke', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -636,13 +599,6 @@
       deleteBtn.addEventListener('click', async () => {
         const confirmText = window.prompt('Type DELETE to permanently remove your account and all sessions:');
         if (confirmText !== 'DELETE') return;
-        if (isPreview) {
-          if (dangerMsg) {
-            dangerMsg.textContent = 'Preview mode: account deletion runs only on the live Worker.';
-            dangerMsg.className = 'form-msg is-error';
-          }
-          return;
-        }
         const res = await fetch('/api/auth/delete', {
           method: 'POST',
           credentials: 'same-origin',
@@ -968,72 +924,8 @@
     if (!content) return;
 
     let selectedDays = '30';
-    const isPreview = isLocalHost() && new URLSearchParams(location.search).get('preview') === '1';
-
-    function makePreviewData(days) {
-      const dCount = Number(days) || 30;
-      const scale = dCount / 30;
-      const points = dCount === 7 ? 7 : dCount === 30 ? 30 : dCount === 90 ? 30 : 24;
-      const stepDays = dCount === 7 || dCount === 30 ? 1 : dCount === 90 ? 3 : 15;
-      const daily = {};
-      const daily_errors = {};
-      const now = Date.now();
-      let sumEvents = 0;
-      let sumErr = 0;
-      for (let i = points - 1; i >= 0; i--) {
-        const d = new Date(now - i * stepDays * 86400 * 1000).toISOString().slice(0, 10);
-        const evVal = Math.round((160 + ((i * 57 + dCount) % 210)) * (stepDays === 1 ? 1 : stepDays * 0.85));
-        const errVal = Math.round((3 + ((i * 17 + dCount) % 18)) * (stepDays === 1 ? 1 : stepDays * 0.7));
-        daily[d] = evVal;
-        daily_errors[d] = errVal;
-        sumEvents += evVal;
-        sumErr += errVal;
-      }
-      const s = (n) => Math.max(1, Math.round(n * scale));
-      const okTotal = Math.max(sumEvents - sumErr, 0);
-      const rate = sumEvents > 0 ? Math.round((okTotal / sumEvents) * 10000) / 100 : 0;
-      return {
-        days: dCount,
-        since: 'preview',
-        page_views: s(1284),
-        downloads: s(412),
-        outcomes: { ok: okTotal, err: sumErr, success_rate: rate },
-        by_component: {
-          'cli-rust': s(6210),
-          web: s(1696),
-          vscode: s(824),
-          hermes: s(518),
-          'cli-py': s(358),
-        },
-        by_event: {
-          record_ok: s(5420),
-          hook_call: s(2140),
-          page_view: s(1284),
-          recall_hit: s(980),
-          download: s(412),
-          search_hit: s(290),
-        },
-        errors: {
-          'vscode:0.1.4:permission_denied': s(74),
-          'hermes:0.1.4:timeout': s(52),
-          'cli-rust:0.1.4:io_error': s(38),
-          'cli-py:0.1.4:invalid_input': s(22),
-        },
-        daily,
-        daily_errors,
-      };
-    }
 
     async function loadStats() {
-      if (isPreview) {
-        if (gate) gate.hidden = true;
-        content.hidden = false;
-        renderStats(
-          makePreviewData(selectedDays),
-          `Preview data (${selectedDays}D window, localhost only). Live data streams from Cloudflare D1 after deploy.`,
-        );
-        return;
-      }
       const res = await fetch(`/api/stats?days=${encodeURIComponent(selectedDays)}`, {
         credentials: 'same-origin',
       });

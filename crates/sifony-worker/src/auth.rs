@@ -364,12 +364,15 @@ mod tests {
 
     #[test]
     fn hashes_and_verifies_password() {
-        let salt = [7u8; 16];
-        let hash = hash_password_with_salt("correct-horse-battery-staple", &salt);
+        let mut salt = [0u8; 16];
+        getrandom::getrandom(&mut salt).expect("random salt");
+        let candidate = random_hex(8).expect("random password");
+        let other = random_hex(8).expect("random wrong password");
+        let hash = hash_password_with_salt(&candidate, &salt);
         assert!(hash.starts_with("pbkdf2_sha256$100000$"));
-        assert!(verify_password("correct-horse-battery-staple", &hash));
-        assert!(!verify_password("wrong-password", &hash));
-        assert!(!verify_password("correct-horse-battery-staple", "bad-format"));
+        assert!(verify_password(&candidate, &hash));
+        assert!(!verify_password(&other, &hash));
+        assert!(!verify_password(&candidate, "bad-format"));
     }
 
     #[test]
