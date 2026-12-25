@@ -467,6 +467,10 @@
           usernameHint.className = 'field-hint';
         }
       }
+      const emailBadge = document.getElementById('email-verified-badge');
+      const otpBox = document.getElementById('otp-verify-box');
+      if (emailBadge) emailBadge.hidden = !u.email_verified;
+      if (otpBox) otpBox.hidden = Boolean(u.email_verified);
       if (adminLink) {
         adminLink.hidden = u.role !== 'admin';
         adminLink.href = '/dashboard.html';
@@ -718,6 +722,80 @@
             pwMsg.textContent = 'Password updates require the Cloudflare Worker deployment.';
             pwMsg.className = 'form-msg is-error';
           }
+        }
+      });
+    }
+
+    const otpSendBtn = document.getElementById('otp-send-btn');
+    const otpVerifyBtn = document.getElementById('otp-verify-btn');
+    const otpCodeInput = document.getElementById('otp-code-input');
+    const otpMsg = document.getElementById('otp-msg');
+
+    if (otpSendBtn) {
+      otpSendBtn.addEventListener('click', async () => {
+        otpSendBtn.disabled = true;
+        try {
+          const res = await fetch('/api/auth/otp/send', { method: 'POST', credentials: 'same-origin' });
+          const body = await res.json().catch(() => ({}));
+          if (otpMsg) {
+            otpMsg.textContent = res.ok && body.ok
+              ? 'Verification code sent. Check your inbox (expires in 10 min).'
+              : (body.error === 'brevo_not_configured'
+                ? 'Email OTP not configured yet (add BREVO_API_KEY in Cloudflare).'
+                : `Could not send code (${body.error || res.status}).`);
+            otpMsg.className = `form-msg ${res.ok && body.ok ? 'is-ok' : 'is-error'}`;
+          }
+        } catch (_) {
+          if (otpMsg) {
+            otpMsg.textContent = 'Could not reach OTP endpoint.';
+            otpMsg.className = 'form-msg is-error';
+          }
+        } finally {
+          otpSendBtn.disabled = false;
+        }
+      });
+    }
+
+    if (otpVerifyBtn && otpCodeInput) {
+      otpVerifyBtn.addEventListener('click', async () => {
+        const code = otpCodeInput.value.trim();
+        if (!/^\d{6}$/.test(code)) {
+          if (otpMsg) {
+            otpMsg.textContent = 'Enter a valid 6-digit code.';
+            otpMsg.className = 'form-msg is-error';
+          }
+          return;
+        }
+        otpVerifyBtn.disabled = true;
+        try {
+          const res = await fetch('/api/auth/otp/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ code }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok || !body.ok) {
+            const msgs = {
+              otp_expired: 'Code expired. Click Send Code for a new one.',
+              otp_locked: 'Too many wrong attempts. Request a new code.',
+              otp_incorrect: 'Incorrect code. Please try again.',
+              otp_missing: 'Click Send Code first.',
+            };
+            if (otpMsg) {
+              otpMsg.textContent = msgs[body.error] || 'Verification failed.';
+              otpMsg.className = 'form-msg is-error';
+            }
+            return;
+          }
+          if (body.user) showUser(body.user);
+        } catch (_) {
+          if (otpMsg) {
+            otpMsg.textContent = 'Could not reach verification endpoint.';
+            otpMsg.className = 'form-msg is-error';
+          }
+        } finally {
+          otpVerifyBtn.disabled = false;
         }
       });
     }

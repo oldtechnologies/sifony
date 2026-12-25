@@ -86,8 +86,19 @@
                   <div class="field-hint" id="username-edit-hint"></div>
                 </div>
                 <div class="field">
-                  <label for="prof-email-input">Email</label>
+                  <label for="prof-email-input">Email <span class="badge-role" id="email-verified-badge" hidden>Verified</span></label>
                   <input class="input" id="prof-email-input" type="email" placeholder="Email" disabled>
+                </div>
+                <div id="otp-verify-box" hidden style="margin-bottom:1rem; padding:0.9rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg-muted);">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+                    <span style="font-size:0.86rem; font-weight:600;">Verify your email via 6-digit code</span>
+                    <button class="btn" type="button" id="otp-send-btn" style="min-width:110px; height:34px; font-size:0.82rem;">Send Code</button>
+                  </div>
+                  <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <input class="input" id="otp-code-input" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code" style="max-width:160px;">
+                    <button class="btn btn-solid" type="button" id="otp-verify-btn" style="min-width:100px; height:40px; font-size:0.86rem;">Verify</button>
+                  </div>
+                  <div class="form-msg" id="otp-msg" role="alert"></div>
                 </div>
                 <div class="card-actions" style="padding-top:0.25rem;">
                   <button class="btn btn-solid" type="submit">Save Changes</button>

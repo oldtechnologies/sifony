@@ -9,6 +9,10 @@ use hmac::Hmac;
 use pbkdf2::pbkdf2;
 use sha2::{Digest, Sha256};
 
+/// Email OTP lifetime (10 minutes) and max failed verification attempts.
+pub const OTP_TTL_SECS: u64 = 600;
+pub const OTP_MAX_ATTEMPTS: u32 = 5;
+
 /// OAuth CSRF state cookie name & lifetime (10 minutes).
 pub const OAUTH_STATE_COOKIE: &str = "sifony_oauth_state";
 pub const OAUTH_STATE_TTL_SECS: u64 = 600;
@@ -248,6 +252,25 @@ pub fn verify_password(password: &str, stored: &str) -> bool {
     constant_time_eq(&hex::encode(out), expected_hex)
 }
 
+/// Generate a cryptographically random 6-digit numeric OTP code (`100000..=999999`).
+pub fn generate_otp_code() -> Result<String, getrandom::Error> {
+    let mut buf = [0u8; 4];
+    getrandom::getrandom(&mut buf)?;
+    let num = u32::from_le_bytes(buf) % 900_000 + 100_000;
+    Ok(num.to_string())
+}
+
+/// Hash a 6-digit OTP bound to the owning `user_id`.
+pub fn hash_otp(user_id: &str, code: &str) -> String {
+    sha256_hex(format!("{user_id}:{code}").as_bytes())
+}
+
+/// Return true if input is strictly 6 ASCII digits.
+pub fn is_valid_otp_format(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.len() == 6 && trimmed.chars().all(|c| c.is_ascii_digit())
+}
+
 /// Generate a cryptographically random lowercase hex string of `n_bytes`.
 pub fn random_hex(n_bytes: usize) -> Result<String, getrandom::Error> {
     let mut buf = vec![0u8; n_bytes];
@@ -373,6 +396,16 @@ mod tests {
             normalize_email("a@.example.com"),
             Err(AuthValidationError::InvalidEmail)
         );
+    }
+
+    #[test]
+    fn generates_and_hashes_otp() {
+        let code = generate_otp_code().expect("otp");
+        assert!(is_valid_otp_format(&code));
+        assert!(!is_valid_otp_format("12345"));
+        assert!(!is_valid_otp_format("12345a"));
+        assert_eq!(hash_otp("u1", &code), hash_otp("u1", &code));
+        assert_ne!(hash_otp("u1", &code), hash_otp("u2", &code));
     }
 
     #[test]
