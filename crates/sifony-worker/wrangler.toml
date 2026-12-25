@@ -13,19 +13,31 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/download/*", "/dashboard.html"]
 
-# Cloudflare D1 database for privacy-first daily aggregate telemetry rollups.
-# Create once via: npx wrangler d1 create sifony-telemetry
-# Then paste the returned database_id below and run:
-#   npx wrangler d1 execute sifony-telemetry --remote --file=migrations/0001_init.sql
+# Cloudflare D1 database for privacy-first telemetry, auth, and sessions.
+# Create once via: npx wrangler d1 create sifony-db
+# Then paste the returned database_id below and run migrations/*.sql
 [[d1_databases]]
 binding = "DB"
-database_name = "sifony-telemetry"
-database_id = "8d21c4d3-10ab-48fd-b828-de910f65dadd"
+database_name = "sifony-db"
+database_id = "773227a2-c9b6-4934-8a23-bde1efc6c73c"
 
 [vars]
 GITHUB_REPO = "oldtechnologies/sifony"
 # Set read token via secret (never commit):
 #   npx wrangler secret put STATS_TOKEN
+
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
 
 # Required by wrangler 4+ for PR preview builds (`npx wrangler preview`).
 [previews]
