@@ -1,4 +1,4 @@
-"""sifony plugin — One Memory for All Your AI Agents (Hermes Agent).
+"""sifony plugin - Memory from agents, for agents (Hermes Agent).
 
 Registers ``pre_tool_call`` and ``transform_tool_result`` hooks.
 Captures compact work events with zero token cost and fails open.

@@ -6,20 +6,20 @@
 </p>
 
 <h1 align="center">Sifony</h1>
-<p align="center"><strong>One memory for all your AI agents — free, local, and private.</strong></p>
+<p align="center"><strong>Memory from agents, for agents - free, local &amp; zero tokens.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oldtechnologies/sifony/releases"><img src="https://img.shields.io/github/v/release/oldtechnologies/sifony?style=flat-square" alt="Release"></a>
   <a href="https://pypi.org/project/sifony/"><img src="https://img.shields.io/pypi/v/sifony?style=flat-square" alt="PyPI"></a>
   <a href="https://crates.io/crates/sifony-cli"><img src="https://img.shields.io/crates/v/sifony-cli?style=flat-square" alt="Crates.io"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=oldtechnologies.sifony"><img src="https://img.shields.io/visual-studio-marketplace/v/oldtechnologies.sifony?style=flat-square&label=VS%20Code" alt="VS Code Marketplace"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=oldtechnologies.sifony"><img src="https://img.shields.io/badge/VS%20Code-marketplace-007ACC?style=flat-square" alt="VS Code Marketplace"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License"></a>
   <a href="https://github.com/oldtechnologies/sifony/stargazers"><img src="https://img.shields.io/github/stars/oldtechnologies/sifony?style=flat-square" alt="Stars"></a>
 </p>
 
 <p align="center">
   Stop repeating yourself when you switch between Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code.<br>
-  Sifony saves what your agents do in plain local files on your computer — no cloud, no Docker, no API keys, no extra tokens.
+  Sifony saves what your agents do in plain local files on your computer - no cloud, no Docker, no API keys, no extra tokens.
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ Measured locally on macOS (`arm64`) with the Rust release binary:
 | 1,000 events compacted (`.gz`) | **6 KB** |
 | Background daemons / LLM calls | **0 / 0** |
 
-*Trade-off: keyword search over local JSONL instead of vector/semantic search — keeping Sifony fast, auditable, and zero-dependency.*
+*Trade-off: keyword search over local JSONL instead of vector/semantic search - keeping Sifony fast, auditable, and zero-dependency.*
 
 ## Quick Install
 
@@ -80,13 +80,13 @@ pip install sifony
 cargo install sifony-cli
 ```
 
-*(Homebrew, pip, uv, and Cargo only install the `sifony` command — they never change your agent configs automatically. Run `install.sh` once if you want automatic hook setup.)*
+*(Homebrew, pip, uv, and Cargo only install the `sifony` command - they never change your agent configs automatically. Run `install.sh` once if you want automatic hook setup.)*
 
 ## How It Works (3 Steps)
 
 1. **You work with any AI agent.** Sifony quietly notes what files changed, what ran, and what failed.
 2. **Passwords and secrets are scrubbed.** API keys, tokens, and files listed in `.sifonyignore` (like `.env` and `*.pem`) are never saved.
-3. **Your next agent remembers.** Switch tools and ask what happened — it reads your local `~/.sifony/` memory with zero extra setup.
+3. **Your next agent remembers.** Switch tools and ask what happened - it reads your local `~/.sifony/` memory with zero extra setup.
 
 ## Everyday Commands
 
@@ -120,7 +120,7 @@ Run `sifony mcp` as a local stdio MCP server:
 }
 ```
 
-Listed on [Glama](https://glama.ai/mcp/servers/oldtechnologies/sifony) — browse tools, check its quality score, or test it with MCP Inspector.
+Listed on [Glama](https://glama.ai/mcp/servers/oldtechnologies/sifony) - browse tools, check its quality score, or test it with MCP Inspector.
 
 [![oldtechnologies/sifony MCP server](https://glama.ai/mcp/servers/oldtechnologies/sifony/badges/score.svg)](https://glama.ai/mcp/servers/oldtechnologies/sifony)
 
@@ -174,6 +174,6 @@ Bug reports, ideas, and PRs are welcome! Start a thread in [Discussions](https:/
 
 ## License
 
-MIT — [Old Technologies](https://github.com/oldtechnologies/sifony)
+MIT - [Old Technologies](https://github.com/oldtechnologies/sifony)
 
 <!-- mcp-name: io.github.oldtechnologies/sifony -->

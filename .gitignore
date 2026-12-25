@@ -60,3 +60,5 @@ target/
 # Logs & Temp
 *.log
 tmp/
+.dev.vars
+.env.local

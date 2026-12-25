@@ -1,6 +1,6 @@
 # Sifony
 
-One memory for all your AI agents — free, local, and private.
+Memory from agents, for agents - free, local & zero tokens.
 
 This extension captures file saves into your local `~/.sifony/` memory (and optional Obsidian daily notes), with automatic secret redaction and `.sifonyignore` filtering. Zero cloud calls, zero extra tokens.
 
