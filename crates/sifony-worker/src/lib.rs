@@ -14,10 +14,11 @@ mod edge {
 
     use crate::auth::{
         build_github_auth_url, build_google_auth_url, clear_oauth_state_cookie,
-        clear_session_cookie, extract_cookie, hash_password_with_salt, normalize_email,
-        normalize_full_name, normalize_username, oauth_state_set_cookie, random_hex,
-        session_set_cookie, sha256_hex, url_encode, username_from_seed, validate_password,
-        verify_password, OAUTH_STATE_COOKIE, SESSION_COOKIE, SESSION_TTL_SECS,
+        clear_session_cookie, extract_cookie, generate_otp_code, hash_otp,
+        hash_password_with_salt, is_valid_otp_format, normalize_email, normalize_full_name,
+        normalize_username, oauth_state_set_cookie, random_hex, session_set_cookie, sha256_hex,
+        url_encode, username_from_seed, validate_password, verify_password, OAUTH_STATE_COOKIE,
+        OTP_MAX_ATTEMPTS, OTP_TTL_SECS, SESSION_COOKIE, SESSION_TTL_SECS,
     };
     use crate::telemetry::{
         constant_time_eq, download_target_url, extract_bearer, normalize_event, parse_days_param,
@@ -71,6 +72,7 @@ mod edge {
         username: Option<String>,
         username_changed: Option<i64>,
         has_password: Option<i64>,
+        email_verified: Option<i64>,
         email: String,
         password_hash: String,
         role: String,
@@ -85,6 +87,7 @@ mod edge {
         username: Option<String>,
         username_changed: Option<i64>,
         has_password: Option<i64>,
+        email_verified: Option<i64>,
         email: String,
         role: String,
         google_email: Option<String>,
@@ -99,6 +102,7 @@ mod edge {
         username: String,
         username_changed: bool,
         has_password: bool,
+        email_verified: bool,
         email: String,
         role: String,
         google_email: Option<String>,
@@ -113,6 +117,7 @@ mod edge {
                 "username": self.username,
                 "username_changed": self.username_changed,
                 "has_password": self.has_password,
+                "email_verified": self.email_verified,
                 "email": self.email,
                 "role": self.role,
                 "type": match self.role.as_str() {
@@ -174,7 +179,7 @@ mod edge {
         let db = env.d1("DB")?;
         let row = db
             .prepare(
-                "SELECT u.id, u.full_name, u.username, u.username_changed, u.has_password, u.email, u.role, u.google_email, u.github_login, s.expires_at
+                "SELECT u.id, u.full_name, u.username, u.username_changed, u.has_password, u.email_verified, u.email, u.role, u.google_email, u.github_login, s.expires_at
                  FROM sessions s
                  JOIN users u ON u.id = s.user_id
                  WHERE s.token_hash = ?1",
@@ -199,6 +204,7 @@ mod edge {
             username: u.username.unwrap_or_default(),
             username_changed: u.username_changed.unwrap_or(0) != 0,
             has_password: u.has_password.unwrap_or(1) != 0,
+            email_verified: u.email_verified.unwrap_or(0) != 0,
             email: u.email,
             role: u.role,
             google_email: u.google_email,
@@ -363,6 +369,7 @@ mod edge {
             username,
             username_changed: false,
             has_password: true,
+            email_verified: false,
             email,
             role: "user".to_string(),
             google_email: None,
@@ -394,7 +401,7 @@ mod edge {
         let db = env.d1("DB")?;
         let row = db
             .prepare(
-                "SELECT id, full_name, username, username_changed, has_password, email, password_hash, role, google_email, github_login
+                "SELECT id, full_name, username, username_changed, has_password, email_verified, email, password_hash, role, google_email, github_login
                  FROM users WHERE username = ?1",
             )
             .bind(&[username.into()])?
@@ -414,6 +421,7 @@ mod edge {
             username: u.username.unwrap_or_default(),
             username_changed: u.username_changed.unwrap_or(0) != 0,
             has_password: u.has_password.unwrap_or(1) != 0,
+            email_verified: u.email_verified.unwrap_or(0) != 0,
             email: u.email,
             role: u.role,
             google_email: u.google_email,
@@ -800,6 +808,165 @@ mod edge {
         json_response(200, &json!({ "ok": true, "user": user.to_json() }))
     }
 
+    #[derive(Deserialize)]
+    struct OtpVerifyBody {
+        code: String,
+    }
+
+    #[derive(Deserialize)]
+    struct OtpRow {
+        code_hash: String,
+        expires_at: f64,
+        attempts: f64,
+    }
+
+    fn brevo_sender_email(env: &Env) -> Option<String> {
+        env.var("BREVO_SENDER_EMAIL")
+            .or_else(|_| env.secret("BREVO_SENDER_EMAIL"))
+            .ok()
+            .map(|v| v.to_string().trim().to_string())
+            .filter(|v| !v.is_empty())
+    }
+
+    async fn send_brevo_otp(env: &Env, to_email: &str, code: &str) -> Result<bool> {
+        let Ok(api_key) = env.secret("BREVO_API_KEY") else {
+            return Ok(false);
+        };
+        let Some(sender_email) = brevo_sender_email(env) else {
+            return Ok(false);
+        };
+        let body = serde_json::to_string(&json!({
+            "sender": { "name": "Sifony", "email": sender_email },
+            "to": [{ "email": to_email }],
+            "subject": format!("Your Sifony verification code: {code}"),
+            "textContent": format!("Your Sifony verification code is {code}. It expires in 10 minutes. If you did not request this, you can ignore this email."),
+            "htmlContent": format!(
+                "<p>Your Sifony verification code is:</p><p style=\"font-size:28px;font-weight:700;letter-spacing:4px;\">{code}</p><p>This code expires in 10 minutes. If you did not request this, ignore this email.</p>"
+            )
+        }))?;
+        let mut init = RequestInit::new();
+        init.with_method(Method::Post);
+        init.with_body(Some(body.into()));
+        let headers = Headers::new();
+        headers.set("Content-Type", "application/json")?;
+        headers.set("Accept", "application/json")?;
+        headers.set("api-key", &api_key.to_string())?;
+        init.with_headers(headers);
+        let req = Request::new_with_init("https://api.brevo.com/v3/smtp/email", &init)?;
+        let resp = Fetch::Request(req).send().await?;
+        Ok((200..300).contains(&resp.status_code()))
+    }
+
+    async fn handle_otp_send(req: Request, env: &Env) -> Result<Response> {
+        let Some(user) = current_user(&req, env).await? else {
+            return json_response(401, &json!({ "ok": false, "error": "unauthorized" }));
+        };
+        if user.email_verified {
+            return json_response(200, &json!({ "ok": true, "already_verified": true }));
+        }
+        if env.secret("BREVO_API_KEY").is_err() || brevo_sender_email(env).is_none() {
+            return json_response(503, &json!({ "ok": false, "error": "brevo_not_configured" }));
+        }
+        let code = generate_otp_code().map_err(|e| Error::RustError(e.to_string()))?;
+        let code_hash = hash_otp(&user.id, &code);
+        let expires_at = now_secs() + OTP_TTL_SECS;
+        let db = env.d1("DB")?;
+        db.prepare(
+            "INSERT INTO email_otps (user_id, email, code_hash, expires_at, attempts)
+             VALUES (?1, ?2, ?3, ?4, 0)
+             ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0",
+        )
+        .bind(&[
+            user.id.clone().into(),
+            user.email.clone().into(),
+            code_hash.into(),
+            (expires_at as f64).into(),
+        ])?
+        .run()
+        .await?;
+        let sent = send_brevo_otp(env, &user.email, &code).await.unwrap_or(false);
+        if !sent {
+            return json_response(502, &json!({ "ok": false, "error": "email_send_failed" }));
+        }
+        json_response(200, &json!({ "ok": true, "sent": true }))
+    }
+
+    async fn handle_otp_verify(mut req: Request, env: &Env) -> Result<Response> {
+        let Some(mut user) = current_user(&req, env).await? else {
+            return json_response(401, &json!({ "ok": false, "error": "unauthorized" }));
+        };
+        if user.email_verified {
+            return json_response(200, &json!({ "ok": true, "user": user.to_json() }));
+        }
+        let text = req.text().await.unwrap_or_default();
+        if text.len() > MAX_EVENT_BODY_BYTES {
+            return json_response(413, &json!({ "ok": false, "error": "payload_too_large" }));
+        }
+        let body: OtpVerifyBody = match serde_json::from_str(&text) {
+            Ok(v) => v,
+            Err(_) => return json_response(400, &json!({ "ok": false, "error": "invalid_json" })),
+        };
+        let code = body.code.trim();
+        if !is_valid_otp_format(code) {
+            return json_response(400, &json!({ "ok": false, "error": "invalid_otp" }));
+        }
+        let db = env.d1("DB")?;
+        let row = db
+            .prepare("SELECT code_hash, expires_at, attempts FROM email_otps WHERE user_id = ?1")
+            .bind(&[user.id.clone().into()])?
+            .first::<OtpRow>(None)
+            .await?;
+        let Some(otp) = row else {
+            return json_response(400, &json!({ "ok": false, "error": "otp_missing" }));
+        };
+        if (otp.expires_at as u64) <= now_secs() {
+            let _ = db
+                .prepare("DELETE FROM email_otps WHERE user_id = ?1")
+                .bind(&[user.id.into()])?
+                .run()
+                .await;
+            return json_response(400, &json!({ "ok": false, "error": "otp_expired" }));
+        }
+        let attempts = otp.attempts as u32;
+        if attempts >= OTP_MAX_ATTEMPTS {
+            let _ = db
+                .prepare("DELETE FROM email_otps WHERE user_id = ?1")
+                .bind(&[user.id.into()])?
+                .run()
+                .await;
+            return json_response(429, &json!({ "ok": false, "error": "otp_locked" }));
+        }
+        let candidate_hash = hash_otp(&user.id, code);
+        if !constant_time_eq(&candidate_hash, &otp.code_hash) {
+            let next_attempts = attempts + 1;
+            if next_attempts >= OTP_MAX_ATTEMPTS {
+                let _ = db
+                    .prepare("DELETE FROM email_otps WHERE user_id = ?1")
+                    .bind(&[user.id.into()])?
+                    .run()
+                    .await;
+            } else {
+                let _ = db
+                    .prepare("UPDATE email_otps SET attempts = ?1 WHERE user_id = ?2")
+                    .bind(&[(next_attempts as f64).into(), user.id.into()])?
+                    .run()
+                    .await;
+            }
+            return json_response(400, &json!({ "ok": false, "error": "otp_incorrect" }));
+        }
+        db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?1")
+            .bind(&[user.id.clone().into()])?
+            .run()
+            .await?;
+        let _ = db
+            .prepare("DELETE FROM email_otps WHERE user_id = ?1")
+            .bind(&[user.id.clone().into()])?
+            .run()
+            .await;
+        user.email_verified = true;
+        json_response(200, &json!({ "ok": true, "user": user.to_json() }))
+    }
+
     async fn handle_providers(env: &Env) -> Result<Response> {
         let google = env.secret("GOOGLE_CLIENT_ID").is_ok()
             && env.secret("GOOGLE_CLIENT_SECRET").is_ok();
@@ -809,8 +976,10 @@ mod edge {
     }
 
     fn redirect_with_cookies(dest: &str, cookies: &[String]) -> Result<Response> {
-        let mut resp = Response::redirect(dest.parse()?)?;
+        // Response::empty keeps headers mutable (worker redirect helper returns immutable headers).
+        let mut resp = Response::empty()?.with_status(302);
         let h = resp.headers_mut();
+        h.set("Location", dest)?;
         h.set("Cache-Control", "no-store")?;
         for c in cookies {
             h.append("Set-Cookie", c)?;
@@ -923,11 +1092,11 @@ mod edge {
         getrandom::getrandom(&mut salt).map_err(|e| Error::RustError(e.to_string()))?;
         let pw_hash = hash_password_with_salt(&random_pw, &salt);
         let insert_sql = if provider == "google" {
-            "INSERT INTO users (id, full_name, username, email, password_hash, has_password, role, google_sub, google_email, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 0, 'user', ?6, ?7, ?8)"
+            "INSERT INTO users (id, full_name, username, email, password_hash, has_password, email_verified, role, google_sub, google_email, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, 1, 'user', ?6, ?7, ?8)"
         } else {
-            "INSERT INTO users (id, full_name, username, email, password_hash, has_password, role, github_id, github_login, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 0, 'user', ?6, ?7, ?8)"
+            "INSERT INTO users (id, full_name, username, email, password_hash, has_password, email_verified, role, github_id, github_login, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, 1, 'user', ?6, ?7, ?8)"
         };
         db.prepare(insert_sql)
             .bind(&[
@@ -1237,9 +1406,7 @@ mod edge {
             count: 1,
         };
         let _ = record_daily(env, &ev).await;
-        let mut resp = Response::redirect(dest.parse()?)?;
-        resp.headers_mut().set("Cache-Control", "no-store")?;
-        apply_security_headers(resp)
+        redirect_with_cookies(&dest, &[])
     }
 
     #[event(fetch)]
@@ -1312,6 +1479,24 @@ mod edge {
                 }
                 return handle_provider_disconnect(req, &env).await;
             }
+            (Method::Post, "/api/auth/otp/send") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
+                if !check_rate_limit(&req, "otp_send", 3) {
+                    return too_many_requests();
+                }
+                return handle_otp_send(req, &env).await;
+            }
+            (Method::Post, "/api/auth/otp/verify") => {
+                if !is_same_origin(&req) {
+                    return json_response(403, &json!({ "ok": false, "error": "csrf_blocked" }));
+                }
+                if !check_rate_limit(&req, "otp_verify", 5) {
+                    return too_many_requests();
+                }
+                return handle_otp_verify(req, &env).await;
+            }
             (Method::Get, "/api/auth/providers") => return handle_providers(&env).await,
             (Method::Get, "/api/auth/google/start") => return handle_google_start(req, &env).await,
             (Method::Get, "/api/auth/google/callback") => return handle_google_callback(req, &env).await,
@@ -1322,9 +1507,7 @@ mod edge {
                 if !is_admin {
                     let origin = req.url()?.origin().ascii_serialization();
                     let dest = format!("{origin}/auth.html?next=/dashboard.html");
-                    let mut resp = Response::redirect(dest.parse()?)?;
-                    resp.headers_mut().set("Cache-Control", "no-store")?;
-                    return apply_security_headers(resp);
+                    return redirect_with_cookies(&dest, &[]);
                 }
             }
             (Method::Get, p) if p.starts_with("/download/") => {
