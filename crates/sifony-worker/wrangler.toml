@@ -5,7 +5,7 @@ compatibility_date = "2025-05-01"
 workers_dev = true
 
 [build]
-command = "cargo install -q worker-build --locked && worker-build --release"
+command = "sh -c 'export PATH=\"$HOME/.cargo/bin:$PATH\"; command -v cargo >/dev/null 2>&1 || (curl --proto =https --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --target wasm32-unknown-unknown --profile minimal); rustup target add wasm32-unknown-unknown; command -v worker-build >/dev/null 2>&1 || cargo install worker-build --locked; worker-build --release'"
 
 # Static website served directly from Cloudflare edge assets (zero cold start).
 [assets]
