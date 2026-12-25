@@ -1,0 +1,32 @@
+[workspace]
+
+[package]
+name = "sifony-worker"
+version = "0.1.4"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Cloudflare Worker + static website + auth + privacy-first telemetry for Sifony"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["wasm"]
+wasm = ["dep:worker"]
+
+[dependencies]
+getrandom = { version = "0.2", features = ["js"] }
+hex = "0.4"
+hmac = "0.12"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac", "simple"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+worker = { version = "0.10", optional = true, features = ["d1"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

@@ -1,6 +1,6 @@
 [package]
 name = "sifony-cli"
-description = "One memory for all your AI agents — local CLI and MCP server"
+description = "Memory from agents, for agents - free, local & zero tokens"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true

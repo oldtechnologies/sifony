@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard.html
+Disallow: /auth.html
+Disallow: /profile.html
+Disallow: /api/
+
+Sitemap: https://sifony.oldtechnologies.workers.dev/sitemap.xml
