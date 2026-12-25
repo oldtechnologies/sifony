@@ -241,7 +241,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   border: 1px solid var(--border); border-radius: var(--radius);
   overflow: hidden; box-shadow: var(--shadow); background: var(--bg-elev);
 }
-.demo-frame img { display: block; width: 100%; height: auto; }
+.demo-frame img,
+.demo-frame video { display: block; width: 100%; height: auto; }
 
 /* Sections */
 section { padding: 4rem 0; border-top: 1px solid var(--border); }
