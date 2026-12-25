@@ -809,8 +809,9 @@ mod edge {
     }
 
     fn redirect_with_cookies(dest: &str, cookies: &[String]) -> Result<Response> {
-        let mut resp = Response::redirect(dest.parse()?)?;
+        let mut resp = Response::empty()?.with_status(302);
         let h = resp.headers_mut();
+        h.set("Location", dest)?;
         h.set("Cache-Control", "no-store")?;
         for c in cookies {
             h.append("Set-Cookie", c)?;
@@ -1237,9 +1238,7 @@ mod edge {
             count: 1,
         };
         let _ = record_daily(env, &ev).await;
-        let mut resp = Response::redirect(dest.parse()?)?;
-        resp.headers_mut().set("Cache-Control", "no-store")?;
-        apply_security_headers(resp)
+        redirect_with_cookies(&dest, &[])
     }
 
     #[event(fetch)]
@@ -1322,9 +1321,7 @@ mod edge {
                 if !is_admin {
                     let origin = req.url()?.origin().ascii_serialization();
                     let dest = format!("{origin}/auth.html?next=/dashboard.html");
-                    let mut resp = Response::redirect(dest.parse()?)?;
-                    resp.headers_mut().set("Cache-Control", "no-store")?;
-                    return apply_security_headers(resp);
+                    return redirect_with_cookies(&dest, &[]);
                 }
             }
             (Method::Get, p) if p.starts_with("/download/") => {
