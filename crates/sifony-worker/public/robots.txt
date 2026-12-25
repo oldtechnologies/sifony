@@ -5,4 +5,4 @@ Disallow: /auth.html
 Disallow: /profile.html
 Disallow: /api/
 
-Sitemap: https://sifony.oldtechnologies.workers.dev/sitemap.xml
+Sitemap: https://sifony.com/sitemap.xml
