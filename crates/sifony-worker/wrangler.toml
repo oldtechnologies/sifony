@@ -1,0 +1,28 @@
+# Cloudflare Worker configuration for Sifony (worker name matches dashboard: "sifony")
+name = "sifony"
+main = "build/worker/shim.mjs"
+compatibility_date = "2025-05-01"
+workers_dev = true
+
+[build]
+command = "cargo install -q worker-build --locked && worker-build --release"
+
+# Static website served directly from Cloudflare edge assets (zero cold start).
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/download/*", "/dashboard.html"]
+
+# Cloudflare D1 database for privacy-first daily aggregate telemetry rollups.
+# Create once via: npx wrangler d1 create sifony-telemetry
+# Then paste the returned database_id below and run:
+#   npx wrangler d1 execute sifony-telemetry --remote --file=migrations/0001_init.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "sifony-telemetry"
+database_id = "8d21c4d3-10ab-48fd-b828-de910f65dadd"
+
+[vars]
+GITHUB_REPO = "oldtechnologies/sifony"
+# Set read token via secret (never commit):
+#   npx wrangler secret put STATS_TOKEN

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support - Sifony</title>
+  <meta name="description" content="Get help with Sifony via GitHub Issues, Discussions, and Security Advisories.">
+  <link rel="icon" href="/assets/logo.png" type="image/png">
+  <script>
+    try {
+      const t = localStorage.getItem('sifony-theme');
+      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-track-view="true">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img class="brand-logo logo-light" src="/assets/logo.png" alt="Sifony logo" width="28" height="28">
+        <img class="brand-logo logo-dark" src="/assets/logo-dark.png" alt="Sifony logo" width="28" height="28">
+        <span>Sifony</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/docs.html">Docs</a>
+        <a href="/support.html" aria-current="page">Support</a>
+        <a class="icon-btn" id="nav-profile-btn" href="/auth.html" aria-label="Account" title="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Theme: system (click for light)" title="Theme: system (click for light)"></button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container page-shell">
+    <div class="section-head">
+      <h1>Support</h1>
+      <p>Support for Sifony is handled openly on GitHub so fixes and answers help every user.</p>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:1.75rem;">
+      <div class="card">
+        <h3>Bug Reports</h3>
+        <p>Hit an error or crash? Attach <code>sifony metrics --last 7 --json</code> in a GitHub Issue.</p>
+        <div class="card-actions">
+          <a class="btn btn-solid" href="https://github.com/oldtechnologies/sifony/issues/new/choose" rel="noopener noreferrer">Report</a>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Q&amp;A &amp; Ideas</h3>
+        <p>Ask questions, propose adapters, or share workflows with the community.</p>
+        <div class="card-actions">
+          <a class="btn" href="https://github.com/oldtechnologies/sifony/discussions" rel="noopener noreferrer">Discussions</a>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Security Reports</h3>
+        <p>Found a vulnerability? Please report privately - never open a public issue.</p>
+        <div class="card-actions">
+          <a class="btn" href="https://github.com/oldtechnologies/sifony/blob/master/SECURITY.md" rel="noopener noreferrer">Security</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Contribute to Sifony</h3>
+      <p>Pick a good first issue or send a pull request targeting <code>beta</code>.</p>
+      <div class="card-actions">
+        <a class="btn" href="https://github.com/oldtechnologies/sifony/blob/master/CONTRIBUTING.md" rel="noopener noreferrer">Contribute</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/">
+            <img class="brand-logo logo-light" src="/assets/logo.png" alt="Sifony logo" width="24" height="24">
+            <img class="brand-logo logo-dark" src="/assets/logo-dark.png" alt="Sifony logo" width="24" height="24">
+            <span>Sifony</span>
+          </a>
+          <p>Local-first, zero-token memory for AI coding agents. Built by <a href="https://oldtechnologies.com" rel="noopener noreferrer">Old Technologies</a>.</p>
+          <div class="social-icons" aria-label="Old Technologies social links">
+            <a class="social-icon" href="https://github.com/oldtechnologies" aria-label="GitHub" title="GitHub" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg></a>
+            <a class="social-icon" href="https://x.com/oldtechnologies" aria-label="X" title="X" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.77 7.74L23.2 22h-6.24l-4.89-6.39L6.47 22H3.36l7.24-8.28L.95 2h6.4l4.42 5.84L18.9 2Zm-1.1 18h1.73L6.41 3.9H4.56L17.8 20Z"/></svg></a>
+            <a class="social-icon" href="https://www.facebook.com/oldtechnologies" aria-label="Facebook" title="Facebook" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.87.24-1.46 1.49-1.46H16.7V4.96c-.3-.04-1.3-.13-2.48-.13-2.45 0-4.13 1.5-4.13 4.24V11H7.3v3h2.79v8h3.41Z"/></svg></a>
+            <a class="social-icon" href="https://www.instagram.com/oldtechnologies" aria-label="Instagram" title="Instagram" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></a>
+            <a class="social-icon" href="https://www.threads.net/@oldtechnologies" aria-label="Threads" title="Threads" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.7 7.25"/></svg></a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/">Home</a></li>
+            <li><a href="/docs.html">Documentation</a></li>
+            <li><a href="/download/github">Releases</a></li>
+            <li><a href="/download/vscode">VS Code Extension</a></li>
+            <li><a href="/download/pypi">PyPI</a></li>
+            <li><a href="/download/crates">Crates.io</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Community</h3>
+          <ul>
+            <li><a href="/support.html">Support</a></li>
+            <li><a href="https://github.com/oldtechnologies/sifony/issues" rel="noopener noreferrer">Bug Reports</a></li>
+            <li><a href="https://github.com/oldtechnologies/sifony/discussions" rel="noopener noreferrer">Discussions</a></li>
+            <li><a href="https://github.com/oldtechnologies/sifony/blob/master/CONTRIBUTING.md" rel="noopener noreferrer">Contribute</a></li>
+            <li><a href="https://github.com/oldtechnologies/sifony" rel="noopener noreferrer">Star</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Legal &amp; Company</h3>
+          <ul>
+            <li><a href="https://oldtechnologies.com" rel="noopener noreferrer">Old Technologies</a></li>
+            <li><a href="/privacy.html">Privacy Policy</a></li>
+            <li><a href="https://github.com/oldtechnologies/sifony/blob/master/SECURITY.md" rel="noopener noreferrer">Security Policy</a></li>
+            <li><a href="https://github.com/oldtechnologies/sifony/blob/master/LICENSE" rel="noopener noreferrer">MIT License</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Old Technologies. Released under the MIT License.</span>
+        <span>Zero cookies · Local-first · Fail-open</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
