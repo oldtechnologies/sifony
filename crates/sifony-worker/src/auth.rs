@@ -9,6 +9,10 @@ use hmac::Hmac;
 use pbkdf2::pbkdf2;
 use sha2::{Digest, Sha256};
 
+/// Email OTP lifetime (10 minutes) and max failed verification attempts.
+pub const OTP_TTL_SECS: u64 = 600;
+pub const OTP_MAX_ATTEMPTS: u32 = 5;
+
 /// OAuth CSRF state cookie name & lifetime (10 minutes).
 pub const OAUTH_STATE_COOKIE: &str = "sifony_oauth_state";
 pub const OAUTH_STATE_TTL_SECS: u64 = 600;
@@ -49,6 +53,47 @@ pub const MAX_PASSWORD_LEN: usize = 18;
 /// Allowed special characters inside passwords.
 pub const ALLOWED_PASSWORD_SYMBOLS: &str = "!@#$*_-";
 
+/// Common disposable / temporary email domains blocked at signup (server-side).
+pub const DISPOSABLE_EMAIL_DOMAINS: &[&str] = &[
+    "10minutemail.com",
+    "10minutemail.net",
+    "dispostable.com",
+    "fakeinbox.com",
+    "getairmail.com",
+    "guerrillamail.biz",
+    "guerrillamail.com",
+    "guerrillamail.de",
+    "guerrillamail.info",
+    "guerrillamail.net",
+    "guerrillamail.org",
+    "maildrop.cc",
+    "mailinator.com",
+    "mailinator.net",
+    "mailnesia.com",
+    "mintemail.com",
+    "mohmal.com",
+    "sharklasers.com",
+    "temp-mail.io",
+    "temp-mail.org",
+    "tempail.com",
+    "tempmail.com",
+    "tempmail.net",
+    "throwawaymail.com",
+    "trashmail.com",
+    "trashmail.net",
+    "yopmail.com",
+    "yopmail.fr",
+    "yopmail.net",
+];
+
+/// Return true if the email domain (or any parent domain) is a known disposable provider.
+pub fn is_disposable_email_domain(domain: &str) -> bool {
+    let lower = domain.trim().to_ascii_lowercase();
+    DISPOSABLE_EMAIL_DOMAINS
+        .iter()
+        .any(|d| lower == *d || lower.ends_with(&format!(".{d}")))
+}
+
 /// Normalized auth validation errors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AuthValidationError {
@@ -56,6 +101,7 @@ pub enum AuthValidationError {
     InvalidUsername,
     ReservedUsername,
     InvalidEmail,
+    DisposableEmail,
     PasswordTooShort,
     PasswordTooLong,
     PasswordTooWeak,
@@ -69,6 +115,7 @@ impl AuthValidationError {
             Self::InvalidUsername => "invalid_username",
             Self::ReservedUsername => "username_reserved",
             Self::InvalidEmail => "invalid_email",
+            Self::DisposableEmail => "disposable_email",
             Self::PasswordTooShort => "password_too_short",
             Self::PasswordTooLong => "password_too_long",
             Self::PasswordTooWeak => "password_too_weak",
@@ -122,6 +169,9 @@ pub fn normalize_email(raw: &str) -> Result<String, AuthValidationError> {
         || domain.ends_with('.')
     {
         return Err(AuthValidationError::InvalidEmail);
+    }
+    if is_disposable_email_domain(domain) {
+        return Err(AuthValidationError::DisposableEmail);
     }
     Ok(email)
 }
@@ -200,6 +250,25 @@ pub fn verify_password(password: &str, stored: &str) -> bool {
         return false;
     }
     constant_time_eq(&hex::encode(out), expected_hex)
+}
+
+/// Generate a cryptographically random 6-digit numeric OTP code (`100000..=999999`).
+pub fn generate_otp_code() -> Result<String, getrandom::Error> {
+    let mut buf = [0u8; 4];
+    getrandom::getrandom(&mut buf)?;
+    let num = u32::from_le_bytes(buf) % 900_000 + 100_000;
+    Ok(num.to_string())
+}
+
+/// Hash a 6-digit OTP bound to the owning `user_id`.
+pub fn hash_otp(user_id: &str, code: &str) -> String {
+    sha256_hex(format!("{user_id}:{code}").as_bytes())
+}
+
+/// Return true if input is strictly 6 ASCII digits.
+pub fn is_valid_otp_format(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.len() == 6 && trimmed.chars().all(|c| c.is_ascii_digit())
 }
 
 /// Generate a cryptographically random lowercase hex string of `n_bytes`.
@@ -326,6 +395,41 @@ mod tests {
         assert_eq!(
             normalize_email("a@.example.com"),
             Err(AuthValidationError::InvalidEmail)
+        );
+    }
+
+    #[test]
+    fn generates_and_hashes_otp() {
+        let code = generate_otp_code().expect("otp");
+        assert!(is_valid_otp_format(&code));
+        assert!(!is_valid_otp_format("12345"));
+        assert!(!is_valid_otp_format("12345a"));
+        assert_eq!(hash_otp("u1", &code), hash_otp("u1", &code));
+        assert_ne!(hash_otp("u1", &code), hash_otp("u2", &code));
+    }
+
+    #[test]
+    fn blocks_disposable_emails() {
+        assert!(is_disposable_email_domain("mailinator.com"));
+        assert!(is_disposable_email_domain("sub.yopmail.com"));
+        assert!(!is_disposable_email_domain("gmail.com"));
+        assert!(!is_disposable_email_domain("oldtechnologies.com"));
+        assert_eq!(
+            normalize_email("test@10minutemail.com"),
+            Err(AuthValidationError::DisposableEmail)
+        );
+        assert_eq!(
+            normalize_email("bot@sub.guerrillamail.com"),
+            Err(AuthValidationError::DisposableEmail)
+        );
+    }
+
+    #[test]
+    fn worker_never_uses_immutable_response_redirect() {
+        let src = include_str!("lib.rs");
+        assert!(
+            !src.contains("Response::redirect("),
+            "Use redirect_with_cookies() (Response::empty + 302) instead of Response::redirect()"
         );
     }
 
