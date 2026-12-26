@@ -1519,7 +1519,8 @@ mod edge {
         }
 
         let assets = env.assets("ASSETS")?;
+        // Edge asset responses can have immutable headers; public/_headers sets security headers.
         let resp = assets.fetch_request(req).await?;
-        apply_security_headers(resp)
+        Ok(resp)
     }
 }

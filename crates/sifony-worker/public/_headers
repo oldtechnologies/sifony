@@ -6,6 +6,9 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.shields.io https://glama.ai; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 
+/dashboard.html
+  Cache-Control: no-store
+
 /assets/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
