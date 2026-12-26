@@ -568,12 +568,12 @@ th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; colo
 .social-icons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .social-icon {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border-radius: 8px;
-  border: 1px solid var(--border); background: var(--bg);
-  color: var(--text-muted); transition: color 0.15s, border-color 0.15s;
+  width: 36px; height: 36px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg-elev);
+  color: var(--text); transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
-.social-icon:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
-.social-icon svg { width: 16px; height: 16px; display: block; }
+.social-icon:hover { color: var(--text); border-color: var(--text); background: var(--bg-muted); text-decoration: none; }
+.social-icon svg { display: block; flex-shrink: 0; }
 .footer-bottom {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
   text-align: center;
