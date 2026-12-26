@@ -3,9 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy &amp; Legal - Sifony</title>
-  <meta name="description" content="Sifony privacy policy, anonymous telemetry disclosure, security headers, and opt-out instructions.">
-  <link rel="icon" href="/assets/logo.png" type="image/png">
+  <title>Support - Sifony</title>
+  <meta name="description" content="Get help with Sifony via GitHub Issues, Discussions, and Security Advisories.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/assets/logo.png" type="image/png" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/assets/logo-dark.png" type="image/png" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="/assets/logo.png">
   <script>
     try {
       const t = localStorage.getItem('sifony-theme');
@@ -26,7 +29,7 @@
       </a>
       <nav class="nav" aria-label="Primary">
         <a href="/docs.html">Docs</a>
-        <a href="/support.html">Support</a>
+        <a href="/support.html" aria-current="page">Support</a>
         <a class="icon-btn" id="nav-profile-btn" href="/auth.html" aria-label="Account" title="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></a>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Theme: system (click for light)" title="Theme: system (click for light)"></button>
       </nav>
@@ -34,45 +37,42 @@
   </header>
 
   <main id="main" class="container page-shell">
-    <article class="prose">
-      <h1>Privacy &amp; Telemetry Policy</h1>
-      <p>Effective date: December 25, 2026 · <a href="https://oldtechnologies.com" rel="noopener noreferrer">Old Technologies</a></p>
+    <div class="section-head">
+      <h1>Support</h1>
+      <p>Support for Sifony is handled openly on GitHub so fixes and answers help every user.</p>
+    </div>
 
-      <div class="callout">
-        <strong>Short version:</strong> Sifony is local-first. Your prompts, code, file paths, and memory logs never leave your computer. Telemetry stores aggregate anonymous counters only - zero IP addresses, zero third-party trackers.
+    <div class="grid-3" style="margin-bottom:1.75rem;">
+      <div class="card">
+        <h3>Bug Reports</h3>
+        <p>Hit an error or crash? Attach <code>sifony metrics --last 7 --json</code> in a GitHub Issue.</p>
+        <div class="card-actions">
+          <a class="btn btn-solid" href="https://github.com/oldtechnologies/sifony/issues/new/choose" rel="noopener noreferrer">Report</a>
+        </div>
       </div>
+      <div class="card">
+        <h3>Q&amp;A &amp; Ideas</h3>
+        <p>Ask questions, propose adapters, or share workflows with the community.</p>
+        <div class="card-actions">
+          <a class="btn" href="https://github.com/oldtechnologies/sifony/discussions" rel="noopener noreferrer">Discussions</a>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Security Reports</h3>
+        <p>Found a vulnerability? Please report privately - never open a public issue.</p>
+        <div class="card-actions">
+          <a class="btn" href="https://github.com/oldtechnologies/sifony/blob/master/SECURITY.md" rel="noopener noreferrer">Security</a>
+        </div>
+      </div>
+    </div>
 
-      <h2>1. Core Sifony CLI &amp; Local Memory</h2>
-      <ul>
-        <li>Everything captured by Sifony stays in <code>~/.sifony/</code> (or your configured Obsidian vault).</li>
-        <li>Known secrets and API tokens are redacted before hitting disk.</li>
-        <li>Sensitive filenames (<code>.env</code>, <code>*.pem</code>, <code>*.key</code>, etc.) are blocked by <code>.sifonyignore</code>.</li>
-        <li>Local metrics live in <code>~/.sifony/metrics/YYYY-MM-DD.jsonl</code> and are viewed with <code>sifony metrics</code>.</li>
-      </ul>
-
-      <h2>2. Optional Anonymous Telemetry &amp; Crash Monitoring</h2>
-      <p>When explicitly opted in (<code>"telemetry": false</code> by default in <code>~/.sifony/config.json</code>), Sifony may send aggregate daily counters or crash buckets containing only:</p>
-      <ul>
-        <li><code>component</code> - allowlisted name (<code>cli-rust</code>, <code>cli-py</code>, <code>vscode</code>, <code>hermes</code>, <code>hook</code>, <code>mcp</code>, or <code>web</code>)</li>
-        <li><code>version</code> - Sifony release version (e.g., <code>0.1.4</code>)</li>
-        <li><code>os</code> - broad platform bucket (<code>macos</code>, <code>linux</code>, <code>windows</code>, <code>web</code>, <code>unknown</code>)</li>
-        <li><code>event</code> - allowlisted event name (e.g., <code>record_ok</code>, <code>hook_call</code>, <code>crash</code>)</li>
-        <li><code>error_type</code> - short sanitized bucket (spaces and slashes stripped)</li>
-      </ul>
-
-      <h2>3. Accounts &amp; Session Cookies</h2>
-      <ul>
-        <li>Optional accounts on <a href="/auth.html">/auth.html</a> store only your normalized email and a salted PBKDF2-SHA256 password hash (100,000 iterations).</li>
-        <li>Authentication uses a single first-party <code>HttpOnly; Secure; SameSite=Lax</code> cookie (<code>sifony_session</code>). Only its SHA-256 hash is stored in D1.</li>
-        <li>Public browsing requires zero cookies.</li>
-      </ul>
-
-      <h2>4. Website Analytics</h2>
-      <p>Aggregate daily <code>page_view</code>, <code>copy_install</code>, and <code>download</code> counts are stored in Cloudflare D1. Browser <strong>Do Not Track (DNT)</strong> and <strong>Global Privacy Control (GPC)</strong> signals disable client beacons automatically. The metrics dashboard is restricted to admin accounts only.</p>
-
-      <h2>5. Security &amp; Contact</h2>
-      <p>Report vulnerabilities privately per <a href="https://github.com/oldtechnologies/sifony/blob/master/SECURITY.md" rel="noopener noreferrer">SECURITY.md</a>. Sifony is MIT licensed and provided "as is". For questions, use <a href="/support.html">Support</a>.</p>
-    </article>
+    <div class="card">
+      <h3>Contribute to Sifony</h3>
+      <p>Pick a good first issue or send a pull request targeting <code>beta</code>.</p>
+      <div class="card-actions">
+        <a class="btn" href="https://github.com/oldtechnologies/sifony/blob/master/CONTRIBUTING.md" rel="noopener noreferrer">Contribute</a>
+      </div>
+    </div>
   </main>
 
   <footer class="site-footer">

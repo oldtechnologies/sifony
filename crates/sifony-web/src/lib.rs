@@ -1229,7 +1229,7 @@ mod edge {
         let headers = Headers::new();
         headers.set("Content-Type", "application/json")?;
         headers.set("Accept", "application/json")?;
-        headers.set("User-Agent", "sifony-worker")?;
+        headers.set("User-Agent", "sifony-web")?;
         init.with_headers(headers);
         let token_req = Request::new_with_init("https://github.com/login/oauth/access_token", &init)?;
         let mut token_resp = Fetch::Request(token_req).send().await?;
@@ -1241,7 +1241,7 @@ mod edge {
         let gh_headers = Headers::new();
         gh_headers.set("Authorization", &format!("Bearer {access_token}"))?;
         gh_headers.set("Accept", "application/vnd.github+json")?;
-        gh_headers.set("User-Agent", "sifony-worker")?;
+        gh_headers.set("User-Agent", "sifony-web")?;
         let mut user_init = RequestInit::new();
         user_init.with_method(Method::Get);
         user_init.with_headers(gh_headers.clone());
