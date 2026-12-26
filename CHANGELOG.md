@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.1.5](https://github.com/oldtechnologies/sifony/compare/v0.1.4...v0.1.5) (2026-12-26)
+
+
+### Features
+
+* **web:** add Cloudflare Worker site, auth, OAuth, and admin telemet… ([3a7f6b0](https://github.com/oldtechnologies/sifony/commit/3a7f6b0d79212b171d5445bb40b35b48cabba5bf))
+* **web:** add Cloudflare Worker site, auth, OAuth, and admin telemetry ([#71](https://github.com/oldtechnologies/sifony/issues/71)) ([7af7329](https://github.com/oldtechnologies/sifony/commit/7af7329d0ad15c968352e9f6600614966bfc45e3))
+* **web:** block disposable email domains and add redirect regression test ([6142793](https://github.com/oldtechnologies/sifony/commit/61427932ef8dd16d0713ff8fd6fba0d2a84684d0))
+* **web:** block disposable email domains and guard against immutable redirects ([bc7e195](https://github.com/oldtechnologies/sifony/commit/bc7e19562f230d67db7a3dbc9044df0f6e624ec8))
+* **worker:** add Brevo email OTP verification and mutable 302 redirects ([d164d94](https://github.com/oldtechnologies/sifony/commit/d164d946ae36914fcd83d9a8b7ad438f6a7db0d4))
+
+
+### Bug Fixes
+
+* **ci:** dispatch publish.yml instead of workflow_call for PyPI OIDC ([b5a97f7](https://github.com/oldtechnologies/sifony/commit/b5a97f77ecb0d92576d2f1215c155a72e5751356))
+* **ci:** dispatch publish.yml instead of workflow_call for PyPI OIDC ([e98d1ce](https://github.com/oldtechnologies/sifony/commit/e98d1ce953ef85d3d7268630ba7b2f1b4f6e8ccb))
+* **web:** add favicon.ico, light/dark icons, and rename to sifony-web ([322af69](https://github.com/oldtechnologies/sifony/commit/322af69fe60080915a3deefc16144dc84a3b1407))
+* **web:** add favicon.ico, light/dark tab icons, and apple-touch-icon ([bb37a1c](https://github.com/oldtechnologies/sifony/commit/bb37a1c1524d4ec5948c5e8229c90112fe5e5dd1))
+* **web:** align hero, split 50:50, full-width install & h1 scale ([fa2f117](https://github.com/oldtechnologies/sifony/commit/fa2f1172c37e00c34e25c53e515bb11371e8aa00))
+* **web:** align hero, split 50:50, full-width install & h1 scale ([29926d3](https://github.com/oldtechnologies/sifony/commit/29926d37414eaffde910796693ee4887983a1f54))
+* **web:** fix admin dashboard 500, update hero, footer, and terms ([7babf86](https://github.com/oldtechnologies/sifony/commit/7babf86443007ed3204d5bfabb4b71cb6adc9b90))
+* **web:** fix admin dashboard 500, update hero, footer, and terms ([4f7d9c0](https://github.com/oldtechnologies/sifony/commit/4f7d9c0d3ca455cec12000f98cb66fd4710ce5f9))
+* **web:** match footer social icons and button style to Locution ([09f9951](https://github.com/oldtechnologies/sifony/commit/09f995194921a5c9bf89b51a86d0e882892f7784))
+* **web:** match footer social icons and button style to Locution ([06c4826](https://github.com/oldtechnologies/sifony/commit/06c48264dea5317c6c0ee6fd195244cf932eae79))
+* **worker:** require BREVO_SENDER_EMAIL env without hardcoded fallback ([6f6d59b](https://github.com/oldtechnologies/sifony/commit/6f6d59b96fb66817d1a90e770c1f40e172b14c66))
+
 ## [0.1.4](https://github.com/oldtechnologies/sifony/compare/v0.1.3...v0.1.4) (2026-12-23)
 
 
