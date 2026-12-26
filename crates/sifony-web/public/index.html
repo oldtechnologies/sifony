@@ -42,42 +42,48 @@
   </header>
 
   <main id="main">
-    <div class="container hero">
-      <div class="hero-split">
-        <div class="hero-copy">
-          <h1>Your agents forget, Sifony doesn’t.</h1>
-          <p class="lead">
-            Stop repeating yourself across AI tools - switch between Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code seamlessly.
-            Sifony saves activity in plain local files - no cloud, no Docker, no API keys, no extra LLM tokens.
-          </p>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-split">
+          <div class="hero-copy">
+            <h1>Your agents forget, Sifony doesn’t.</h1>
+            <p class="lead">
+              Stop repeating yourself across AI tools - switch between Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code seamlessly.
+              Sifony saves activity in plain local files - no cloud, no Docker, no API keys, no extra LLM tokens.
+            </p>
 
-          <div class="cta-row">
-            <a class="btn btn-solid" href="https://github.com/oldtechnologies/sifony" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Star</a>
-            <a class="btn" href="https://github.com/oldtechnologies/sifony/blob/master/CONTRIBUTING.md" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>Contribute</a>
-          </div>
-
-          <div class="install-card" aria-label="Quick install">
-            <div class="tabs" role="tablist" aria-label="Install method">
-              <button class="tab-btn" role="tab" type="button" data-install="script" aria-selected="true">All-in-one</button>
-              <button class="tab-btn" role="tab" type="button" data-install="brew" aria-selected="false">Homebrew</button>
-              <button class="tab-btn" role="tab" type="button" data-install="uv" aria-selected="false">uv</button>
-              <button class="tab-btn" role="tab" type="button" data-install="pip" aria-selected="false">pip</button>
-              <button class="tab-btn" role="tab" type="button" data-install="cargo" aria-selected="false">Cargo</button>
-            </div>
-            <div class="code-bar">
-              <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash</code>
-              <button class="copy-btn" type="button" id="copy-install-btn" aria-label="Copy command"></button>
+            <div class="cta-row">
+              <a class="btn btn-solid" href="https://github.com/oldtechnologies/sifony" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Star</a>
+              <a class="btn" href="https://github.com/oldtechnologies/sifony/blob/master/CONTRIBUTING.md" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>Contribute</a>
             </div>
           </div>
-        </div>
 
-        <div class="hero-media">
-          <div class="demo-frame">
-            <video src="/assets/demo.mp4" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview.png" aria-label="Sifony install and cross-agent recall demo"></video>
+          <div class="hero-media">
+            <div class="demo-frame">
+              <video src="/assets/demo.mp4" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview.png" aria-label="Sifony install and cross-agent recall demo"></video>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <div class="install-card" aria-label="Quick install">
+          <div class="tabs" role="tablist" aria-label="Install method">
+            <button class="tab-btn" role="tab" type="button" data-install="script" aria-selected="true">All-in-one</button>
+            <button class="tab-btn" role="tab" type="button" data-install="brew" aria-selected="false">Homebrew</button>
+            <button class="tab-btn" role="tab" type="button" data-install="uv" aria-selected="false">uv</button>
+            <button class="tab-btn" role="tab" type="button" data-install="pip" aria-selected="false">pip</button>
+            <button class="tab-btn" role="tab" type="button" data-install="cargo" aria-selected="false">Cargo</button>
+          </div>
+          <div class="code-bar">
+            <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash</code>
+            <button class="copy-btn" type="button" id="copy-install-btn" aria-label="Copy command"></button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <section id="benchmarks">
       <div class="container">
