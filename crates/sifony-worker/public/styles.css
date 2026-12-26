@@ -105,7 +105,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   position: sticky; top: 0; z-index: 50;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border);
 }
 .header-inner {
   display: flex; align-items: center; justify-content: space-between;
@@ -146,26 +145,27 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .theme-toggle svg { width: 17px; height: 17px; display: block; }
 
 /* Hero */
-.hero { padding: 4.5rem 0 3.75rem; text-align: center; }
-.hero-tagline {
-  display: inline-block;
-  font-size: 0.92rem; font-weight: 600; color: var(--accent);
-  background: var(--accent-soft);
-  padding: 0.32rem 0.9rem; border-radius: 999px;
-  margin: 0 auto 1.25rem;
+.hero { padding: 4.5rem 0 3.75rem; }
+.hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: center;
 }
+.hero-copy { text-align: left; min-width: 0; }
+.hero-media { min-width: 0; }
 .hero h1 {
-  font-size: clamp(2.15rem, 5vw, 3.6rem);
+  font-size: clamp(2.1rem, 4.4vw, 3.25rem);
   line-height: 1.08; letter-spacing: -0.03em;
-  margin: 0 auto 1.1rem; max-width: 17ch;
+  margin: 0 0 1.1rem; max-width: 15ch;
 }
 .hero p.lead {
-  font-size: clamp(1.02rem, 1.8vw, 1.16rem);
-  color: var(--text-muted); max-width: 58ch; margin: 0 auto 2rem;
+  font-size: clamp(1rem, 1.6vw, 1.12rem);
+  color: var(--text-muted); max-width: 52ch; margin: 0 0 1.75rem;
 }
 .cta-row {
-  display: flex; justify-content: center; align-items: center;
-  gap: 0.75rem; flex-wrap: wrap; margin-bottom: 2.5rem;
+  display: flex; justify-content: flex-start; align-items: center;
+  gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.75rem;
 }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
@@ -176,14 +176,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
+.btn svg { width: 16px; height: 16px; flex-shrink: 0; display: block; }
 .btn:hover { text-decoration: none; border-color: var(--text); background: var(--bg-muted); }
 .btn-block { width: 100%; }
 .btn-solid { background: var(--text); color: var(--bg); border-color: var(--text); }
 .btn-solid:hover { opacity: 0.9; background: var(--text); border-color: var(--text); }
 
-/* Install box — matches demo frame width exactly (920px) */
+/* Install box */
 .install-card {
-  width: 100%; max-width: 920px; margin: 0 auto 2rem;
+  width: 100%; margin: 0;
   background: var(--bg-elev); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
   text-align: left;
@@ -237,7 +238,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .code-block .copy-btn { position: absolute; top: 0.65rem; right: 0.65rem; }
 
 .demo-frame {
-  max-width: 920px; margin: 0 auto;
+  width: 100%; margin: 0;
   border: 1px solid var(--border); border-radius: var(--radius);
   overflow: hidden; box-shadow: var(--shadow); background: var(--bg-elev);
 }
@@ -245,7 +246,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .demo-frame video { display: block; width: 100%; height: auto; }
 
 /* Sections */
-section { padding: 4rem 0; border-top: 1px solid var(--border); }
+section { padding: 4rem 0; }
 .page-shell { padding: 3.5rem 1.5rem 4.5rem; }
 .section-head { margin-bottom: 2rem; max-width: 65ch; }
 .section-head h1, .section-head h2 {
@@ -384,8 +385,8 @@ th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; colo
   color: var(--text); font-weight: 700; background: var(--bg-muted);
 }
 .docs-main { min-width: 0; }
-.docs-main section { padding: 2.25rem 0; border-top: 1px solid var(--border); scroll-margin-top: 88px; }
-.docs-main section:first-of-type { padding-top: 0; border-top: 0; }
+.docs-main section { padding: 2.25rem 0; scroll-margin-top: 88px; }
+.docs-main section:first-of-type { padding-top: 0; }
 .docs-main h1 { font-size: clamp(1.9rem, 3.6vw, 2.6rem); margin: 0 0 0.5rem; letter-spacing: -0.025em; scroll-margin-top: 88px; }
 .docs-main h2 { font-size: 1.35rem; margin: 0 0 0.6rem; letter-spacing: -0.015em; scroll-margin-top: 88px; }
 .field-hint {
@@ -401,6 +402,7 @@ th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; colo
 }
 .docs-main .code-block code { background: none; color: inherit; padding: 0; }
 @media (max-width: 860px) {
+  .hero-split { grid-template-columns: 1fr; gap: 2rem; }
   .docs-layout { grid-template-columns: 1fr; gap: 1.5rem; }
   .docs-toc {
     position: static; border-right: 0; border-bottom: 1px solid var(--border);
@@ -544,7 +546,6 @@ th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; colo
 
 /* Upgraded Multi-Column Footer */
 .site-footer {
-  border-top: 1px solid var(--border);
   background: var(--bg-elev);
   padding: 3.5rem 0 2rem;
   color: var(--text-muted);
@@ -574,8 +575,9 @@ th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; colo
 .social-icon:hover { color: var(--text); border-color: var(--accent); text-decoration: none; }
 .social-icon svg { width: 16px; height: 16px; display: block; }
 .footer-bottom {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-  gap: 0.75rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  text-align: center;
+  gap: 0.75rem; padding-top: 1.5rem;
   font-size: 0.84rem;
 }
 

@@ -173,6 +173,8 @@
         return '/support.html';
       case '/privacy.html':
         return '/privacy.html';
+      case '/terms.html':
+        return '/terms.html';
       default:
         return '';
     }
@@ -1041,13 +1043,15 @@
       });
     }
 
-    loadStats().catch(() => {
-      // On static localhost (no Worker API), keep content hidden behind admin gate.
+    loadStats().catch((err) => {
+      // Keep content hidden behind admin gate and surface non-auth errors.
       if (gate) {
         gate.hidden = false;
         const msg = document.getElementById('gate-msg');
         if (msg) {
-          msg.textContent = 'Admin dashboard requires an authenticated admin session on the Cloudflare Worker deployment.';
+          msg.textContent = err && err.message && err.message.startsWith('HTTP ')
+            ? `Failed to load dashboard stats (${err.message}).`
+            : 'Admin dashboard requires an authenticated admin session on the Cloudflare Worker deployment.';
         }
       }
       content.hidden = true;
