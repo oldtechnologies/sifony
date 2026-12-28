@@ -1020,6 +1020,12 @@ mod edge {
             .map(|(_, v)| v.into_owned())
     }
 
+    async fn oauth_error_redirect(req: &Request, env: &Env, origin: &str, code: &str, clear: &[String]) -> Result<Response> {
+        let signed_in = current_user(req, env).await.ok().flatten().is_some();
+        let page = if signed_in { "profile.html" } else { "auth.html" };
+        redirect_with_cookies(&format!("{origin}/{page}?error={code}"), clear)
+    }
+
     async fn upsert_oauth_user(
         req: &Request,
         env: &Env,
@@ -1028,10 +1034,28 @@ mod edge {
         ext_label: &str,
         email: &str,
         full_name: &str,
-    ) -> Result<String> {
+    ) -> Result<std::result::Result<String, &'static str>> {
         let db = env.d1("DB")?;
         // 1) If already signed in, link provider directly to current account.
         if let Some(u) = current_user(req, env).await? {
+            let conflict_sql = if provider == "google" {
+                "SELECT id FROM users WHERE google_sub = ?1 AND id != ?2"
+            } else {
+                "SELECT id FROM users WHERE github_id = ?1 AND id != ?2"
+            };
+            let conflict = db
+                .prepare(conflict_sql)
+                .bind(&[ext_id.into(), u.id.clone().into()])?
+                .first::<Value>(None)
+                .await?;
+            if conflict.is_some() {
+                let err_code = if provider == "google" {
+                    "google_already_linked"
+                } else {
+                    "github_already_linked"
+                };
+                return Ok(Err(err_code));
+            }
             let sql = if provider == "google" {
                 "UPDATE users SET google_sub = ?1, google_email = ?2 WHERE id = ?3"
             } else {
@@ -1041,7 +1065,7 @@ mod edge {
                 .bind(&[ext_id.into(), ext_label.into(), u.id.clone().into()])?
                 .run()
                 .await?;
-            return Ok(u.id);
+            return Ok(Ok(u.id));
         }
 
         // 2) Existing account matched by provider ID.
@@ -1057,7 +1081,7 @@ mod edge {
             .await?
         {
             if let Some(id) = row.get("id").and_then(|v| v.as_str()) {
-                return Ok(id.to_string());
+                return Ok(Ok(id.to_string()));
             }
         }
 
@@ -1079,7 +1103,7 @@ mod edge {
                     .bind(&[ext_id.into(), ext_label.into(), id.into()])?
                     .run()
                     .await?;
-                return Ok(id.to_string());
+                return Ok(Ok(id.to_string()));
             }
         }
 
@@ -1111,7 +1135,7 @@ mod edge {
             ])?
             .run()
             .await?;
-        Ok(user_id)
+        Ok(Ok(user_id))
     }
 
     async fn handle_google_start(req: Request, env: &Env) -> Result<Response> {
@@ -1182,7 +1206,10 @@ mod edge {
         }
         let name = info.get("name").and_then(|v| v.as_str()).unwrap_or(email);
 
-        let user_id = upsert_oauth_user(&req, env, "google", sub, email, email, name).await?;
+        let user_id = match upsert_oauth_user(&req, env, "google", sub, email, email, name).await? {
+            Ok(id) => id,
+            Err(err_code) => return oauth_error_redirect(&req, env, &origin, err_code, &clear).await,
+        };
         let session_token = create_session(env, &user_id).await?;
         redirect_with_cookies(
             &format!("{origin}/profile.html"),
@@ -1218,10 +1245,12 @@ mod edge {
         ) else {
             return redirect_with_cookies(&format!("{origin}/auth.html?error=github_not_configured"), &clear);
         };
+        let redirect_uri = format!("{origin}/api/auth/github/callback");
         let payload = serde_json::to_string(&json!({
             "client_id": client_id.to_string(),
             "client_secret": client_secret.to_string(),
             "code": code,
+            "redirect_uri": redirect_uri,
         }))?;
         let mut init = RequestInit::new();
         init.with_method(Method::Post);
@@ -1277,7 +1306,10 @@ mod edge {
             gh_email = format!("{gh_id}+{gh_login}@users.noreply.github.com");
         }
 
-        let user_id = upsert_oauth_user(&req, env, "github", &gh_id, gh_login, &gh_email, gh_name).await?;
+        let user_id = match upsert_oauth_user(&req, env, "github", &gh_id, gh_login, &gh_email, gh_name).await? {
+            Ok(id) => id,
+            Err(err_code) => return oauth_error_redirect(&req, env, &origin, err_code, &clear).await,
+        };
         let session_token = create_session(env, &user_id).await?;
         redirect_with_cookies(
             &format!("{origin}/profile.html"),
