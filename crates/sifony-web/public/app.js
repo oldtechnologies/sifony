@@ -317,6 +317,8 @@
       github_profile_failed: 'Could not read your GitHub profile.',
       google_email_missing: 'Your Google account did not share an email address.',
       google_email_unverified: 'Please verify your Google email address before signing in.',
+      google_already_linked: 'That Google account is already linked to another Sifony account.',
+      github_already_linked: 'That GitHub account is already linked to another Sifony account.',
     };
     const errParam = params.get('error');
     if (errParam && OAUTH_ERRORS[errParam]) {
@@ -513,6 +515,25 @@
       }
       wireProviderBtn(googleBtn, googleStatus, u.google_connected, u.google_email || 'Connected', 'google');
       wireProviderBtn(githubBtn, githubStatus, u.github_connected, u.github_login ? `@${u.github_login}` : 'Connected', 'github');
+      const oauthMsg = document.getElementById('oauth-connect-msg');
+      const oauthErr = new URLSearchParams(window.location.search).get('error');
+      const PROFILE_OAUTH_ERRORS = {
+        google_already_linked: 'That Google account is already linked to another Sifony account.',
+        github_already_linked: 'That GitHub account is already linked to another Sifony account.',
+        oauth_state_invalid: 'Connection session expired. Please try again.',
+        google_not_configured: 'Google sign-in is not configured in Cloudflare.',
+        github_not_configured: 'GitHub sign-in is not configured in Cloudflare.',
+        google_token_failed: 'Could not complete Google connection. Please try again.',
+        github_token_failed: 'Could not complete GitHub connection. Please try again.',
+        google_profile_failed: 'Could not read your Google profile.',
+        github_profile_failed: 'Could not read your GitHub profile.',
+        google_email_missing: 'Your Google account did not share an email address.',
+        google_email_unverified: 'Please verify your Google email address before connecting.',
+      };
+      if (oauthMsg && oauthErr && PROFILE_OAUTH_ERRORS[oauthErr]) {
+        oauthMsg.textContent = PROFILE_OAUTH_ERRORS[oauthErr];
+        oauthMsg.className = 'form-msg is-err';
+      }
     }
 
     const sessionsList = document.getElementById('sessions-list');
@@ -743,7 +764,7 @@
             otpMsg.textContent = res.ok && body.ok
               ? 'Verification code sent. Check your inbox (expires in 10 min).'
               : (body.error === 'brevo_not_configured'
-                ? 'Email OTP not configured yet (add BREVO_API_KEY in Cloudflare).'
+                ? 'Email OTP not configured yet (add BREVO_API_KEY and BREVO_SENDER_EMAIL in Cloudflare).'
                 : `Could not send code (${body.error || res.status}).`);
             otpMsg.className = `form-msg ${res.ok && body.ok ? 'is-ok' : 'is-error'}`;
           }
