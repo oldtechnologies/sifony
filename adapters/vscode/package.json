@@ -2,7 +2,7 @@
   "name": "sifony",
   "displayName": "Sifony",
   "description": "Memory from agents, for agents - free, local & zero tokens.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "oldtechnologies",
   "license": "MIT",
   "icon": "icon.png",

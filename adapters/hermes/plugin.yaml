@@ -1,5 +1,5 @@
 name: sifony
-version: "0.1.4" # x-release-please-version
+version: "0.1.5" # x-release-please-version
 description: "Cross-host plugin for Hermes Agent, OpenClaw, Codex, Claude Code, and VSCode forks."
 author: "Old Technologies"
 requires_hermes: ">=0.23.6"
