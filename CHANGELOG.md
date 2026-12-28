@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.6](https://github.com/oldtechnologies/sifony/compare/v0.1.5...v0.1.6) (2026-12-28)
+
+
+### Features
+
+* **site:** rename social profile links oldtechnologies -&gt; oldtecky ([3714ea5](https://github.com/oldtechnologies/sifony/commit/3714ea5657442aee77ab56f139b4004c642bc0c8))
+* **site:** rename social profile links oldtechnologies -&gt; oldtecky ([3b58a94](https://github.com/oldtechnologies/sifony/commit/3b58a942681f69d0a8fa14e4b842842c73ab6af8))
+
 ## [0.1.5](https://github.com/oldtechnologies/sifony/compare/v0.1.4...v0.1.5) (2026-12-28)
 
 
