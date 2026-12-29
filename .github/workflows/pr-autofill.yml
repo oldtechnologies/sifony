@@ -1,0 +1,49 @@
+name: PR Autofill
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [master]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  autofill-beta-to-master:
+    if: >-
+      github.head_ref == 'beta' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Populate PR description from beta..master commits
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          COMMITS="$(git log --no-merges --format='- %s' origin/master..origin/beta || true)"
+          if [ -z "$COMMITS" ]; then
+            COMMITS="$(git log --format='- %s' origin/master..origin/beta || true)"
+          fi
+          if [ -z "$COMMITS" ]; then
+            exit 0
+          fi
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "$BODY_FILE"' EXIT
+          {
+            echo "## Summary"
+            echo "Auto-generated from \`master..beta\`:"
+            echo ""
+            printf '%s\n' "$COMMITS"
+            echo ""
+            echo "## Checklist"
+            echo "- [x] PR promotes \`beta\` → \`master\`"
+            echo "- [ ] CI checks green"
+          } > "$BODY_FILE"
+          gh pr edit "$PR_NUMBER" --body-file "$BODY_FILE"
