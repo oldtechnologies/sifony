@@ -88,27 +88,56 @@ const DEFAULT_IGNORE_RES = [
   /secret/i,
 ];
 
-function globToRegex(glob) {
-  const escaped = String(glob || '')
-    .trim()
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '.*')
-    .replace(/\?/g, '.');
-  return new RegExp(`^${escaped}$`, 'i');
+/** Linear-time glob matcher (* and ? only) — immune to ReDoS. */
+function globMatch(pattern, text) {
+  const p = String(pattern || '').toLowerCase();
+  const s = String(text || '').toLowerCase();
+  let pi = 0;
+  let si = 0;
+  let starIdx = -1;
+  let matchIdx = 0;
+  while (si < s.length) {
+    if (pi < p.length && (p[pi] === '?' || p[pi] === s[si])) {
+      pi += 1;
+      si += 1;
+    } else if (pi < p.length && p[pi] === '*') {
+      starIdx = pi;
+      matchIdx = si;
+      pi += 1;
+    } else if (starIdx !== -1) {
+      pi = starIdx + 1;
+      matchIdx += 1;
+      si = matchIdx;
+    } else {
+      return false;
+    }
+  }
+  while (pi < p.length && p[pi] === '*') {
+    pi += 1;
+  }
+  return pi === p.length;
 }
+
+let cachedIgnore = { mtimeMs: -1, patterns: [] };
 
 function loadUserIgnorePatterns() {
   try {
     const home = process.env.HOME || process.env.USERPROFILE || os.homedir();
     const ignorePath = path.join(home, '.sifony', '.sifonyignore');
     if (!fs.existsSync(ignorePath)) {
+      cachedIgnore = { mtimeMs: -1, patterns: [] };
       return [];
     }
-    return fs.readFileSync(ignorePath, 'utf8')
+    const stat = fs.statSync(ignorePath);
+    if (stat.mtimeMs === cachedIgnore.mtimeMs) {
+      return cachedIgnore.patterns;
+    }
+    const patterns = fs.readFileSync(ignorePath, 'utf8')
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('#'))
-      .map(globToRegex);
+      .filter((l) => l && !l.startsWith('#'));
+    cachedIgnore = { mtimeMs: stat.mtimeMs, patterns };
+    return patterns;
   } catch (_) {
     return [];
   }
@@ -120,8 +149,8 @@ function isIgnoredFile(filePath) {
   if (DEFAULT_IGNORE_RES.some((re) => re.test(base))) {
     return true;
   }
-  const userRes = loadUserIgnorePatterns();
-  return userRes.some((re) => re.test(base) || re.test(raw));
+  const patterns = loadUserIgnorePatterns();
+  return patterns.some((pat) => globMatch(pat, base) || globMatch(pat, raw));
 }
 
 /**

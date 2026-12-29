@@ -59,8 +59,8 @@ const VALID_CHANNELS: &[&str] = &["stable", "beta"];
 const PENDING_ACTIONS: &[&str] = &["todo", "pending", "blocker"];
 
 const SAFE_TERMINAL_HEADS: &[&str] = &[
-    "ls", "pwd", "cd", "cat", "less", "head", "tail", "grep", "rg", "ag", "find", "file", "wc",
-    "sort", "uniq", "awk", "sed", "echo", "printf", "which", "whereis", "type", "stat", "du", "df",
+    "ls", "pwd", "cd", "cat", "head", "tail", "grep", "rg", "ag", "file", "wc", "uniq", "echo",
+    "printf", "which", "whereis", "type", "stat", "du", "df",
 ];
 
 const SAFE_TERMINAL_PREFIXES: &[&str] = &[
@@ -591,8 +591,13 @@ pub fn is_ignored_target(target: &str, home: Option<&Path>) -> bool {
         if glob_match(pat, &base) || glob_match(pat, trimmed) {
             return true;
         }
-        // Also match space-separated tokens (e.g. `vim .env`).
-        for tok in trimmed.split_whitespace() {
+        // Also match space-separated tokens (e.g. `vim ".env"`).
+        for raw_tok in trimmed.split_whitespace() {
+            let tok = raw_tok
+                .trim_matches(|c: char| matches!(c, '"' | '\'' | ',' | ';' | ':' | ')' | '('));
+            if tok.is_empty() {
+                continue;
+            }
             let tok_base = Path::new(tok)
                 .file_name()
                 .map(|s| s.to_string_lossy().into_owned())
@@ -1157,7 +1162,8 @@ pub fn record_event(
             return None;
         }
     };
-    if is_ignored_target(&ev.x, home) {
+    let raw_target = extract_target(args, 4096);
+    if is_ignored_target(&raw_target, home) || is_ignored_target(&ev.x, home) {
         let _ = record_metric("record_skip", 1, Some(host), None, None, home);
         return None;
     }
@@ -1912,6 +1918,18 @@ pub fn import_events(
     log_dir_override: Option<&Path>,
 ) -> Result<ImportSummary, String> {
     let log_dir = resolve_log_dir(home, log_dir_override);
+    const MAX_IMPORT_BYTES: u64 = 64 * 1024 * 1024; // 64 MiB cap
+    let meta = match fs::metadata(src_path) {
+        Ok(m) => m,
+        Err(e) => {
+            let _ = record_metric("import_err", 1, None, Some("io_error"), None, home);
+            return Err(e.to_string());
+        }
+    };
+    if meta.len() > MAX_IMPORT_BYTES {
+        let _ = record_metric("import_err", 1, None, Some("invalid_input"), None, home);
+        return Err("import file exceeds 64 MiB limit".to_string());
+    }
     let raw_bytes = match fs::read(src_path) {
         Ok(b) => b,
         Err(e) => {
@@ -1926,9 +1944,13 @@ pub fn import_events(
         .unwrap_or(false)
         || (raw_bytes.len() >= 2 && raw_bytes[0] == 0x1f && raw_bytes[1] == 0x8b)
     {
-        let mut dec = GzDecoder::new(&raw_bytes[..]);
+        let mut dec = GzDecoder::new(&raw_bytes[..]).take(MAX_IMPORT_BYTES + 1);
         let mut s = String::new();
         dec.read_to_string(&mut s).map_err(|e| e.to_string())?;
+        if s.len() as u64 > MAX_IMPORT_BYTES {
+            let _ = record_metric("import_err", 1, None, Some("invalid_input"), None, home);
+            return Err("decompressed import exceeds 64 MiB limit".to_string());
+        }
         s
     } else {
         String::from_utf8_lossy(&raw_bytes).into_owned()
@@ -2492,29 +2514,49 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                 ))),
                 "record" | "sifony_record" => {
                     let arg_val = args.and_then(|a| a.get("args"));
-                    let ev = record_event(
-                        get_str("host").unwrap_or(caller_host),
-                        get_str("tool").unwrap_or(""),
-                        arg_val,
-                        get_str("status").unwrap_or("ok"),
-                        get_str("project"),
-                        get_str("vault"),
-                        home,
-                        None,
-                    );
-                    Ok(json!({"recorded": ev.is_some(), "event": ev}))
+                    let req_vault = get_str("vault");
+                    match normalize_vault(req_vault) {
+                        Ok(norm_vault)
+                            if can_access_vault(Some(caller_host), &norm_vault, "write", home) =>
+                        {
+                            let ev = record_event(
+                                caller_host,
+                                get_str("tool").unwrap_or(""),
+                                arg_val,
+                                get_str("status").unwrap_or("ok"),
+                                get_str("project"),
+                                Some(&norm_vault),
+                                home,
+                                None,
+                            );
+                            Ok(json!({"recorded": ev.is_some(), "event": ev}))
+                        }
+                        Ok(_) => Err("Permission denied for vault".to_string()),
+                        Err(e) => Err(e),
+                    }
                 }
                 "digest" | "sifony_digest" => {
                     build_digest(get_str("date"), home, None).map(|d| json!(d))
                 }
-                "pin" | "sifony_pin" => pin_memory(
-                    get_str("text").unwrap_or(""),
-                    get_str("project"),
-                    get_str("vault"),
-                    &[],
-                    home,
-                )
-                .map(|e| json!(e)),
+                "pin" | "sifony_pin" => {
+                    let req_vault = get_str("vault");
+                    match normalize_vault(req_vault) {
+                        Ok(norm_vault)
+                            if can_access_vault(Some(caller_host), &norm_vault, "write", home) =>
+                        {
+                            pin_memory(
+                                get_str("text").unwrap_or(""),
+                                get_str("project"),
+                                Some(&norm_vault),
+                                &[],
+                                home,
+                            )
+                            .map(|e| json!(e))
+                        }
+                        Ok(_) => Err("Permission denied for vault".to_string()),
+                        Err(e) => Err(e),
+                    }
+                }
                 "profile" | "sifony_profile" => {
                     Ok(json!(render_profile_md(get_str("project"), home)))
                 }
