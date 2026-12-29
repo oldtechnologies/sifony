@@ -134,7 +134,7 @@ sifony restore sifony.tar.gz --on-conflict skip
 
 *Safe by default: `migrate` never modifies source agent files, conflict backups go under `~/.sifony/snapshots/conflicts/`, and `restore` validates all archive paths against traversal and symlink escapes.*
 
-## Connect via MCP (6 Clean Tools)
+## Connect via MCP (7 Clean Tools)
 
 Run `sifony mcp` as a local stdio MCP server:
 
@@ -153,7 +153,7 @@ Listed on [Glama](https://glama.ai/mcp/servers/oldtechnologies/sifony) - browse 
 
 [![oldtechnologies/sifony MCP server](https://glama.ai/mcp/servers/oldtechnologies/sifony/badges/score.svg)](https://glama.ai/mcp/servers/oldtechnologies/sifony)
 
-It exposes 6 short tools (old `sifony_*` names still work as aliases):
+It exposes 7 short tools (old `sifony_*` names still work as aliases):
 
 | Tool | What it does |
 |---|---|
@@ -163,6 +163,7 @@ It exposes 6 short tools (old `sifony_*` names still work as aliases):
 | `digest` | Return a daily summary |
 | `pin` | Save an important decision or fact |
 | `profile` | Return your short `<1 KB` profile card |
+| `metrics` | Return local usage, success rates & top error types |
 
 ## Supported Agents
 
