@@ -6,7 +6,7 @@
 </p>
 
 <h1 align="center">Sifony</h1>
-<p align="center"><strong>Memory from agents, for agents - free, local &amp; zero tokens.</strong></p>
+<p align="center"><strong>One local hub for your AI setup — free, offline &amp; zero tokens.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oldtechnologies/sifony/releases"><img src="https://img.shields.io/github/v/release/oldtechnologies/sifony?style=flat-square" alt="Release"></a>
@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  Stop repeating yourself when you switch between Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code.<br>
-  Sifony saves what your agents do in plain local files on your computer - no cloud, no Docker, no API keys, no extra tokens.
+  Manage memory, profile, skills, MCP configs, rules &amp; prompts across Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code.<br>
+  Everything stays in plain local files under <code>~/.sifony/</code> — no cloud, no Docker, no API keys, no extra tokens.
 </p>
 
 <p align="center">

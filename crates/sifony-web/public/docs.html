@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation - Sifony</title>
-  <meta name="description" content="Complete Sifony documentation: install options, all CLI commands, MCP server setup, privacy rules, metrics, and cleanup.">
+  <meta name="description" content="Complete Sifony documentation: manage your AI setup across agents — memory, profile, skills, MCP configs, rules, prompts, backup/restore, metrics, and MCP server.">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16">
@@ -44,6 +44,7 @@
         <ul>
           <li><a href="#overview">Overview</a></li>
           <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#hub">Unified Agent Hub</a></li>
           <li><a href="#install">Installation</a></li>
           <li><a href="#commands">CLI Commands</a></li>
           <li><a href="#mcp">MCP Server</a></li>
@@ -59,7 +60,7 @@
       <div class="docs-main">
         <section id="overview">
           <h1>Documentation</h1>
-          <p>Everything you need to install, run, audit, and integrate Sifony across your AI coding agents - 100% local, zero-token, and fail-open.</p>
+          <p>One local hub to manage your AI setup — memory, profile, skills, MCP configs, rules, prompts, backup/restore, and metrics across your AI coding agents. Free (MIT), offline, zero tokens, and fail-open.</p>
           <div class="grid-3" style="margin-top:1.5rem;">
             <div class="card">
               <div class="stat-label">Runtime</div>
@@ -98,6 +99,29 @@
               <h3>Recall anywhere</h3>
               <p>Switch agents and ask what happened - your next tool reads the exact same local memory in milliseconds.</p>
             </div>
+          </div>
+        </section>
+
+        <section id="hub">
+          <h2>Unified Agent Hub</h2>
+          <p>Manage portable items centrally under <code>~/.sifony/</code> without modifying proprietary agent plugins or hooks:</p>
+          <div class="table-wrap" style="margin-top:0.85rem;">
+            <table>
+              <thead><tr><th>State</th><th>Meaning</th></tr></thead>
+              <tbody>
+                <tr><td><strong>● managed</strong></td><td>Canonical copy lives in <code>~/.sifony/</code> (skills, MCP configs, rules, prompts) and can sync to any agent.</td></tr>
+                <tr><td><strong>○ local</strong></td><td>Supported skill, rule, prompt, or MCP config found in an agent dir, not yet migrated into Sifony.</td></tr>
+                <tr><td><strong>△ unsupported</strong></td><td>Native agent plugin or extension (Hermes Python plugins, VS Code/Antigravity extensions) — shown read-only, never cross-copied.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code-block" style="margin-top:1rem;">
+            <pre><code>sifony agents                     # Detect installed agents in a box table
+sifony list                       # Unified table (one row per agent, 3 states)
+sifony migrate --dry-run          # Preview importing skills &amp; MCP (secrets → ${VAR})
+sifony sync --mode copy           # Push to agents with rolling snapshots &amp; --rollback
+sifony backup --out sifony.tar.gz # Portable 0600 secret-redacted backup archive
+sifony restore sifony.tar.gz      # Safe restore with missing env-var checklist</code></pre>
           </div>
         </section>
 
@@ -202,7 +226,13 @@ cargo install sifony-cli                  # Cargo (Rust)</code></pre>
             <table>
               <thead><tr><th>Path</th><th>Contents</th></tr></thead>
               <tbody>
-                <tr><td><code>~/.sifony/config.json</code></td><td>Sink choice (<code>jsonl</code> / <code>obsidian</code> / <code>both</code>), vault path, and limits.</td></tr>
+                <tr><td><code>~/.sifony/config.json</code></td><td>Sink choice (<code>jsonl</code> / <code>obsidian</code> / <code>both</code>), vault path, telemetry opt-in (<code>false</code> default), and limits.</td></tr>
+                <tr><td><code>~/.sifony/agents.json</code></td><td>Detected agents, managed toggles, enabled skills/plugins, and sync hashes (<code>schema_v: 2</code>).</td></tr>
+                <tr><td><code>~/.sifony/skills/</code></td><td>Canonical portable skills (<code>&lt;name&gt;/SKILL.md</code>).</td></tr>
+                <tr><td><code>~/.sifony/plugins/</code></td><td>Canonical MCP server manifests (secrets stripped to <code>${VAR}</code>).</td></tr>
+                <tr><td><code>~/.sifony/rules/</code></td><td>Canonical standing instruction Markdown files.</td></tr>
+                <tr><td><code>~/.sifony/prompts/</code></td><td>Canonical prompt templates and slash commands.</td></tr>
+                <tr><td><code>~/.sifony/snapshots/</code></td><td>Rolling pre-sync snapshots (keep last 5) and conflict backups.</td></tr>
                 <tr><td><code>~/.sifony/logs/YYYY-MM-DD.jsonl</code></td><td>Append-only daily activity log (compact JSON lines).</td></tr>
                 <tr><td><code>~/.sifony/pinned.jsonl</code></td><td>Pinned decisions and invariants.</td></tr>
                 <tr><td><code>~/.sifony/profile.jsonl</code></td><td>Short key/value facts for your context card.</td></tr>
