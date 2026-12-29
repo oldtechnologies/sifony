@@ -50,9 +50,15 @@ function loadSifonyConfig() {
     const obsidianVault = typeof parsed.obsidian_vault === 'string'
       ? parsed.obsidian_vault.trim()
       : '';
-    const obsidianFolder = typeof parsed.obsidian_folder === 'string' && parsed.obsidian_folder.trim()
+    const rawFolder = typeof parsed.obsidian_folder === 'string' && parsed.obsidian_folder.trim()
       ? parsed.obsidian_folder.trim()
       : 'Sifony';
+    const obsidianFolder = (
+      path.isAbsolute(rawFolder) ||
+      rawFolder.split(/[\\/]+/).some((seg) => seg === '..')
+    )
+      ? 'Sifony'
+      : rawFolder;
     const maxTargetLen = typeof parsed.max_target_len === 'number' && parsed.max_target_len >= 20
       ? parsed.max_target_len
       : 160;
@@ -66,7 +72,7 @@ function loadSifonyConfig() {
 const SECRET_PATTERNS = [
   [/(bearer\s+)[A-Za-z0-9._-]{4,}/gi, '$1[REDACTED]'],
   [/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)([^@\s/]+)(@)/g, '$1[REDACTED]$3'],
-  [/\b(sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[REDACTED]'],
+  [/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[REDACTED]'],
   [/\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PAT)\s*=\s*)([^\s"']+|"[^"]*"|'[^']*')/gi, '$1[REDACTED]'],
 ];
 
@@ -82,9 +88,40 @@ const DEFAULT_IGNORE_RES = [
   /secret/i,
 ];
 
+function globToRegex(glob) {
+  const escaped = String(glob || '')
+    .trim()
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
+  return new RegExp(`^${escaped}$`, 'i');
+}
+
+function loadUserIgnorePatterns() {
+  try {
+    const home = process.env.HOME || process.env.USERPROFILE || os.homedir();
+    const ignorePath = path.join(home, '.sifony', '.sifonyignore');
+    if (!fs.existsSync(ignorePath)) {
+      return [];
+    }
+    return fs.readFileSync(ignorePath, 'utf8')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'))
+      .map(globToRegex);
+  } catch (_) {
+    return [];
+  }
+}
+
 function isIgnoredFile(filePath) {
-  const base = path.basename(String(filePath || ''));
-  return DEFAULT_IGNORE_RES.some((re) => re.test(base));
+  const raw = String(filePath || '').replace(/\\/g, '/');
+  const base = path.basename(raw);
+  if (DEFAULT_IGNORE_RES.some((re) => re.test(base))) {
+    return true;
+  }
+  const userRes = loadUserIgnorePatterns();
+  return userRes.some((re) => re.test(base) || re.test(raw));
 }
 
 /**
@@ -120,7 +157,7 @@ function appendLineWithHeader(filePath, line, header) {
     }
   }
   const payload = (needsHeader ? header : '') + line + '\n';
-  fs.appendFile(filePath, payload, 'utf8', () => {});
+  fs.appendFileSync(filePath, payload, 'utf8');
 }
 
 /**

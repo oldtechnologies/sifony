@@ -120,6 +120,35 @@ fn add_dir_to_tar<W: std::io::Write>(
     files: &mut Vec<String>,
     required_env: &mut BTreeSet<String>,
 ) -> Result<(), String> {
+    add_dir_to_tar_inner(
+        builder,
+        base_dir,
+        cur_dir,
+        home,
+        files,
+        required_env,
+        0,
+        &mut 0,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn add_dir_to_tar_inner<W: std::io::Write>(
+    builder: &mut Builder<W>,
+    base_dir: &Path,
+    cur_dir: &Path,
+    home: Option<&Path>,
+    files: &mut Vec<String>,
+    required_env: &mut BTreeSet<String>,
+    depth: usize,
+    total_bytes: &mut u64,
+) -> Result<(), String> {
+    if depth > 16 {
+        return Err(format!(
+            "max backup depth exceeded at {}",
+            cur_dir.display()
+        ));
+    }
     let Ok(entries) = fs::read_dir(cur_dir) else {
         return Ok(());
     };
@@ -127,6 +156,9 @@ fn add_dir_to_tar<W: std::io::Write>(
     paths.sort();
 
     for path in paths {
+        if files.len() >= MAX_BACKUP_ENTRIES {
+            return Err("backup exceeds entry count limit".to_string());
+        }
         let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
@@ -145,8 +177,27 @@ fn add_dir_to_tar<W: std::io::Write>(
             continue;
         }
         if meta.is_dir() {
-            add_dir_to_tar(builder, base_dir, &path, home, files, required_env)?;
+            add_dir_to_tar_inner(
+                builder,
+                base_dir,
+                &path,
+                home,
+                files,
+                required_env,
+                depth + 1,
+                total_bytes,
+            )?;
         } else if meta.is_file() {
+            if meta.len() > MAX_BACKUP_ENTRY_BYTES {
+                return Err(format!(
+                    "backup file exceeds size limit: {}",
+                    path.display()
+                ));
+            }
+            *total_bytes = total_bytes.saturating_add(meta.len());
+            if *total_bytes > MAX_BACKUP_TOTAL_BYTES {
+                return Err("backup exceeds total size limit".to_string());
+            }
             let rel = path
                 .strip_prefix(base_dir)
                 .map_err(|e| e.to_string())?
@@ -383,9 +434,20 @@ pub fn restore_backup(
         ..Default::default()
     };
 
+    // Pre-validate every path and agents.json before writing any restored file.
+    let mut prepared: Vec<(String, PathBuf, Vec<u8>)> = Vec::with_capacity(pending.len());
     for (rel, raw_bytes) in pending {
         let rel_str = rel.to_string_lossy().replace('\\', "/");
         ensure_no_symlink_ancestors(&install_dir, &rel)?;
+        let bytes = if rel == Path::new("agents.json") {
+            sanitize_restored_agents_json(&raw_bytes)?
+        } else {
+            raw_bytes
+        };
+        prepared.push((rel_str, rel, bytes));
+    }
+
+    for (rel_str, rel, bytes) in prepared {
         let target = install_dir.join(&rel);
         if target.exists() {
             match on_conflict {
@@ -394,29 +456,38 @@ pub fn restore_backup(
                     continue;
                 }
                 ConflictPolicy::Backup => {
-                    if !dry_run {
+                    if !dry_run && target.is_file() {
                         let conflicts_dir = crate::agents::snapshots_dir(home).join("conflicts");
-                        let _ = fs::create_dir_all(&conflicts_dir);
-                        let bak = conflicts_dir.join(format!(
-                            "{}.bak.{}",
-                            target
-                                .file_name()
-                                .and_then(|n| n.to_str())
-                                .unwrap_or("item"),
-                            now_unix()
-                        ));
-                        let bytes = fs::read(&target).map_err(|e| e.to_string())?;
-                        atomic_write_bytes(&bak, &bytes).map_err(|e| e.to_string())?;
+                        let mut dir_builder = fs::DirBuilder::new();
+                        dir_builder.recursive(true);
+                        #[cfg(unix)]
+                        {
+                            use std::os::unix::fs::DirBuilderExt;
+                            dir_builder.mode(0o700);
+                        }
+                        dir_builder
+                            .create(&conflicts_dir)
+                            .map_err(|e| e.to_string())?;
+                        let hash_prefix: String = crate::sha256_hex(rel_str.as_bytes())
+                            .chars()
+                            .take(8)
+                            .collect();
+                        let nanos = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| d.as_nanos())
+                            .unwrap_or(0);
+                        let base = target
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("item");
+                        let bak = conflicts_dir.join(format!("{base}.{hash_prefix}.bak.{nanos}"));
+                        let existing = fs::read(&target).map_err(|e| e.to_string())?;
+                        atomic_write_bytes(&bak, &existing).map_err(|e| e.to_string())?;
                     }
                 }
                 ConflictPolicy::Overwrite => {}
             }
         }
-        let bytes = if rel == Path::new("agents.json") {
-            sanitize_restored_agents_json(&raw_bytes)?
-        } else {
-            raw_bytes
-        };
         if !dry_run {
             atomic_write_bytes(&target, &bytes).map_err(|e| e.to_string())?;
         }
