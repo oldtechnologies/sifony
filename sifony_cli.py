@@ -422,6 +422,13 @@ def build_parser() -> argparse.ArgumentParser:
     digest_parser.add_argument("--date", help="Date in YYYY-MM-DD format (default: today).")
     digest_parser.add_argument("--json", action="store_true", help="Output digest as JSON.")
 
+    metrics_parser = subparsers.add_parser("metrics", aliases=["stats"], help="Show local usage and error metrics.")
+    metrics_parser.add_argument("--last", type=int, default=None, dest="last_days", help="Trailing days to include (default: 7).")
+    metrics_parser.add_argument("--since", default=None, help="Start date YYYY-MM-DD (inclusive).")
+    metrics_parser.add_argument("--until", default=None, help="End date YYYY-MM-DD (inclusive).")
+    metrics_parser.add_argument("--table", action="store_true", help="Render human-readable table (default).")
+    metrics_parser.add_argument("--json", action="store_true", help="Output summary as JSON.")
+
     rec_parser = subparsers.add_parser("record", help="Record a tool event into sifony memory (for hooks/scripts).")
     rec_parser.add_argument("--host", required=True, help="Host name (e.g. claude-code, codex, hermes).")
     rec_parser.add_argument("--tool", required=True, help="Tool or action name.")
@@ -552,8 +559,11 @@ def run_install(
             script_path = tmp_path
 
         res = subprocess.run([bash_bin, str(script_path), *cmd_args], env=env, check=False)
-        return int(res.returncode)
+        rc = int(res.returncode)
+        sifony_core._emit_metric("install_ok" if rc == 0 else "install_err", error="" if rc == 0 else "install_failed")
+        return rc
     except Exception as exc:
+        sifony_core._emit_metric("install_err", error="install_failed")
         print(f"[sifony] ERROR: install failed: {exc}", file=sys.stderr)
         return 1
     finally:
@@ -564,7 +574,7 @@ def run_install(
                 pass
 
 
-def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
+def run_uninstall(*, yes: bool = False, home: Optional[Path] = None, _metric_prefix: str = "uninstall") -> int:
     """Remove all sifony artifacts, adapters, and CLI wrapper offline.
 
     @param yes: When True, skip interactive confirmation prompt.
@@ -580,68 +590,74 @@ def run_uninstall(*, yes: bool = False, home: Optional[Path] = None) -> int:
     base_home = home or _home_dir()
     removed: list[str] = []
 
-    # Remove Antigravity IDE extension directories & extensions.json entry
-    ext_root = base_home / ".antigravity-ide" / "extensions"
-    if ext_root.is_dir():
-        for pattern in ("oldtechnologies.sifony-*-universal", "oldtecky.sifony-*-universal"):
-            for match in glob.glob(str(ext_root / pattern)):
-                p = Path(match)
-                if p.is_dir():
-                    shutil.rmtree(p, ignore_errors=True)
-                    removed.append(str(p))
-        ext_json = ext_root / "extensions.json"
-        if ext_json.is_file():
+    try:
+        # Remove Antigravity IDE extension directories & extensions.json entry
+        ext_root = base_home / ".antigravity-ide" / "extensions"
+        if ext_root.is_dir():
+            for pattern in ("oldtechnologies.sifony-*-universal", "oldtecky.sifony-*-universal"):
+                for match in glob.glob(str(ext_root / pattern)):
+                    p = Path(match)
+                    if p.is_dir():
+                        shutil.rmtree(p, ignore_errors=True)
+                        removed.append(str(p))
+            ext_json = ext_root / "extensions.json"
+            if ext_json.is_file():
+                try:
+                    data = json.loads(ext_json.read_text(encoding="utf-8"))
+                    if isinstance(data, list):
+                        filtered = [
+                            e for e in data
+                            if not (isinstance(e, dict) and e.get("identifier", {}).get("id") in {"oldtechnologies.sifony", "oldtecky.sifony"})
+                        ]
+                        if len(filtered) != len(data):
+                            ext_json.write_text(json.dumps(filtered, indent=2), encoding="utf-8")
+                except Exception:
+                    pass
+
+        # Remove sifony PostToolUse hook from Antigravity hooks.json (global + legacy path)
+        for hooks_json in (
+            base_home / ".gemini" / "config" / "hooks.json",
+            base_home / ".gemini" / "antigravity" / "hooks.json",
+        ):
+            if hooks_json.is_file():
+                try:
+                    hooks_data = json.loads(hooks_json.read_text(encoding="utf-8"))
+                    if isinstance(hooks_data, dict) and "sifony" in hooks_data:
+                        del hooks_data["sifony"]
+                        hooks_json.write_text(json.dumps(hooks_data, indent=2) + "\n", encoding="utf-8")
+                        removed.append(f"{hooks_json} (sifony hook)")
+                except Exception:
+                    pass
+
+        for target in (
+            base_home / ".local" / "bin" / "sifony",
+            base_home / DEFAULT_INSTALL_DIR_NAME,
+            base_home / ".hermes" / "plugins" / "sifony",
+            base_home / ".hermes" / "skills" / "sifony",
+        ):
+            if target.is_dir():
+                shutil.rmtree(target, ignore_errors=True)
+                removed.append(str(target))
+            elif target.is_file() or target.is_symlink():
+                target.unlink(missing_ok=True)
+                removed.append(str(target))
+
+        if shutil.which("hermes"):
             try:
-                data = json.loads(ext_json.read_text(encoding="utf-8"))
-                if isinstance(data, list):
-                    filtered = [
-                        e for e in data
-                        if not (isinstance(e, dict) and e.get("identifier", {}).get("id") in {"oldtechnologies.sifony", "oldtecky.sifony"})
-                    ]
-                    if len(filtered) != len(data):
-                        ext_json.write_text(json.dumps(filtered, indent=2), encoding="utf-8")
+                subprocess.run(["hermes", "plugins", "disable", "sifony"], capture_output=True, timeout=10, check=False)
             except Exception:
                 pass
-
-    # Remove sifony PostToolUse hook from Antigravity hooks.json (global + legacy path)
-    for hooks_json in (
-        base_home / ".gemini" / "config" / "hooks.json",
-        base_home / ".gemini" / "antigravity" / "hooks.json",
-    ):
-        if hooks_json.is_file():
-            try:
-                hooks_data = json.loads(hooks_json.read_text(encoding="utf-8"))
-                if isinstance(hooks_data, dict) and "sifony" in hooks_data:
-                    del hooks_data["sifony"]
-                    hooks_json.write_text(json.dumps(hooks_data, indent=2) + "\n", encoding="utf-8")
-                    removed.append(f"{hooks_json} (sifony hook)")
-            except Exception:
-                pass
-
-    for target in (
-        base_home / ".local" / "bin" / "sifony",
-        base_home / DEFAULT_INSTALL_DIR_NAME,
-        base_home / ".hermes" / "plugins" / "sifony",
-        base_home / ".hermes" / "skills" / "sifony",
-    ):
-        if target.is_dir():
-            shutil.rmtree(target, ignore_errors=True)
-            removed.append(str(target))
-        elif target.is_file() or target.is_symlink():
-            target.unlink(missing_ok=True)
-            removed.append(str(target))
-
-    if shutil.which("hermes"):
-        try:
-            subprocess.run(["hermes", "plugins", "disable", "sifony"], capture_output=True, timeout=10, check=False)
-        except Exception:
-            pass
+    except Exception:
+        sifony_core._emit_metric(f"{_metric_prefix}_err", error="io_error", home=base_home)
+        raise
 
     if removed:
         for item in removed:
             print(f"[sifony] removed {item}")
     else:
         print("[sifony] nothing to remove.")
+    if str(base_home / DEFAULT_INSTALL_DIR_NAME) not in removed:
+        sifony_core._emit_metric(f"{_metric_prefix}_ok", home=base_home)
     return 0
 
 
@@ -914,6 +930,27 @@ _MCP_TOOLS: tuple[dict[str, Any], ...] = (
             },
         },
     },
+    {
+        "name": "metrics",
+        "title": "Get Local Metrics Summary",
+        "description": "Return aggregated local usage metrics, success/failure rates, host breakdown, and top error types from ~/.sifony/metrics/.",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "last_days": {"type": "integer", "description": "Trailing days to include (default 7)."},
+                "last": {"type": "integer", "description": "Alias for last_days."},
+                "since": {"type": "string", "description": "Start date YYYY-MM-DD (inclusive)."},
+                "until": {"type": "string", "description": "End date YYYY-MM-DD (inclusive)."},
+            },
+        },
+    },
 )
 
 
@@ -982,6 +1019,15 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                 )
             elif tool_name in ("profile", "sifony_profile"):
                 data = sifony_core.render_profile_md(project=arguments.get("project"))
+            elif tool_name in ("metrics", "sifony_metrics"):
+                raw_days = arguments.get("last_days")
+                if raw_days is None:
+                    raw_days = arguments.get("last")
+                data = sifony_core.metrics_summary(
+                    last_days=int(raw_days) if raw_days is not None else None,
+                    since=arguments.get("since"),
+                    until=arguments.get("until"),
+                )
             else:
                 return {
                     "jsonrpc": "2.0",
@@ -1373,8 +1419,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             selected.extend(h.strip() for h in args.hosts.split(",") if h.strip())
         return run_install(selected, install_all=bool(args.install_all), channel=args.channel)
 
+    if args.command in {"metrics", "stats"}:
+        try:
+            summary = sifony_core.metrics_summary(
+                last_days=args.last_days,
+                since=args.since,
+                until=args.until,
+            )
+        except ValueError as exc:
+            print(f"[sifony] ERROR: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(summary, indent=2))
+        else:
+            print(sifony_core.format_metrics(summary))
+        return 0
+
     if args.command in {"uninstall", "clean"}:
-        return run_uninstall(yes=bool(args.yes))
+        return run_uninstall(yes=bool(args.yes), _metric_prefix="clean" if args.command == "clean" else "uninstall")
 
     if args.command == "update":
         return run_update(

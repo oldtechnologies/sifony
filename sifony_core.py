@@ -678,6 +678,317 @@ def append_obsidian(event: dict[str, Any], vault_path: Path, folder: str = "Sifo
     return _append_lines_locked(target_file, [bullet], header=header)
 
 
+def _emit_metric(
+    name: str,
+    count: int = 1,
+    host: str = "",
+    error: str = "",
+    home: Optional[Path] = None,
+) -> None:
+    """Fail-open wrapper so metrics errors never break core memory operations."""
+    try:
+        record_metric(name, count=count, host=host, error=error, home=home)
+    except Exception:
+        pass
+
+
+def default_metrics_dir(home: Optional[Path] = None) -> Path:
+    """Return path to ``~/.sifony/metrics``."""
+    return default_install_dir(home) / "metrics"
+
+
+def metrics_path(
+    home: Optional[Path] = None,
+    ts: Optional[int] = None,
+) -> Path:
+    """Return daily JSONL metric file path for ``ts``."""
+    stamp = int(time.time()) if ts is None else int(ts)
+    return default_metrics_dir(home) / f"{_date_for_ts(stamp)}.jsonl"
+
+
+def _sanitize_metric_token(raw: str, max_len: int) -> str:
+    return "".join(
+        ch for ch in str(raw).strip() if ch.isascii() and (ch.isalnum() or ch in "_-.")
+    )[:max_len]
+
+
+def record_metric(
+    name: str,
+    *,
+    count: int = 1,
+    host: str = "",
+    error: str = "",
+    home: Optional[Path] = None,
+    ts: Optional[int] = None,
+) -> bool:
+    """Append one local metric event to ``~/.sifony/metrics/YYYY-MM-DD.jsonl``."""
+    clean_name = _sanitize_metric_token(name, 64)
+    if not clean_name or int(count) <= 0:
+        return False
+    stamp = int(time.time()) if ts is None else int(ts)
+    entry: dict[str, Any] = {
+        "t": stamp,
+        "m": clean_name,
+        "c": int(count),
+    }
+    clean_host = _sanitize_metric_token(host, 64) if host else ""
+    if clean_host:
+        entry["h"] = clean_host
+    clean_err = _sanitize_metric_token(error, 64) if error else ""
+    if clean_err:
+        entry["e"] = clean_err
+    try:
+        path = metrics_path(home=home, ts=stamp)
+        return _append_lines_locked(path, [json.dumps(entry, separators=(",", ":"))])
+    except Exception:
+        return False
+
+
+def get_recent_metrics(
+    limit: int = 100,
+    home: Optional[Path] = None,
+) -> list[dict[str, Any]]:
+    """Return up to ``limit`` recent metric records ordered newest-first."""
+    lim = int(limit)
+    if lim <= 0:
+        return []
+    m_dir = default_metrics_dir(home)
+    if not m_dir.is_dir():
+        return []
+    files = sorted((p for p in m_dir.glob("*.jsonl") if p.is_file()), key=lambda p: p.name, reverse=True)
+    out: list[dict[str, Any]] = []
+    for f_path in files:
+        day_rows: list[tuple[int, dict[str, Any]]] = []
+        try:
+            with open(f_path, "r", encoding="utf-8", errors="replace") as fh:
+                for idx, raw in enumerate(fh):
+                    line = raw.strip()
+                    if not line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(rec, dict):
+                        day_rows.append((idx, rec))
+        except OSError:
+            continue
+        day_rows.sort(key=lambda pair: (int(pair[1].get("t", 0)), pair[0]), reverse=True)
+        for _, rec in day_rows:
+            out.append(rec)
+            if len(out) >= lim:
+                return out
+    return out
+
+
+def _round_pct(num: int, denom: int) -> float:
+    return round((num / denom) * 100.0, 2) if denom > 0 else 0.0
+
+
+def metrics_summary(
+    *,
+    last_days: Optional[int] = None,
+    since: Optional[str] = None,
+    until: Optional[str] = None,
+    home: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Aggregate local metrics over ``last_days`` or inclusive ``[since, until]``."""
+    today = _dt.date.today()
+    if since is None and until is None:
+        days = 7 if last_days is None else int(last_days)
+        if days <= 0:
+            raise ValueError(f"last_days must be positive, got {days}")
+        until_d = today
+        since_d = today - _dt.timedelta(days=days - 1)
+        eff_last: Optional[int] = days
+    else:
+        until_d = _dt.date.fromisoformat(validate_date_str(until)) if until is not None else today
+        if since is not None:
+            since_d = _dt.date.fromisoformat(validate_date_str(since))
+        else:
+            days = 7 if last_days is None else int(last_days)
+            if days <= 0:
+                raise ValueError(f"last_days must be positive, got {days}")
+            since_d = until_d - _dt.timedelta(days=days - 1)
+        if since_d > until_d:
+            raise ValueError("since date must not be after until date")
+        eff_last = None
+
+    since_s = since_d.isoformat()
+    until_s = until_d.isoformat()
+    counters: dict[str, int] = {}
+    host_usage: dict[str, int] = {}
+    by_host: dict[str, dict[str, Any]] = {}
+    errors_by_type: dict[str, int] = {}
+    total_metrics = 0
+    files_count = 0
+
+    m_dir = default_metrics_dir(home)
+    if m_dir.is_dir():
+        for f_path in sorted(m_dir.glob("*.jsonl")):
+            if not f_path.is_file():
+                continue
+            try:
+                f_date = _dt.date.fromisoformat(f_path.stem)
+            except ValueError:
+                continue
+            if f_date < since_d or f_date > until_d:
+                continue
+            files_count += 1
+            try:
+                with open(f_path, "r", encoding="utf-8", errors="replace") as fh:
+                    for raw in fh:
+                        line = raw.strip()
+                        if not line:
+                            continue
+                        try:
+                            rec = json.loads(line)
+                        except ValueError:
+                            continue
+                        if not isinstance(rec, dict):
+                            continue
+                        name = str(rec.get("m") or "")
+                        cnt = int(rec.get("c") or 0)
+                        if not name or cnt <= 0:
+                            continue
+                        total_metrics += cnt
+                        counters[name] = counters.get(name, 0) + cnt
+                        h = str(rec.get("h") or "")
+                        if h:
+                            host_usage[h] = host_usage.get(h, 0) + cnt
+                            hs = by_host.setdefault(h, {
+                                "total_metrics": 0, "ok": 0, "err": 0, "skip": 0, "calls": 0,
+                                "success_rate": 0.0, "failure_rate": 0.0,
+                            })
+                            hs["total_metrics"] += cnt
+                            if name.endswith("_ok") or name.endswith("_hit"):
+                                hs["ok"] += cnt
+                            elif name.endswith("_err") or name.endswith("_miss"):
+                                hs["err"] += cnt
+                            elif name.endswith("_skip"):
+                                hs["skip"] += cnt
+                            elif name == "hook_call":
+                                hs["calls"] += cnt
+                        err_tok = str(rec.get("e") or "")
+                        if err_tok:
+                            errors_by_type[err_tok] = errors_by_type.get(err_tok, 0) + cnt
+            except OSError:
+                continue
+
+    operations: dict[str, dict[str, Any]] = {}
+    overall_ok = 0
+    overall_err = 0
+    for op in ("record", "recall", "search", "pin", "unpin", "profile", "export", "import", "digest", "install", "uninstall", "clean"):
+        ok_v = counters.get(f"{op}_ok", 0)
+        err_v = counters.get(f"{op}_err", 0)
+        skip_v = counters.get(f"{op}_skip", 0)
+        hit_v = counters.get(f"{op}_hit", 0)
+        miss_v = counters.get(f"{op}_miss", 0)
+        if op in ("recall", "search"):
+            denom = hit_v + miss_v
+            hr = _round_pct(hit_v, denom)
+            mr = _round_pct(miss_v, denom)
+            operations[op] = {
+                "ok": 0, "err": 0, "skip": 0, "hit": hit_v, "miss": miss_v, "calls": 0,
+                "total": denom, "hit_rate": hr, "miss_rate": mr,
+                "success_rate": hr, "failure_rate": mr,
+            }
+            overall_ok += hit_v
+            overall_err += miss_v
+        else:
+            denom = ok_v + err_v
+            operations[op] = {
+                "ok": ok_v, "err": err_v, "skip": skip_v, "hit": 0, "miss": 0, "calls": 0,
+                "total": ok_v + err_v + skip_v,
+                "success_rate": _round_pct(ok_v, denom),
+                "failure_rate": _round_pct(err_v, denom),
+                "hit_rate": 0.0, "miss_rate": 0.0,
+            }
+            overall_ok += ok_v
+            overall_err += err_v
+    hook_calls = counters.get("hook_call", 0)
+    operations["hook"] = {
+        "ok": 0, "err": 0, "skip": 0, "hit": 0, "miss": 0,
+        "calls": hook_calls, "total": hook_calls,
+        "success_rate": 0.0, "failure_rate": 0.0, "hit_rate": 0.0, "miss_rate": 0.0,
+    }
+    for hs in by_host.values():
+        d = hs["ok"] + hs["err"]
+        hs["success_rate"] = _round_pct(hs["ok"], d)
+        hs["failure_rate"] = _round_pct(hs["err"], d)
+
+    top_errors = [
+        {"error": k, "count": v}
+        for k, v in sorted(errors_by_type.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    ]
+    d_comp = counters.get("digest_completed", 0)
+    d_pend = counters.get("digest_pending", 0)
+    d_err = counters.get("digest_error_items", 0)
+    o_denom = overall_ok + overall_err
+    o_sr = _round_pct(overall_ok, o_denom)
+    o_fr = _round_pct(overall_err, o_denom)
+
+    return {
+        "generated_at": int(time.time()),
+        "last_days": eff_last,
+        "since": since_s,
+        "until": until_s,
+        "range": {"last_days": eff_last, "since": since_s, "until": until_s},
+        "files": files_count,
+        "total_metrics": total_metrics,
+        "counters": dict(sorted(counters.items())),
+        "operations": operations,
+        "overall_success_rate": o_sr,
+        "success_rate": o_sr,
+        "failure_rate": o_fr,
+        "host_usage": dict(sorted(host_usage.items())),
+        "by_host": dict(sorted(by_host.items())),
+        "errors_by_type": dict(sorted(errors_by_type.items())),
+        "top_errors": top_errors,
+        "digest": {
+            "completed": d_comp, "pending": d_pend, "errors": d_err,
+            "total": d_comp + d_pend + d_err,
+        },
+    }
+
+
+def format_metrics(summary: dict[str, Any]) -> str:
+    """Format a metrics summary dictionary as readable text tables."""
+    lines = [
+        f"Sifony Metrics ({summary['since']} .. {summary['until']}, {summary['files']} files, {summary['total_metrics']} total)",
+        f"Overall: success={summary['overall_success_rate']:.2f}%  failure={summary['failure_rate']:.2f}%",
+        "",
+        "Operations:",
+    ]
+    for op, st in sorted(summary["operations"].items()):
+        if st["total"] == 0:
+            continue
+        if op == "hook":
+            lines.append(f"  {op:<10} calls={st['calls']}")
+        elif op in ("recall", "search"):
+            lines.append(f"  {op:<10} hit={st['hit']} miss={st['miss']} hit_rate={st['hit_rate']:.2f}%")
+        else:
+            lines.append(f"  {op:<10} ok={st['ok']} err={st['err']} skip={st['skip']} success={st['success_rate']:.2f}%")
+    lines.extend(["", "Per-host usage:"])
+    if not summary["by_host"]:
+        lines.append("  (none)")
+    else:
+        for host, hs in sorted(summary["by_host"].items()):
+            lines.append(f"  {host:<16} total={hs['total_metrics']} ok={hs['ok']} err={hs['err']} success={hs['success_rate']:.2f}%")
+    lines.extend(["", "Top errors:"])
+    if not summary["top_errors"]:
+        lines.append("  (none)")
+    else:
+        for err in summary["top_errors"]:
+            lines.append(f"  {err['error']:<20} {err['count']}")
+    dig = summary["digest"]
+    lines.extend([
+        "",
+        f"Digest items: completed={dig['completed']} pending={dig['pending']} errors={dig['errors']} total={dig['total']}",
+    ])
+    return "\n".join(lines)
+
+
 def record_event(
     host: str,
     tool_name: str,
@@ -707,11 +1018,14 @@ def record_event(
     """
     try:
         cfg = config or load_config(home=home)
+        _emit_metric("hook_call", host=host, home=home)
         if cfg.ignore_reads and is_read_only_event(tool_name, args):
+            _emit_metric("record_skip", host=host, home=home)
             return None
 
         norm_vault = normalize_vault(vault)
         if not can_access_vault(host, norm_vault, "write", home=home):
+            _emit_metric("record_err", host=host, error="permission_denied", home=home)
             return None
 
         event = build_event(
@@ -724,14 +1038,23 @@ def record_event(
             max_target_len=cfg.max_target_len,
         )
         if is_ignored_target(event.get("x", ""), home=home):
+            _emit_metric("record_skip", host=host, home=home)
             return None
 
+        wrote = False
         if cfg.sink in {"jsonl", "both"}:
             log_path = Path(cfg.log_dir) if cfg.log_dir else default_log_dir(home)
-            append_jsonl(event, log_path)
+            if append_jsonl(event, log_path):
+                wrote = True
 
         if cfg.sink in {"obsidian", "both"} and cfg.obsidian_vault:
-            append_obsidian(event, Path(cfg.obsidian_vault), cfg.obsidian_folder)
+            if append_obsidian(event, Path(cfg.obsidian_vault), cfg.obsidian_folder):
+                wrote = True
+
+        if wrote:
+            _emit_metric("record_ok", host=host, home=home)
+        else:
+            _emit_metric("record_err", host=host, error="io_error", home=home)
 
         return event
     except Exception as exc:
@@ -801,9 +1124,12 @@ def recall_events(
     """
     target_limit = max(1, int(limit))
     target_days = max(1, int(days))
+    is_search = bool(query and str(query).strip())
+    m_host = caller_host or host or ""
     resolved_log_dir = resolve_log_dir(home, log_dir)
 
     if not resolved_log_dir.is_dir():
+        _emit_metric("search_miss" if is_search else "recall_miss", host=m_host, home=home)
         return []
 
     log_files = sorted(
@@ -846,10 +1172,15 @@ def recall_events(
                         continue
                 results.append(item)
                 if len(results) >= target_limit:
+                    _emit_metric("search_hit" if is_search else "recall_hit", host=m_host, home=home)
                     return results
         except OSError as exc:
             logger.debug("recall_events skipped %s: %s", file_path, exc)
 
+    if is_search:
+        _emit_metric("search_hit" if results else "search_miss", host=m_host, home=home)
+    else:
+        _emit_metric("recall_hit" if results else "recall_miss", host=m_host, home=home)
     return results
 
 
@@ -903,6 +1234,7 @@ def pin_memory(
     """Save a durable, high-signal decision/fact into ``pinned.jsonl``."""
     cleaned = redact_secrets(" ".join(str(text).split()))
     if not cleaned:
+        _emit_metric("pin_err", error="invalid_input", home=home)
         raise ValueError("Pinned memory text cannot be empty")
     proj = (project or Path.cwd().name or "default").strip()[:64]
     norm_vault = normalize_vault(vault)
@@ -920,6 +1252,7 @@ def pin_memory(
     if norm_tags:
         entry["g"] = norm_tags
     _append_lines_locked(pinned_path(home), [json.dumps(entry, separators=(",", ":"), ensure_ascii=False)])
+    _emit_metric("pin_ok", home=home)
     return entry
 
 
@@ -981,6 +1314,9 @@ def unpin_memory(pin_id: str, *, home: Optional[Path] = None) -> bool:
             tmp = p_file.with_name(f".pinned.{os.getpid()}.tmp")
             tmp.write_text(("\n".join(kept) + "\n") if kept else "", encoding="utf-8")
             os.replace(tmp, p_file)
+            _emit_metric("unpin_ok", home=home)
+        else:
+            _emit_metric("unpin_err", error="not_found", home=home)
     return removed
 
 
@@ -998,9 +1334,11 @@ def set_profile(
     """Append a redacted key/value preference or fact to profile.jsonl."""
     k = str(key).strip().lower()
     if not k or len(k) > 48:
+        _emit_metric("profile_err", error="invalid_input", home=home)
         raise ValueError("Profile key must be 1-48 characters")
     v = redact_secrets(" ".join(str(value).split()))
     if not v:
+        _emit_metric("profile_err", error="invalid_input", home=home)
         raise ValueError("Profile value cannot be empty")
     entry: dict[str, Any] = {"k": k, "v": v[:240], "t": int(time.time())}
     if isinstance(project, str) and project.strip():
@@ -1010,6 +1348,7 @@ def set_profile(
         p_file.parent.mkdir(parents=True, exist_ok=True)
         with p_file.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, separators=(",", ":")) + "\n")
+    _emit_metric("profile_ok", home=home)
     return entry
 
 
@@ -1150,6 +1489,7 @@ def export_events(
     """Export matching events to portable JSON, JSONL, gzipped JSONL, or Markdown."""
     norm_fmt = fmt.strip().lower()
     if norm_fmt not in {"json", "jsonl", "gz", "md", "markdown"}:
+        _emit_metric("export_err", error="invalid_input", home=home)
         raise ValueError(f"Invalid export format '{fmt}'; expected 'json', 'jsonl', 'gz', or 'md'")
     since_date = validate_date_str(since) if since else None
     since_ts = int(_dt.datetime.fromisoformat(since_date).timestamp()) if since_date else None
@@ -1167,11 +1507,14 @@ def export_events(
         events = [ev for ev in events if int(ev.get("t", 0)) >= since_ts]
 
     if norm_fmt == "json":
+        _emit_metric("export_ok", home=home)
         return json.dumps(events, indent=2, ensure_ascii=False) + "\n"
     if norm_fmt == "jsonl":
+        _emit_metric("export_ok", home=home)
         return "".join(json.dumps(ev, separators=(",", ":"), ensure_ascii=False) + "\n" for ev in events)
     if norm_fmt == "gz":
         raw_jsonl = "".join(json.dumps(ev, separators=(",", ":"), ensure_ascii=False) + "\n" for ev in events)
+        _emit_metric("export_ok", home=home)
         return _gzip.compress(raw_jsonl.encode("utf-8"), compresslevel=9)
 
     lines = ["# Sifony Memory Export", ""]
@@ -1188,6 +1531,7 @@ def export_events(
         target = ev.get("x") or ""
         detail = f": `{target}`" if target else ""
         lines.append(f"- {t_str} [{ev.get('h')}/{ev.get('p')}{v_tag}] **{ev.get('a')}**{detail}{err_tag}")
+    _emit_metric("export_ok", home=home)
     return "\n".join(lines) + "\n"
 
 
@@ -1230,7 +1574,11 @@ def import_events(
     """
     resolved_log_dir = resolve_log_dir(home, log_dir)
     src = Path(src_path)
-    raw_bytes = src.read_bytes()
+    try:
+        raw_bytes = src.read_bytes()
+    except OSError:
+        _emit_metric("import_err", error="io_error", home=home)
+        raise
     if src.suffix.lower() == ".gz" or raw_bytes[:2] == b"\x1f\x8b":
         raw_text = _gzip.decompress(raw_bytes).decode("utf-8", errors="replace")
     else:
@@ -1276,6 +1624,7 @@ def import_events(
         if append_jsonl(event, resolved_log_dir):
             seen.add(fp)
             imported += 1
+    _emit_metric("import_ok", home=home)
     return {"imported": imported, "skipped": skipped}
 
 
@@ -1447,6 +1796,19 @@ def build_digest(
                 else:
                     completed_counts[bucket_key] = completed_counts.get(bucket_key, 0) + 1
 
+    comp_items = _bucket_items(completed_counts)
+    pend_items = _bucket_items(pending_counts)
+    err_items = _bucket_items(error_counts)
+    _emit_metric("digest_ok", home=home)
+    comp_sum = sum(i["count"] for i in comp_items)
+    pend_sum = sum(i["count"] for i in pend_items)
+    err_sum = sum(i["count"] for i in err_items)
+    if comp_sum:
+        _emit_metric("digest_completed", count=comp_sum, home=home)
+    if pend_sum:
+        _emit_metric("digest_pending", count=pend_sum, home=home)
+    if err_sum:
+        _emit_metric("digest_error_items", count=err_sum, home=home)
     return {
         "date": target_date,
         "log_file": str(log_file),
@@ -1456,9 +1818,9 @@ def build_digest(
         "by_project": by_project,
         "by_action": by_action,
         "targets": targets,
-        "completed": _bucket_items(completed_counts),
-        "pending": _bucket_items(pending_counts),
-        "error_items": _bucket_items(error_counts),
+        "completed": comp_items,
+        "pending": pend_items,
+        "error_items": err_items,
     }
 
 
