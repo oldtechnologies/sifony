@@ -198,14 +198,14 @@ class TestSifonyCli(unittest.TestCase):
     def test_update_status_and_channel_flag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {"HOME": tmp}), \
-                 patch("sifony_cli.fetch_remote_version", return_value="0.2.0"):
+                 patch("sifony_cli.fetch_remote_version", return_value="0.3.0"):
                 buf = io.StringIO()
                 with redirect_stdout(buf):
                     rc = sifony_cli.main(["update", "--status", "--channel", "stable", "--json"])
                 self.assertEqual(rc, 0)
                 data = json.loads(buf.getvalue())
                 self.assertEqual(data["channel"], "stable")
-                self.assertEqual(data["latest"], "0.2.0")
+                self.assertEqual(data["latest"], "0.3.0")
                 self.assertTrue(data["update_available"])
 
     def test_semver_beta_sorts_before_final(self) -> None:
