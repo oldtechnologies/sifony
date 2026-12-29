@@ -141,6 +141,12 @@ cargo install sifony-cli                  # Cargo (Rust)</code></pre>
                 <tr><td><code>sifony compact --keep-days 30</code></td><td>Archive older daily logs into compressed <code>.gz</code> files plus summary.</td></tr>
                 <tr><td><code>sifony export --format json</code></td><td>Export local memory in JSON format for backup or migration.</td></tr>
                 <tr><td><code>sifony import &lt;file&gt;</code></td><td>Import previously exported events into your local memory store.</td></tr>
+                <tr><td><code>sifony agents [--json]</code></td><td>Detect installed AI agents and show managed/sync state.</td></tr>
+                <tr><td><code>sifony list [--json]</code></td><td>List all skills and MCP plugins across agents with managed status.</td></tr>
+                <tr><td><code>sifony migrate [--from A] [--dry-run]</code></td><td>Pull existing skills and MCP configs into <code>~/.sifony/</code> (secrets stripped to <code>${VAR}</code>).</td></tr>
+                <tr><td><code>sifony sync [--agent A] [--mode copy|link] [--rollback]</code></td><td>Push canonical skills and MCP configs to agents with rolling snapshots and undo.</td></tr>
+                <tr><td><code>sifony backup [--out P] [--include-logs]</code></td><td>Create a <code>0600</code> secret-redacted <code>.tar.gz</code> backup archive.</td></tr>
+                <tr><td><code>sifony restore &lt;archive&gt; [--dry-run]</code></td><td>Validate and restore a backup archive with missing env-var checklist.</td></tr>
                 <tr><td><code>sifony mcp</code></td><td>Start the local stdio MCP server exposing 6 memory tools.</td></tr>
                 <tr><td><code>sifony help</code></td><td>Print the full CLI help text and available flags.</td></tr>
               </tbody>

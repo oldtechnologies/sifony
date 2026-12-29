@@ -12,7 +12,7 @@ else
 fi
 INSTALL_DIR="$HOME/.sifony"
 LOG="$INSTALL_DIR/install.log"
-VERSION="${SIFONY_VERSION:-0.1.5}" # x-release-please-version
+VERSION="${SIFONY_VERSION:-0.2.0}" # x-release-please-version
 
 # Resolve directory where this script lives (fallback to $0 when piped via curl | bash)
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -625,7 +625,7 @@ PKGEOF
     progress_start "installing sifony into Antigravity IDE"
     local ext_dir_name="oldtechnologies.sifony-${VERSION}-universal"
     local ext_install_dir="$antigravity_ext_dir/$ext_dir_name"
-    rm -rf "$ext_install_dir" "$antigravity_ext_dir"/oldtecky.sifony-*-universal
+    rm -rf "$ext_install_dir" "$antigravity_ext_dir"/oldtechnologies.sifony-*-universal "$antigravity_ext_dir"/oldtecky.sifony-*-universal
     mkdir -p "$ext_install_dir"
 
     if unzip -o "$target/sifony.vsix" -d "$ext_install_dir" >>"$LOG" 2>&1; then
