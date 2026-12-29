@@ -206,3 +206,29 @@ jobs:
             exit 0
           fi
           npx --yes ovsx publish sifony.vsix -p "$OVSX_PAT"
+
+  ai-extensions:
+    name: Bundle AI adapters into release asset
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref || inputs.tag || github.ref }}
+      - name: Bundle AI adapters into versioned release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VER="${TAG#v}"
+          rm -rf /tmp/ai-bundle && mkdir -p /tmp/ai-bundle/openclaw /tmp/ai-bundle/claude-code /tmp/ai-bundle/codex
+          cp adapters/openclaw/adapter.py adapters/openclaw/__init__.py /tmp/ai-bundle/openclaw/
+          cp adapters/claude-code/adapter.py adapters/claude-code/__init__.py /tmp/ai-bundle/claude-code/
+          cp adapters/codex/adapter.py adapters/codex/__init__.py /tmp/ai-bundle/codex/
+          cd /tmp/ai-bundle
+          tar -czf "sifony-ai-adapters-${VER}.tar.gz" openclaw claude-code codex
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$TAG" "sifony-ai-adapters-${VER}.tar.gz" --clobber; then exit 0; fi
+            echo "Upload attempt $attempt failed; retrying in 6s..."; sleep 6; done
+          exit 1
