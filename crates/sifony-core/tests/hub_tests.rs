@@ -5,7 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use serde_json::{json, Value};
-use sifony_core::agents::{detect_agents, load_agents_store, set_agent_managed, validate_safe_name};
+use sifony_core::agents::{
+    detect_agents, load_agents_store, set_agent_managed, validate_safe_name,
+};
 use sifony_core::backup::{create_backup, restore_backup};
 use sifony_core::hub::{
     migrate_from_agents, rollback_last_sync, sanitize_mcp_entry, sync_to_agents, ConflictPolicy,
@@ -49,14 +51,24 @@ fn test_sanitize_mcp_entry_strips_secrets() {
         }
     });
     let (manifest, redacted) = sanitize_mcp_entry("demo", &raw, "claude-code");
-    assert!(redacted >= 4, "expected >=4 redacted secrets, got {redacted}");
-    assert_eq!(manifest.env.get("PLAIN_FLAG").map(String::as_str), Some("true"));
+    assert!(
+        redacted >= 4,
+        "expected >=4 redacted secrets, got {redacted}"
+    );
+    assert_eq!(
+        manifest.env.get("PLAIN_FLAG").map(String::as_str),
+        Some("true")
+    );
     assert_eq!(
         manifest.env.get("EXISTING_REF").map(String::as_str),
         Some("${ALREADY_SET}")
     );
     assert!(manifest.env.get("API_KEY").unwrap().starts_with("${"));
-    assert!(manifest.headers.get("Authorization").unwrap().starts_with("${"));
+    assert!(manifest
+        .headers
+        .get("Authorization")
+        .unwrap()
+        .starts_with("${"));
     assert!(manifest.required_env.contains(&"API_KEY".to_string()));
     assert!(manifest.required_env.contains(&"ALREADY_SET".to_string()));
     assert!(!manifest.args.iter().any(|a| a.contains("supersecretvalue")));
@@ -165,7 +177,10 @@ fn test_migrate_sync_and_rollback_roundtrip() {
         home.join(".sifony/skills/hello/SKILL.md").is_file(),
         "rollback deleted canonical skill through symlink!"
     );
-    assert!(home.join(".claude/skills/hello").symlink_metadata().is_err());
+    assert!(home
+        .join(".claude/skills/hello")
+        .symlink_metadata()
+        .is_err());
 
     // Toggle management
     set_agent_managed("claude-code", false, Some(&home)).unwrap();
@@ -224,11 +239,10 @@ fn test_backup_restore_and_traversal_rejection() {
     assert!(archive.is_file());
 
     let rep = restore_backup(Some(&dst_home), &archive, ConflictPolicy::Skip, false).unwrap();
-    assert!(rep.restored_files.contains(&"plugins/demo.json".to_string()));
-    assert!(!rep
+    assert!(rep
         .restored_files
-        .iter()
-        .any(|f| f.starts_with("logs/")));
+        .contains(&"plugins/demo.json".to_string()));
+    assert!(!rep.restored_files.iter().any(|f| f.starts_with("logs/")));
     assert_eq!(rep.missing_env, vec!["SIFONY_TEST_MISSING_ENV_XYZ"]);
 
     // Machine-specific fields reset on restore
@@ -292,8 +306,11 @@ fn test_link_overwrite_existing_dir_and_rollback_restores() {
     fs::write(agent_skill.join("helper.txt"), "keep me").unwrap();
 
     let mut store = load_agents_store(Some(&home));
-    store.agents.entry("claude-code".to_string()).or_default().enabled_skills =
-        vec!["demo".to_string()];
+    store
+        .agents
+        .entry("claude-code".to_string())
+        .or_default()
+        .enabled_skills = vec!["demo".to_string()];
     sifony_core::agents::save_agents_store(&store, Some(&home)).unwrap();
 
     sync_to_agents(
@@ -305,15 +322,26 @@ fn test_link_overwrite_existing_dir_and_rollback_restores() {
         false,
     )
     .unwrap();
-    assert!(agent_skill.symlink_metadata().unwrap().file_type().is_symlink());
+    assert!(agent_skill
+        .symlink_metadata()
+        .unwrap()
+        .file_type()
+        .is_symlink());
 
     rollback_last_sync(Some(&home), None).unwrap();
-    assert!(!agent_skill.symlink_metadata().unwrap().file_type().is_symlink());
+    assert!(!agent_skill
+        .symlink_metadata()
+        .unwrap()
+        .file_type()
+        .is_symlink());
     assert_eq!(
         fs::read_to_string(agent_skill.join("SKILL.md")).unwrap(),
         "# Original Agent Copy\n"
     );
-    assert_eq!(fs::read_to_string(agent_skill.join("helper.txt")).unwrap(), "keep me");
+    assert_eq!(
+        fs::read_to_string(agent_skill.join("helper.txt")).unwrap(),
+        "keep me"
+    );
     assert!(canon.join("SKILL.md").is_file());
     let _ = fs::remove_dir_all(&home);
 }
@@ -345,8 +373,11 @@ fn test_first_time_mcp_sync_merges_under_skip() {
     )
     .unwrap();
     let mut store = load_agents_store(Some(&home));
-    store.agents.entry("claude-code".to_string()).or_default().enabled_plugins =
-        vec!["added".to_string()];
+    store
+        .agents
+        .entry("claude-code".to_string())
+        .or_default()
+        .enabled_plugins = vec!["added".to_string()];
     sifony_core::agents::save_agents_store(&store, Some(&home)).unwrap();
 
     let rep = sync_to_agents(
@@ -381,14 +412,21 @@ fn test_url_and_script_secret_redaction_and_conflict_backup_dir() {
         "claude-code",
     );
     assert_eq!(r2, 0);
-    assert_eq!(m2.env.get("PASS").map(String::as_str), Some("$uperS3cr3t!123"));
+    assert_eq!(
+        m2.env.get("PASS").map(String::as_str),
+        Some("$uperS3cr3t!123")
+    );
 
     let home = temp_home("backup_scripts");
     let dst = temp_home("backup_scripts_dst");
     let skill_dir = home.join(".sifony/skills/s1");
     fs::create_dir_all(&skill_dir).unwrap();
     fs::write(skill_dir.join("SKILL.md"), "# S1\n").unwrap();
-    fs::write(skill_dir.join("run.sh"), "API_KEY=live_secret_value_12345\n").unwrap();
+    fs::write(
+        skill_dir.join("run.sh"),
+        "API_KEY=live_secret_value_12345\n",
+    )
+    .unwrap();
     fs::write(
         home.join(".sifony/config.json"),
         "{\"schema_v\":1,\"api_key\":\"live_json_secret_999\"}\n",

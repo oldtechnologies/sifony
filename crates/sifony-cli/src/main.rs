@@ -1033,11 +1033,19 @@ fn main() -> ExitCode {
                     return ExitCode::SUCCESS;
                 }
             }
-            match sifony_core::hub::migrate_from_agents(None, from.as_deref(), dry_run, policy, true)
-            {
+            match sifony_core::hub::migrate_from_agents(
+                None,
+                from.as_deref(),
+                dry_run,
+                policy,
+                true,
+            ) {
                 Ok(report) => {
                     if as_json {
-                        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&report).unwrap_or_default()
+                        );
                     } else {
                         println!(
                             "[sifony] migrate{}: skills={} plugins={} skipped={} conflicts={} redacted={}",
@@ -1117,7 +1125,10 @@ fn main() -> ExitCode {
             ) {
                 Ok(report) => {
                     if as_json {
-                        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&report).unwrap_or_default()
+                        );
                     } else {
                         println!(
                             "[sifony] sync{}: skills={} plugins={} skipped_conflicts={}",
@@ -1146,7 +1157,10 @@ fn main() -> ExitCode {
             let out_path = flag_value(args, "--out")
                 .map(std::path::PathBuf::from)
                 .unwrap_or_else(|| {
-                    std::path::PathBuf::from(format!("sifony-backup-{}.tar.gz", sifony_core::now_unix()))
+                    std::path::PathBuf::from(format!(
+                        "sifony-backup-{}.tar.gz",
+                        sifony_core::now_unix()
+                    ))
                 });
             match sifony_core::backup::create_backup(None, &out_path, include_logs) {
                 Ok(sum) => {
@@ -1206,19 +1220,20 @@ fn main() -> ExitCode {
                 },
                 None => sifony_core::hub::ConflictPolicy::Skip,
             };
-            if !dry_run && prompt::is_interactive(yes) && !prompt::confirm(&format!("Restore {archive} into ~/.sifony/?"), true) {
+            if !dry_run
+                && prompt::is_interactive(yes)
+                && !prompt::confirm(&format!("Restore {archive} into ~/.sifony/?"), true)
+            {
                 println!("[sifony] cancelled");
                 return ExitCode::SUCCESS;
             }
-            match sifony_core::backup::restore_backup(
-                None,
-                Path::new(archive),
-                policy,
-                dry_run,
-            ) {
+            match sifony_core::backup::restore_backup(None, Path::new(archive), policy, dry_run) {
                 Ok(report) => {
                     if as_json {
-                        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&report).unwrap_or_default()
+                        );
                     } else {
                         println!(
                             "[sifony] restore{}: restored={} skipped={}",

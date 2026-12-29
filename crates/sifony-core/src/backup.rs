@@ -63,8 +63,20 @@ fn is_text_entry(path: &Path) -> bool {
     matches!(
         path.extension().and_then(|e| e.to_str()),
         Some(
-            "json" | "jsonl" | "md" | "txt" | "yaml" | "yml" | "toml" | "sh" | "py" | "js"
-                | "ts" | "ini" | "cfg" | "env",
+            "json"
+                | "jsonl"
+                | "md"
+                | "txt"
+                | "yaml"
+                | "yml"
+                | "toml"
+                | "sh"
+                | "py"
+                | "js"
+                | "ts"
+                | "ini"
+                | "cfg"
+                | "env",
         ) | None
     )
 }
@@ -121,7 +133,10 @@ fn add_dir_to_tar<W: std::io::Write>(
         if meta.file_type().is_symlink() {
             continue;
         }
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
         let rel_for_ignore = path
             .strip_prefix(base_dir)
             .map(|p| p.to_string_lossy().replace('\\', "/"))
@@ -214,7 +229,14 @@ pub fn create_backup(
         for dir_name in CORE_DIRS {
             let p = install_dir.join(dir_name);
             if p.is_dir() {
-                add_dir_to_tar(&mut builder, &install_dir, &p, home, &mut files, &mut required_env)?;
+                add_dir_to_tar(
+                    &mut builder,
+                    &install_dir,
+                    &p,
+                    home,
+                    &mut files,
+                    &mut required_env,
+                )?;
             }
         }
 
@@ -242,9 +264,11 @@ pub fn create_backup(
             files: files.clone(),
             required_env: required_env.iter().cloned().collect(),
         };
-        let manifest_bytes =
-            format!("{}\n", serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?)
-                .into_bytes();
+        let manifest_bytes = format!(
+            "{}\n",
+            serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?
+        )
+        .into_bytes();
         append_bytes_to_tar(&mut builder, "manifest.json", &manifest_bytes)?;
 
         let enc = builder.into_inner().map_err(|e| e.to_string())?;
@@ -276,7 +300,10 @@ fn sanitize_restored_agents_json(bytes: &[u8]) -> Result<Vec<u8>, String> {
         rec.last_sync = None;
         rec.synced_hashes.clear();
     }
-    let body = format!("{}\n", serde_json::to_string_pretty(&store).map_err(|e| e.to_string())?);
+    let body = format!(
+        "{}\n",
+        serde_json::to_string_pretty(&store).map_err(|e| e.to_string())?
+    );
     Ok(body.into_bytes())
 }
 
@@ -316,7 +343,10 @@ pub fn restore_backup(
         }
         let declared_size = entry.header().size().map_err(|e| e.to_string())?;
         if declared_size > MAX_BACKUP_ENTRY_BYTES {
-            return Err(format!("archive entry exceeds size limit: {}", rel.display()));
+            return Err(format!(
+                "archive entry exceeds size limit: {}",
+                rel.display()
+            ));
         }
         let mut buf = Vec::new();
         entry
@@ -324,7 +354,10 @@ pub fn restore_backup(
             .read_to_end(&mut buf)
             .map_err(|e| e.to_string())?;
         if buf.len() as u64 > MAX_BACKUP_ENTRY_BYTES {
-            return Err(format!("archive entry exceeds size limit: {}", rel.display()));
+            return Err(format!(
+                "archive entry exceeds size limit: {}",
+                rel.display()
+            ));
         }
         total_bytes = total_bytes.saturating_add(buf.len() as u64);
         if total_bytes > MAX_BACKUP_TOTAL_BYTES {
@@ -366,7 +399,10 @@ pub fn restore_backup(
                         let _ = fs::create_dir_all(&conflicts_dir);
                         let bak = conflicts_dir.join(format!(
                             "{}.bak.{}",
-                            target.file_name().and_then(|n| n.to_str()).unwrap_or("item"),
+                            target
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("item"),
                             now_unix()
                         ));
                         let bytes = fs::read(&target).map_err(|e| e.to_string())?;

@@ -170,9 +170,7 @@ fn secret_val_re() -> &'static Regex {
 
 fn env_var_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^\$[A-Za-z_][A-Za-z0-9_]*$").expect("valid env var regex")
-    })
+    RE.get_or_init(|| Regex::new(r"^\$[A-Za-z_][A-Za-z0-9_]*$").expect("valid env var regex"))
 }
 
 fn is_env_placeholder(val: &str) -> bool {
@@ -257,9 +255,9 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
             if s.starts_with('-') && secret_key_re().is_match(s) {
                 prev_secret_flag = Some(s.trim_start_matches('-').to_string());
                 if let Some(var) = extract_env_ref(s) {
-                required_env.insert(var);
-            }
-            args.push(s.to_string());
+                    required_env.insert(var);
+                }
+                args.push(s.to_string());
                 continue;
             }
             if secret_val_re().is_match(s) && !is_env_placeholder(s) {
@@ -280,7 +278,8 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
     if let Some(obj) = raw.get("env").and_then(|v| v.as_object()) {
         for (k, v) in obj {
             let s = v.as_str().unwrap_or_default();
-            if !is_env_placeholder(s) && (secret_key_re().is_match(k) || secret_val_re().is_match(s))
+            if !is_env_placeholder(s)
+                && (secret_key_re().is_match(k) || secret_val_re().is_match(s))
             {
                 let var = to_env_ident(k);
                 env_map.insert(k.clone(), format!("${{{var}}}"));
@@ -299,7 +298,8 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
     if let Some(obj) = raw.get("headers").and_then(|v| v.as_object()) {
         for (k, v) in obj {
             let s = v.as_str().unwrap_or_default();
-            if !is_env_placeholder(s) && (secret_key_re().is_match(k) || secret_val_re().is_match(s))
+            if !is_env_placeholder(s)
+                && (secret_key_re().is_match(k) || secret_val_re().is_match(s))
             {
                 let var = format!("{}_{}", to_env_ident(name), to_env_ident(k));
                 headers.insert(k.clone(), format!("${{{var}}}"));
@@ -350,10 +350,7 @@ fn manifest_to_mcp_value(m: &PluginManifest) -> Value {
 }
 
 pub(crate) fn safe_rel_path(path: &Path) -> bool {
-    !path.is_absolute()
-        && path
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)))
+    !path.is_absolute() && path.components().all(|c| matches!(c, Component::Normal(_)))
 }
 
 pub(crate) fn ensure_no_symlink_ancestors(root: &Path, rel: &Path) -> Result<(), String> {
@@ -397,7 +394,10 @@ fn copy_dir_filtered_inner(
     }
     if let Ok(meta) = fs::symlink_metadata(dst) {
         if meta.file_type().is_symlink() {
-            return Err(format!("refusing to write through symlink: {}", dst.display()));
+            return Err(format!(
+                "refusing to write through symlink: {}",
+                dst.display()
+            ));
         }
     }
     fs::create_dir_all(dst).map_err(|e| e.to_string())?;
@@ -731,7 +731,8 @@ fn sync_skill_to_agent(
         let src_hash = hash_skill_md(src_dir);
         let dst_hash = file_sha256_tag(&dst_md);
         if src_hash == dst_hash {
-            rec.synced_hashes.insert(rel_md, dst_hash.unwrap_or_default());
+            rec.synced_hashes
+                .insert(rel_md, dst_hash.unwrap_or_default());
             return Ok(());
         }
         let drifted = rec.synced_hashes.get(&rel_md) != dst_hash.as_ref();
@@ -812,7 +813,9 @@ fn sync_skill_to_agent(
             rec.synced_hashes.insert(rel_md, h);
         }
     }
-    ctx.report.synced_skills.push(format!("{}:{skill_name}", spec.id));
+    ctx.report
+        .synced_skills
+        .push(format!("{}:{skill_name}", spec.id));
     Ok(())
 }
 
@@ -940,7 +943,13 @@ pub fn sync_to_agents(
                         }
                     }
                     if !dry_run {
-                        record_snapshot_entry(&snap_dir, &mut snap_entries, &root, &mcp_path, spec.id)?;
+                        record_snapshot_entry(
+                            &snap_dir,
+                            &mut snap_entries,
+                            &root,
+                            &mcp_path,
+                            spec.id,
+                        )?;
                         let body = format!(
                             "{}\n",
                             serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?
@@ -1139,7 +1148,13 @@ pub fn list_unified_items(home: Option<&Path>, check_path_env: bool) -> Vec<Unif
     }
 
     // 2. Canonical plugins, rules, prompts
-    fn scan_md_dir(dir: &Path, kind: &'static str, items: &mut BTreeMap<(&'static str, String), UnifiedEntry>, managed: bool, agent: Option<&str>) {
+    fn scan_md_dir(
+        dir: &Path,
+        kind: &'static str,
+        items: &mut BTreeMap<(&'static str, String), UnifiedEntry>,
+        managed: bool,
+        agent: Option<&str>,
+    ) {
         if let Ok(entries) = fs::read_dir(dir) {
             for e in entries.flatten() {
                 let Ok(ft) = e.file_type() else { continue };
@@ -1245,8 +1260,7 @@ pub fn list_unified_items(home: Option<&Path>, check_path_env: bool) -> Vec<Unif
             let mcp_path = root.join(mcp_rel);
             if let Ok(raw_text) = fs::read_to_string(&mcp_path) {
                 if let Ok(parsed) = serde_json::from_str::<Value>(&raw_text) {
-                    if let Some(servers) =
-                        parsed.get(spec.mcp_root_key).and_then(|v| v.as_object())
+                    if let Some(servers) = parsed.get(spec.mcp_root_key).and_then(|v| v.as_object())
                     {
                         for raw_name in servers.keys() {
                             if raw_name == "sifony" {
@@ -1279,7 +1293,13 @@ pub fn list_unified_items(home: Option<&Path>, check_path_env: bool) -> Vec<Unif
             }
         }
         if let Some(prompts_rel) = spec.prompts_dir {
-            scan_md_dir(&root.join(prompts_rel), "prompt", &mut items, false, Some(&d.id));
+            scan_md_dir(
+                &root.join(prompts_rel),
+                "prompt",
+                &mut items,
+                false,
+                Some(&d.id),
+            );
         }
         if let Some(native_rel) = spec.native_plugins_dir {
             if let Ok(entries) = fs::read_dir(root.join(native_rel)) {

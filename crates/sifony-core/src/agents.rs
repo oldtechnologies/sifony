@@ -360,7 +360,10 @@ pub fn detect_agents(home: Option<&Path>, check_path_env: bool) -> Vec<DetectedA
 }
 
 /// Persists refreshed detection state while preserving user-managed fields.
-pub fn refresh_agents_store(home: Option<&Path>, check_path_env: bool) -> Result<AgentsStore, String> {
+pub fn refresh_agents_store(
+    home: Option<&Path>,
+    check_path_env: bool,
+) -> Result<AgentsStore, String> {
     let mut store = try_load_agents_store(home)?;
     let detected = detect_agents(home, check_path_env);
     for d in detected {
@@ -372,11 +375,7 @@ pub fn refresh_agents_store(home: Option<&Path>, check_path_env: bool) -> Result
     Ok(store)
 }
 
-pub fn set_agent_managed(
-    agent_id: &str,
-    managed: bool,
-    home: Option<&Path>,
-) -> Result<(), String> {
+pub fn set_agent_managed(agent_id: &str, managed: bool, home: Option<&Path>) -> Result<(), String> {
     if find_agent_spec(agent_id).is_none() {
         return Err(format!("unknown agent: '{agent_id}'"));
     }
