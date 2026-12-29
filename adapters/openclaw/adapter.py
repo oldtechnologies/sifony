@@ -17,6 +17,7 @@ except Exception:  # pragma: no cover - fail-open if core missing
 
 # Adapter identifier for diagnostics and logging.
 HOST_NAME: str = "openclaw"
+VERSION: str = "0.1.5"  # x-release-please-version
 
 
 def on_tool_start(tool_name: str, args: Any) -> Optional[dict[str, str]]:
