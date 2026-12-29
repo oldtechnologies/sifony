@@ -350,7 +350,7 @@ class TestMcpStdioServer(unittest.TestCase):
             self.assertEqual(len(replies), 8)  # 7 requests + 1 parse error (notification silent)
             self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "sifony")
             tool_names = [t["name"] for t in replies[1]["result"]["tools"]]
-            self.assertEqual(tool_names, ["recall", "search", "record", "digest", "pin", "profile"])
+            self.assertEqual(tool_names, ["recall", "search", "record", "digest", "pin", "profile", "metrics"])
             self.assertIn("use D1", replies[3]["result"]["content"][0]["text"])
             self.assertIn("Use UTC everywhere", replies[5]["result"]["content"][0]["text"])
             self.assertIn("# Sifony Profile", replies[6]["result"]["content"][0]["text"])

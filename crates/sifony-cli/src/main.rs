@@ -190,6 +190,7 @@ fn cmd_help() {
     println!("  recall [--last N] [--pinned]  Recall recent events or pinned memories");
     println!("  search QUERY [flags]          Search events by keyword");
     println!("  digest [--date YYYY-MM-DD]    Show zero-token daily summary");
+    println!("  metrics|stats [--json|--table] Show local usage & error metrics");
     println!("  pin [TEXT] [--list] [--rm ID] Manage durable pinned memories");
     println!("  profile [KEY VALUE|--md]      Manage profile.jsonl / render profile.md");
     println!("  vault [list|allow|deny|reset] Manage scoped vault read/write grants");
@@ -350,6 +351,18 @@ fn main() -> ExitCode {
                 match parse_bool(&au) {
                     Ok(b) => {
                         cfg.auto_update = b;
+                        changed = true;
+                    }
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+            if let Some(tel) = flag_value(args, "--telemetry") {
+                match parse_bool(&tel) {
+                    Ok(b) => {
+                        cfg.telemetry = b;
                         changed = true;
                     }
                     Err(e) => {
@@ -820,6 +833,38 @@ fn main() -> ExitCode {
                             s.archived_events,
                             s.archive_months
                         );
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("[sifony] ERROR: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "metrics" | "stats" => {
+            let last_days = match flag_value(args, "--last") {
+                Some(raw) => match raw.parse::<i64>() {
+                    Ok(n) => Some(n),
+                    Err(_) => {
+                        eprintln!("[sifony] ERROR: invalid --last value '{raw}'");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                None => None,
+            };
+            let since = flag_value(args, "--since");
+            let until = flag_value(args, "--until");
+            match sifony_core::metrics_summary(last_days, since.as_deref(), until.as_deref(), None)
+            {
+                Ok(summary) => {
+                    if as_json {
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&summary).unwrap_or_default()
+                        );
+                    } else {
+                        println!("{}", sifony_core::format_metrics(&summary));
                     }
                     ExitCode::SUCCESS
                 }

@@ -29,6 +29,8 @@ use sha2::{Digest as _, Sha256};
 pub mod agents;
 pub mod backup;
 pub mod hub;
+pub mod metrics;
+pub use metrics::*;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const SCHEMA_VERSION: u32 = 1;
@@ -132,6 +134,8 @@ pub struct SifonyConfig {
     pub channel: String,
     #[serde(default)]
     pub auto_update: bool,
+    #[serde(default)]
+    pub telemetry: bool,
 }
 
 fn default_schema_v() -> u32 {
@@ -165,6 +169,7 @@ impl SifonyConfig {
             max_target_len: DEFAULT_MAX_TARGET_LEN,
             channel: default_channel(),
             auto_update: false,
+            telemetry: false,
         }
     }
 }
@@ -1099,14 +1104,37 @@ pub fn record_event(
         }
     };
 
+    let _ = record_metric("hook_call", 1, Some(host), None, None, home);
     if cfg.ignore_reads && is_read_only_event(tool_name, args) {
+        let _ = record_metric("record_skip", 1, Some(host), None, None, home);
         return None;
     }
-    let norm_vault = normalize_vault(vault).ok()?;
+    let norm_vault = match normalize_vault(vault) {
+        Ok(v) => v,
+        Err(_) => {
+            let _ = record_metric(
+                "record_err",
+                1,
+                Some(host),
+                Some("invalid_input"),
+                None,
+                home,
+            );
+            return None;
+        }
+    };
     if !can_access_vault(Some(host), &norm_vault, "write", home) {
+        let _ = record_metric(
+            "record_err",
+            1,
+            Some(host),
+            Some("permission_denied"),
+            None,
+            home,
+        );
         return None;
     }
-    let ev = build_event(
+    let ev = match build_event(
         host,
         tool_name,
         args,
@@ -1115,9 +1143,22 @@ pub fn record_event(
         Some(&norm_vault),
         None,
         cfg.max_target_len,
-    )
-    .ok()?;
+    ) {
+        Ok(e) => e,
+        Err(_) => {
+            let _ = record_metric(
+                "record_err",
+                1,
+                Some(host),
+                Some("invalid_input"),
+                None,
+                home,
+            );
+            return None;
+        }
+    };
     if is_ignored_target(&ev.x, home) {
+        let _ = record_metric("record_skip", 1, Some(host), None, None, home);
         return None;
     }
     if cfg.sink == "jsonl" || cfg.sink == "both" {
@@ -1127,12 +1168,21 @@ pub fn record_event(
             PathBuf::from(&cfg.log_dir)
         };
         if is_recent_duplicate(&ev, &log_dir) {
+            let _ = record_metric("record_skip", 1, Some(host), None, None, home);
             return None;
         }
     }
 
+    let mut wrote_any = false;
     for sink in configured_sinks(cfg, home) {
-        sink.write(&ev);
+        if sink.write(&ev) {
+            wrote_any = true;
+        }
+    }
+    if wrote_any {
+        let _ = record_metric("record_ok", 1, Some(host), None, None, home);
+    } else {
+        let _ = record_metric("record_err", 1, Some(host), Some("io_error"), None, home);
     }
     Some(ev)
 }
@@ -1175,7 +1225,7 @@ fn read_lines_reverse(path: &Path, mut on_line: impl FnMut(&str) -> bool) -> std
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn recall_events(
+fn recall_events_inner(
     limit: usize,
     project: Option<&str>,
     host: Option<&str>,
@@ -1185,11 +1235,19 @@ pub fn recall_events(
     days: usize,
     home: Option<&Path>,
     log_dir_override: Option<&Path>,
+    is_search: bool,
 ) -> Vec<Event> {
     let target_limit = limit.max(1);
     let target_days = days.max(1);
+    let metric_host = caller_host.or(host);
     let log_dir = resolve_log_dir(home, log_dir_override);
     if !log_dir.is_dir() {
+        let name = if is_search {
+            "search_miss"
+        } else {
+            "recall_miss"
+        };
+        let _ = record_metric(name, 1, metric_host, None, None, home);
         return Vec::new();
     }
 
@@ -1263,7 +1321,66 @@ pub fn recall_events(
             break;
         }
     }
+    let metric_name = match (is_search, results.is_empty()) {
+        (true, false) => "search_hit",
+        (true, true) => "search_miss",
+        (false, false) => "recall_hit",
+        (false, true) => "recall_miss",
+    };
+    let _ = record_metric(metric_name, 1, metric_host, None, None, home);
     results
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn recall_events(
+    limit: usize,
+    project: Option<&str>,
+    host: Option<&str>,
+    query: Option<&str>,
+    vault: Option<&str>,
+    caller_host: Option<&str>,
+    days: usize,
+    home: Option<&Path>,
+    log_dir_override: Option<&Path>,
+) -> Vec<Event> {
+    recall_events_inner(
+        limit,
+        project,
+        host,
+        query,
+        vault,
+        caller_host,
+        days,
+        home,
+        log_dir_override,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn search_events(
+    query: &str,
+    limit: usize,
+    project: Option<&str>,
+    host: Option<&str>,
+    vault: Option<&str>,
+    caller_host: Option<&str>,
+    days: usize,
+    home: Option<&Path>,
+    log_dir_override: Option<&Path>,
+) -> Vec<Event> {
+    recall_events_inner(
+        limit,
+        project,
+        host,
+        Some(query),
+        vault,
+        caller_host,
+        days,
+        home,
+        log_dir_override,
+        true,
+    )
 }
 
 // ── Digest ──────────────────────────────────────────────────────────
@@ -1338,6 +1455,44 @@ pub fn build_digest(
         }
     }
 
+    let completed_items = map_to_items(completed, MAX_DIGEST_ITEMS);
+    let pending_items = map_to_items(pending, MAX_DIGEST_ITEMS);
+    let err_items = map_to_items(error_items, MAX_DIGEST_ITEMS);
+    let completed_count: u64 = completed_items.iter().map(|i| i.count as u64).sum();
+    let pending_count: u64 = pending_items.iter().map(|i| i.count as u64).sum();
+    let err_count: u64 = err_items.iter().map(|i| i.count as u64).sum();
+    let _ = record_metric("digest_ok", 1, None, None, None, home);
+    if completed_count > 0 {
+        let _ = record_metric(
+            "digest_completed",
+            completed_count as usize,
+            None,
+            None,
+            None,
+            home,
+        );
+    }
+    if pending_count > 0 {
+        let _ = record_metric(
+            "digest_pending",
+            pending_count as usize,
+            None,
+            None,
+            None,
+            home,
+        );
+    }
+    if err_count > 0 {
+        let _ = record_metric(
+            "digest_error_items",
+            err_count as usize,
+            None,
+            None,
+            None,
+            home,
+        );
+    }
+
     Ok(Digest {
         date: target_date,
         log_file: log_file.to_string_lossy().into_owned(),
@@ -1347,9 +1502,9 @@ pub fn build_digest(
         by_project,
         by_action,
         targets,
-        completed: map_to_items(completed, MAX_DIGEST_ITEMS),
-        pending: map_to_items(pending, MAX_DIGEST_ITEMS),
-        error_items: map_to_items(error_items, MAX_DIGEST_ITEMS),
+        completed: completed_items,
+        pending: pending_items,
+        error_items: err_items,
     })
 }
 
@@ -1405,9 +1560,16 @@ pub fn pin_memory(
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let cleaned = redact_secrets(&collapsed);
     if cleaned.is_empty() {
+        let _ = record_metric("pin_err", 1, None, Some("invalid_input"), None, home);
         return Err("Pinned memory text cannot be empty".to_string());
     }
-    let norm_vault = normalize_vault(vault)?;
+    let norm_vault = match normalize_vault(vault) {
+        Ok(v) => v,
+        Err(e) => {
+            let _ = record_metric("pin_err", 1, None, Some("invalid_input"), None, home);
+            return Err(e);
+        }
+    };
     let cwd_name = env::current_dir()
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
@@ -1445,8 +1607,10 @@ pub fn pin_memory(
     };
     let line = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
     if !append_lines_locked(&pinned_path(home), &[line], None) {
+        let _ = record_metric("pin_err", 1, None, Some("io_error"), None, home);
         return Err("Failed to append pinned memory".to_string());
     }
+    let _ = record_metric("pin_ok", 1, None, None, None, home);
     Ok(entry)
 }
 
@@ -1521,6 +1685,9 @@ pub fn unpin_memory(pin_id: &str, home: Option<&Path>) -> bool {
             format!("{}\n", kept.join("\n"))
         };
         let _ = atomic_write(&path, &content);
+        let _ = record_metric("unpin_ok", 1, None, None, None, home);
+    } else {
+        let _ = record_metric("unpin_err", 1, None, Some("not_found"), None, home);
     }
     removed
 }
@@ -1535,12 +1702,14 @@ pub fn set_profile(
 ) -> Result<ProfileEntry, String> {
     let k = key.trim().to_ascii_lowercase();
     if k.is_empty() || k.len() > MAX_PROFILE_KEY_LEN {
+        let _ = record_metric("profile_err", 1, None, Some("invalid_input"), None, home);
         return Err(format!(
             "Profile key must be 1-{MAX_PROFILE_KEY_LEN} characters"
         ));
     }
     let v = redact_secrets(&value.split_whitespace().collect::<Vec<_>>().join(" "));
     if v.is_empty() {
+        let _ = record_metric("profile_err", 1, None, Some("invalid_input"), None, home);
         return Err("Profile value cannot be empty".to_string());
     }
     let entry = ProfileEntry {
@@ -1553,8 +1722,10 @@ pub fn set_profile(
     };
     let line = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
     if !append_lines_locked(&profile_path(home), &[line], None) {
+        let _ = record_metric("profile_err", 1, None, Some("io_error"), None, home);
         return Err("Failed to write profile.jsonl".to_string());
     }
+    let _ = record_metric("profile_ok", 1, None, None, None, home);
     Ok(entry)
 }
 
@@ -1625,6 +1796,7 @@ pub fn export_events(
 ) -> Result<Vec<u8>, String> {
     let norm = fmt.trim().to_ascii_lowercase();
     if !["json", "jsonl", "gz", "md", "markdown"].contains(&norm.as_str()) {
+        let _ = record_metric("export_err", 1, None, Some("invalid_input"), None, home);
         return Err(format!(
             "Invalid export format '{fmt}'; expected json, jsonl, gz, or md"
         ));
@@ -1657,7 +1829,7 @@ pub fn export_events(
         events.retain(|ev| ev.t >= st);
     }
 
-    match norm.as_str() {
+    let res = match norm.as_str() {
         "json" => Ok(format!(
             "{}\n",
             serde_json::to_string_pretty(&events).map_err(|e| e.to_string())?
@@ -1706,7 +1878,16 @@ pub fn export_events(
             lines.push(String::new());
             Ok(lines.join("\n").into_bytes())
         }
+    };
+    match &res {
+        Ok(_) => {
+            let _ = record_metric("export_ok", 1, None, None, None, home);
+        }
+        Err(_) => {
+            let _ = record_metric("export_err", 1, None, Some("io_error"), None, home);
+        }
     }
+    res
 }
 
 fn load_fingerprints_for_dates(log_dir: &Path, dates: &HashSet<String>) -> HashSet<String> {
@@ -1731,7 +1912,13 @@ pub fn import_events(
     log_dir_override: Option<&Path>,
 ) -> Result<ImportSummary, String> {
     let log_dir = resolve_log_dir(home, log_dir_override);
-    let raw_bytes = fs::read(src_path).map_err(|e| e.to_string())?;
+    let raw_bytes = match fs::read(src_path) {
+        Ok(b) => b,
+        Err(e) => {
+            let _ = record_metric("import_err", 1, None, Some("io_error"), None, home);
+            return Err(e.to_string());
+        }
+    };
     let text = if src_path
         .extension()
         .and_then(|s| s.to_str())
@@ -1796,6 +1983,7 @@ pub fn import_events(
             summary.imported += 1;
         }
     }
+    let _ = record_metric("import_ok", 1, None, None, None, home);
     Ok(summary)
 }
 
@@ -2066,6 +2254,7 @@ pub fn compact_logs(
             }
         }
     }
+    let _ = record_metric("import_ok", 1, None, None, None, home);
     Ok(summary)
 }
 
@@ -2214,6 +2403,27 @@ pub fn mcp_tools_schema() -> Value {
                     "project": {"type": "string", "description": "Optional project filter to scope profile entries and pinned decisions."}
                 }
             }
+        },
+        {
+            "name": "metrics",
+            "title": "Get Local Metrics Summary",
+            "description": "Return aggregated local usage metrics, success/failure rates, host breakdown, and top error types from ~/.sifony/metrics/.",
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            },
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "last_days": {"type": "integer", "description": "Number of trailing days to include (default 7)."},
+                    "last": {"type": "integer", "description": "Alias for last_days."},
+                    "since": {"type": "string", "description": "Start date YYYY-MM-DD (inclusive)."},
+                    "until": {"type": "string", "description": "End date YYYY-MM-DD (inclusive)."}
+                }
+            }
         }
     ])
 }
@@ -2269,11 +2479,11 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                     home,
                     None
                 ))),
-                "search" | "sifony_search" => Ok(json!(recall_events(
+                "search" | "sifony_search" => Ok(json!(search_events(
+                    get_str("query").unwrap_or(""),
                     get_u64("limit", DEFAULT_RECALL_LIMIT as u64),
                     get_str("project"),
                     get_str("host"),
-                    get_str("query"),
                     get_str("vault"),
                     Some(caller_host),
                     get_u64("days", DEFAULT_SEARCH_DAYS as u64),
@@ -2307,6 +2517,13 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                 .map(|e| json!(e)),
                 "profile" | "sifony_profile" => {
                     Ok(json!(render_profile_md(get_str("project"), home)))
+                }
+                "metrics" | "sifony_metrics" => {
+                    let days_opt = args
+                        .and_then(|a| a.get("last_days").or_else(|| a.get("last")))
+                        .and_then(|v| v.as_i64());
+                    metrics_summary(days_opt, get_str("since"), get_str("until"), home)
+                        .map(|m| json!(m))
                 }
                 _ => {
                     return Some(json!({
