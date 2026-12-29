@@ -6,6 +6,8 @@ use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+mod prompt;
+
 use serde_json::{json, Value};
 use sifony_core::{
     build_digest, compact_logs, date_for_ts, default_install_dir, default_log_dir, delete_events,
@@ -197,6 +199,12 @@ fn cmd_help() {
     println!("  compact [--keep-days 30]      Archive old logs to .jsonl.gz + summary");
     println!("  ignore [--init]               Show or initialize .sifonyignore");
     println!("  update [--check]              Show current version and upgrade commands");
+    println!("  agents [--json]               Detect installed AI agents and sync state");
+    println!("  list [--json]                 List all skills & MCP plugins across agents");
+    println!("  migrate [--from A] [--dry-run] Pull agent skills & MCP configs into Sifony");
+    println!("  sync [--agent A] [--rollback] Push Sifony skills & MCP configs to agents");
+    println!("  backup [--out P] [--include-logs] Create portable secret-redacted backup");
+    println!("  restore ARCHIVE [--dry-run]   Restore backup archive into ~/.sifony/");
     println!("  mcp [--host H|--print-config] Run stdio MCP server");
     println!("  hook <host>                   Fast PostToolUse stdin hook");
 }
@@ -295,6 +303,11 @@ fn main() -> ExitCode {
                         "WARN"
                     }
                 );
+                if !sifony_core::agents::agents_path(None).is_file() {
+                    println!(
+                        "[HINT] Run `sifony migrate` to import existing agent skills & MCP configs."
+                    );
+                }
             }
             if ok {
                 ExitCode::SUCCESS
@@ -834,6 +847,399 @@ fn main() -> ExitCode {
                 }
             }
             ExitCode::SUCCESS
+        }
+        "agents" => {
+            if let Some(enable) = flag_value(args, "--enable") {
+                return match sifony_core::agents::set_agent_managed(&enable, true, None) {
+                    Ok(()) => {
+                        println!("[sifony] enabled management for {enable}");
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        ExitCode::FAILURE
+                    }
+                };
+            }
+            if let Some(disable) = flag_value(args, "--disable") {
+                return match sifony_core::agents::set_agent_managed(&disable, false, None) {
+                    Ok(()) => {
+                        println!("[sifony] disabled management for {disable}");
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        ExitCode::FAILURE
+                    }
+                };
+            }
+            let list = sifony_core::agents::detect_agents(None, true);
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&list).unwrap_or_default()
+                );
+            } else {
+                use std::io::IsTerminal;
+                let use_color = std::io::stdout().is_terminal();
+                println!("┌───────────────┬───────────┬─────────┬────────┬────────┬─────────┐");
+                println!("│ AGENT         │ STATE     │ MODE    │ SYNC   │ SKILLS │ PLUGINS │");
+                println!("├───────────────┼───────────┼─────────┼────────┼────────┼─────────┤");
+                for a in list {
+                    let state = if a.detected {
+                        if use_color {
+                            "\x1b[32m● found  \x1b[0m"
+                        } else {
+                            "● found  "
+                        }
+                    } else if use_color {
+                        "\x1b[90m○ missing\x1b[0m"
+                    } else {
+                        "○ missing"
+                    };
+                    let mgmt = if a.managed { "managed" } else { "ignored" };
+                    println!(
+                        "│ {:<13} │ {} │ {:<7} │ {:<6} │ {:>6} │ {:>7} │",
+                        a.id, state, mgmt, a.sync_status, a.enabled_skills, a.enabled_plugins
+                    );
+                }
+                println!("└───────────────┴───────────┴─────────┴────────┴────────┴─────────┘");
+            }
+            ExitCode::SUCCESS
+        }
+        "list" => {
+            use std::io::IsTerminal;
+            let items = sifony_core::hub::list_unified_items(None, true);
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&items).unwrap_or_default()
+                );
+            } else if items.is_empty() {
+                println!("No skills, rules, prompts, or plugins found.");
+            } else {
+                let use_color = std::io::stdout().is_terminal();
+                let managed_count = items.iter().filter(|i| i.status == "managed").count();
+                let local_count = items.iter().filter(|i| i.status == "local").count();
+                let unsupported_count = items.iter().filter(|i| i.status == "unsupported").count();
+                // Expand each item to one row per agent (never comma-joined).
+                let mut rows: Vec<(&sifony_core::hub::UnifiedItem, &str)> = Vec::new();
+                for item in &items {
+                    if !item.enabled_agents.is_empty() {
+                        for a in &item.enabled_agents {
+                            rows.push((item, a.as_str()));
+                        }
+                    } else if !item.found_in.is_empty() {
+                        for a in &item.found_in {
+                            rows.push((item, a.as_str()));
+                        }
+                    } else {
+                        rows.push((item, "-"));
+                    }
+                }
+                let name_w = rows
+                    .iter()
+                    .map(|(i, _)| i.name.chars().count())
+                    .max()
+                    .unwrap_or(12)
+                    .clamp(12, 36);
+                let agent_w = rows
+                    .iter()
+                    .map(|(_, a)| a.chars().count())
+                    .max()
+                    .unwrap_or(11)
+                    .max(6);
+                let rule_line = |l: &str, m: &str, r: &str| {
+                    format!(
+                        "{l}{}{m}{}{m}{}{m}{}{r}",
+                        "─".repeat(15),
+                        "─".repeat(8),
+                        "─".repeat(name_w + 2),
+                        "─".repeat(agent_w + 2),
+                    )
+                };
+                println!("{}", rule_line("┌", "┬", "┐"));
+                println!(
+                    "│ {:<13} │ {:<6} │ {:<nw$} │ {:<aw$} │",
+                    "STATUS",
+                    "KIND",
+                    "NAME",
+                    "AGENT",
+                    nw = name_w,
+                    aw = agent_w
+                );
+                println!("{}", rule_line("├", "┼", "┤"));
+                for (item, agent) in &rows {
+                    let badge = match item.status.as_str() {
+                        "managed" if use_color => "\x1b[32m● managed    \x1b[0m",
+                        "managed" => "● managed    ",
+                        "unsupported" if use_color => "\x1b[33m△ unsupported\x1b[0m",
+                        "unsupported" => "△ unsupported",
+                        _ if use_color => "\x1b[90m○ local      \x1b[0m",
+                        _ => "○ local      ",
+                    };
+                    let shown_name = if item.name.chars().count() > name_w {
+                        let truncated: String = item.name.chars().take(name_w - 1).collect();
+                        format!("{truncated}…")
+                    } else {
+                        item.name.clone()
+                    };
+                    println!(
+                        "│ {} │ {:<6} │ {:<nw$} │ {:<aw$} │",
+                        badge,
+                        item.kind,
+                        shown_name,
+                        agent,
+                        nw = name_w,
+                        aw = agent_w
+                    );
+                }
+                println!("{}", rule_line("└", "┴", "┘"));
+                println!(
+                    "Total: {} items ({} rows)  ·  {} managed  ·  {} local  ·  {} unsupported",
+                    items.len(),
+                    rows.len(),
+                    managed_count,
+                    local_count,
+                    unsupported_count
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        "migrate" => {
+            let from = flag_value(args, "--from");
+            let dry_run = has_flag(args, "--dry-run");
+            let yes = has_flag(args, "--yes");
+            let policy = match flag_value(args, "--on-conflict") {
+                Some(raw) => match sifony_core::hub::ConflictPolicy::parse(&raw) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                None => sifony_core::hub::ConflictPolicy::Skip,
+            };
+            if let Some(ref f) = from {
+                if sifony_core::agents::find_agent_spec(f).is_none() {
+                    eprintln!("[sifony] ERROR: unknown agent '{f}'");
+                    return ExitCode::FAILURE;
+                }
+            }
+            if !dry_run && prompt::is_interactive(yes) {
+                let target = from.as_deref().unwrap_or("all detected agents");
+                if !prompt::confirm(&format!("Import skills & MCP configs from {target}?"), true) {
+                    println!("[sifony] cancelled");
+                    return ExitCode::SUCCESS;
+                }
+            }
+            match sifony_core::hub::migrate_from_agents(None, from.as_deref(), dry_run, policy, true)
+            {
+                Ok(report) => {
+                    if as_json {
+                        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                    } else {
+                        println!(
+                            "[sifony] migrate{}: skills={} plugins={} skipped={} conflicts={} redacted={}",
+                            if dry_run { " (dry-run)" } else { "" },
+                            report.imported_skills.len(),
+                            report.imported_plugins.len(),
+                            report.skipped_items.len(),
+                            report.conflicts.len(),
+                            report.redacted_secrets
+                        );
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("[sifony] ERROR: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "sync" => {
+            let agent = flag_value(args, "--agent");
+            if let Some(ref a) = agent {
+                if sifony_core::agents::find_agent_spec(a).is_none() {
+                    eprintln!("[sifony] ERROR: unknown agent '{a}'");
+                    return ExitCode::FAILURE;
+                }
+            }
+            if has_flag(args, "--rollback") {
+                return match sifony_core::hub::rollback_last_sync(None, agent.as_deref()) {
+                    Ok(rep) => {
+                        if as_json {
+                            println!("{}", serde_json::to_string_pretty(&rep).unwrap_or_default());
+                        } else {
+                            println!(
+                                "[sifony] rollback {}: restored={} removed={}",
+                                rep.snapshot_id.as_deref().unwrap_or("none"),
+                                rep.restored_files.len(),
+                                rep.removed_files.len()
+                            );
+                        }
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        ExitCode::FAILURE
+                    }
+                };
+            }
+            let dry_run = has_flag(args, "--dry-run");
+            let mode = match flag_value(args, "--mode") {
+                Some(raw) => match sifony_core::hub::SyncMode::parse(&raw) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                None => sifony_core::hub::SyncMode::Copy,
+            };
+            let policy = match flag_value(args, "--on-conflict") {
+                Some(raw) => match sifony_core::hub::ConflictPolicy::parse(&raw) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                None => sifony_core::hub::ConflictPolicy::Skip,
+            };
+            match sifony_core::hub::sync_to_agents(
+                None,
+                agent.as_deref(),
+                mode,
+                policy,
+                dry_run,
+                true,
+            ) {
+                Ok(report) => {
+                    if as_json {
+                        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                    } else {
+                        println!(
+                            "[sifony] sync{}: skills={} plugins={} skipped_conflicts={}",
+                            if dry_run { " (dry-run)" } else { "" },
+                            report.synced_skills.len(),
+                            report.synced_plugins.len(),
+                            report.skipped_conflicts.len()
+                        );
+                        if !report.missing_env.is_empty() {
+                            println!(
+                                "[sifony] missing env vars: {}",
+                                report.missing_env.join(", ")
+                            );
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("[sifony] ERROR: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "backup" => {
+            let include_logs = has_flag(args, "--include-logs");
+            let out_path = flag_value(args, "--out")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| {
+                    std::path::PathBuf::from(format!("sifony-backup-{}.tar.gz", sifony_core::now_unix()))
+                });
+            match sifony_core::backup::create_backup(None, &out_path, include_logs) {
+                Ok(sum) => {
+                    if as_json {
+                        println!("{}", serde_json::to_string_pretty(&sum).unwrap_or_default());
+                    } else {
+                        println!(
+                            "[sifony] backup saved: {} ({} files)",
+                            sum.archive_path, sum.files_count
+                        );
+                        if !sum.required_env.is_empty() {
+                            println!(
+                                "[sifony] required env vars on restore: {}",
+                                sum.required_env.join(", ")
+                            );
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("[sifony] ERROR: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        "restore" => {
+            let mut archive: Option<&str> = None;
+            let mut skip_next = false;
+            for a in args {
+                if skip_next {
+                    skip_next = false;
+                    continue;
+                }
+                if a == "--on-conflict" {
+                    skip_next = true;
+                    continue;
+                }
+                if a.starts_with('-') {
+                    continue;
+                }
+                archive = Some(a.as_str());
+                break;
+            }
+            let Some(archive) = archive else {
+                eprintln!("[sifony] ERROR: usage: sifony restore <archive.tar.gz> [--dry-run]");
+                return ExitCode::FAILURE;
+            };
+            let dry_run = has_flag(args, "--dry-run");
+            let yes = has_flag(args, "--yes");
+            let policy = match flag_value(args, "--on-conflict") {
+                Some(raw) => match sifony_core::hub::ConflictPolicy::parse(&raw) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                None => sifony_core::hub::ConflictPolicy::Skip,
+            };
+            if !dry_run && prompt::is_interactive(yes) && !prompt::confirm(&format!("Restore {archive} into ~/.sifony/?"), true) {
+                println!("[sifony] cancelled");
+                return ExitCode::SUCCESS;
+            }
+            match sifony_core::backup::restore_backup(
+                None,
+                Path::new(archive),
+                policy,
+                dry_run,
+            ) {
+                Ok(report) => {
+                    if as_json {
+                        println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
+                    } else {
+                        println!(
+                            "[sifony] restore{}: restored={} skipped={}",
+                            if dry_run { " (dry-run)" } else { "" },
+                            report.restored_files.len(),
+                            report.skipped_files.len()
+                        );
+                        if !report.missing_env.is_empty() {
+                            println!(
+                                "[sifony] set missing env vars: {}",
+                                report.missing_env.join(", ")
+                            );
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("[sifony] ERROR: {e}");
+                    ExitCode::FAILURE
+                }
+            }
         }
         other => {
             eprintln!("[sifony] ERROR: unknown command '{other}' (run: sifony help)");

@@ -102,8 +102,37 @@ sifony profile team "Old Tech"         # Save a fact to your profile
 sifony profile --md                    # Print your short context card
 sifony compact --keep-days 30          # Archive old logs into .gz + summary
 sifony export --format json            # Export your memory
+sifony agents                          # Detect installed AI agents and sync state
+sifony list                            # List all skills & plugins across agents
+sifony migrate                         # Pull existing skills & MCP configs into Sifony
+sifony sync                            # Push Sifony skills & MCP configs to agents
+sifony backup --out sifony.tar.gz      # Create portable secret-redacted backup
+sifony restore sifony.tar.gz           # Restore backup on another device
 sifony help                            # Full command list
 ```
+
+## Unified Agent Hub (`0.2.0`)
+
+Manage memory, skills, MCP plugins, and profile across every AI agent from one local store (`~/.sifony/`):
+
+```bash
+# 1. Detect installed agents (antigravity, vscode, claude-code, codex, hermes, openclaw)
+sifony agents
+
+# 2. Import existing skills & MCP configs into ~/.sifony/ (secrets auto-stripped to ${VAR})
+sifony migrate --dry-run
+sifony migrate
+
+# 3. Push enabled skills & MCP configs out to agents (with pre-sync snapshot + undo)
+sifony sync --mode copy          # or --mode link
+sifony sync --rollback           # undo last sync cleanly
+
+# 4. Back up & restore across devices (0600 archive, secrets redacted, logs opt-in)
+sifony backup --out sifony.tar.gz
+sifony restore sifony.tar.gz --on-conflict skip
+```
+
+*Safe by default: `migrate` never modifies source agent files, conflict backups go under `~/.sifony/snapshots/conflicts/`, and `restore` validates all archive paths against traversal and symlink escapes.*
 
 ## Connect via MCP (6 Clean Tools)
 
