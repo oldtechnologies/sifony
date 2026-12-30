@@ -146,6 +146,16 @@ function loadUserIgnorePatterns() {
   }
 }
 
+const EDGE_PUNCT = new Set(['"', "'", ',', ';', ':', '(', ')']);
+
+function stripEdgePunct(str) {
+  let start = 0;
+  let end = str.length;
+  while (start < end && EDGE_PUNCT.has(str[start])) start += 1;
+  while (end > start && EDGE_PUNCT.has(str[end - 1])) end -= 1;
+  return str.slice(start, end);
+}
+
 function isIgnoredFile(filePath) {
   const candidates = [String(filePath || '')];
   try {
@@ -157,7 +167,7 @@ function isIgnoredFile(filePath) {
     const raw = cand.replace(/\\/g, '/');
     const base = path.basename(raw);
     if (DEFAULT_IGNORE_RES.some((re) => re.test(base))) return true;
-    const tokens = raw.split(/\s+/).map((t) => t.replace(/^["',;:()]+|["',;:()]+$/g, '')).filter(Boolean);
+    const tokens = raw.split(/\s+/).map(stripEdgePunct).filter(Boolean);
     if (patterns.some((pat) => globMatch(pat, base) || globMatch(pat, raw) || tokens.some((t) => globMatch(pat, path.basename(t)) || globMatch(pat, t)))) {
       return true;
     }

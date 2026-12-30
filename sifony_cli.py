@@ -1004,7 +1004,7 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                 if not sifony_core.can_access_vault(caller_host, req_vault, "write"):
                     return {
                         "jsonrpc": "2.0",
-                        "id": msg_id,
+                        "id": req_id,
                         "error": {"code": -32000, "message": "Permission denied for vault"},
                     }
                 ev = sifony_core.record_event(
@@ -1026,7 +1026,7 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                 if not sifony_core.can_access_vault(caller_host, req_vault, "write"):
                     return {
                         "jsonrpc": "2.0",
-                        "id": msg_id,
+                        "id": req_id,
                         "error": {"code": -32000, "message": "Permission denied for vault"},
                     }
                 data = sifony_core.pin_memory(
