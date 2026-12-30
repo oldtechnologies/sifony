@@ -19,6 +19,10 @@
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const effective = chosen === 'system' ? (prefersDark ? 'dark' : 'light') : chosen;
     document.querySelectorAll('video[data-theme-video]').forEach((video) => {
+      const targetPoster = effective === 'light' ? video.dataset.posterLight : video.dataset.posterDark;
+      if (targetPoster && video.getAttribute('poster') !== targetPoster) {
+        video.setAttribute('poster', targetPoster);
+      }
       const target = effective === 'light' ? video.dataset.srcLight : video.dataset.srcDark;
       if (!target || video.getAttribute('src') === target) return;
       const resumeAt = video.currentTime || 0;

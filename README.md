@@ -25,7 +25,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.gif">
-    <img src="assets/demo-light.gif" alt="Sifony install and cross-agent recall demo" width="880">
+    <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="880">
   </picture>
 </p>
 
