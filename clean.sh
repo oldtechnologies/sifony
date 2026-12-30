@@ -166,8 +166,14 @@ fi
 
 for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
   if [[ -f "$rc" ]] && grep -qE "^[[:space:]]*(export[[:space:]]+)?OPENROUTER_API_KEY=" "$rc" 2>/dev/null; then
-    cp "$rc" "$rc.bak.$(date +%s)"
-    grep -vE "^[[:space:]]*(export[[:space:]]+)?OPENROUTER_API_KEY=" "$rc" > "$rc.tmp" && mv "$rc.tmp" "$rc"
+    cp -p "$rc" "$rc.bak.$(date +%s)"
+    tmp_rc="$(mktemp "${rc}.XXXXXX")"
+    if grep -vE "^[[:space:]]*(export[[:space:]]+)?OPENROUTER_API_KEY=" "$rc" > "$tmp_rc"; then
+      chmod 600 "$tmp_rc" 2>/dev/null || true
+      mv -f "$tmp_rc" "$rc"
+    else
+      rm -f -- "$tmp_rc"
+    fi
     log "removed OPENROUTER_API_KEY from $rc (backup saved as $rc.bak.*)"
   fi
 done

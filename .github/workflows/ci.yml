@@ -117,3 +117,17 @@ jobs:
               tomllib.loads(pathlib.Path(f).read_text(encoding="utf-8"))
               print("TOML OK:", f)
           PY
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Scan repo and PR diff for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

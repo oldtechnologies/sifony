@@ -104,8 +104,9 @@ _VAULT_NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
 # Patterns for redacting common credentials before persisting command/arg targets.
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
-    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{4,}"), r"\1[REDACTED]"),
+    (re.compile(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:.*?-----END [A-Z0-9 ]*PRIVATE KEY-----|.*$)"), "[REDACTED_PRIVATE_KEY]"),
+    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-+/=]{4,}"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)(basic\s+)[A-Za-z0-9+/=]{8,}"), r"\1[REDACTED]"),
     (re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)"), r"\1[REDACTED]\3"),
     (re.compile(r"(?i)([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)"), r"\1[REDACTED]"),
     (
@@ -238,15 +239,14 @@ def load_ignore_patterns(home: Optional[Path] = None) -> list[str]:
 
 
 def is_ignored_target(target: str, home: Optional[Path] = None) -> bool:
-    """Return True if target path or any whitespace-delimited token matches ``.sifonyignore``."""
+    """Return True if target path or any delimiter-separated token matches ``.sifonyignore``."""
     cleaned = (target or "").strip()
     if not cleaned:
         return False
     patterns = load_ignore_patterns(home)
     base = Path(cleaned).name.lower()
     full = cleaned.lower()
-    tokens = [tok.strip("\"' ,;:()").lower() for tok in cleaned.split()]
-    tokens = [t for t in tokens if t]
+    tokens = [tok.lower() for tok in re.split(r'[\s=<>|&;:,()\[\]{}"\']+', cleaned) if tok]
     tok_bases = [Path(tok).name for tok in tokens]
     for pat in patterns:
         p = pat.lower()
@@ -538,8 +538,11 @@ def vault_policy_path(home: Optional[Path] = None) -> Path:
     return default_install_dir(home) / "vaults.json"
 
 
+_VAULT_POLICY_CORRUPT: dict[str, dict[str, list[str]]] = {"__corrupt__": {}}
+
+
 def load_vault_policy(home: Optional[Path] = None) -> dict[str, dict[str, list[str]]]:
-    """Load scoped vault per-host permission grants.
+    """Load scoped vault per-host permission grants (fail-closed if file exists but is corrupt).
 
     Schema: ``{"<vault>": {"read": ["*"], "write": ["hermes"]}}``.
     Returns empty dict when no policy file exists (open local default).
@@ -549,10 +552,12 @@ def load_vault_policy(home: Optional[Path] = None) -> dict[str, dict[str, list[s
         return {}
     try:
         raw = json.loads(policy_file.read_text(encoding="utf-8"))
-        return raw if isinstance(raw, dict) else {}
+        if not isinstance(raw, dict):
+            return dict(_VAULT_POLICY_CORRUPT)
+        return {str(k).strip().lower(): v for k, v in raw.items() if isinstance(v, dict)}
     except Exception as exc:
         logger.debug("Failed to read vault policy %s: %s", policy_file, exc)
-        return {}
+        return dict(_VAULT_POLICY_CORRUPT)
 
 
 def save_vault_policy(policy: dict[str, dict[str, list[str]]], home: Optional[Path] = None) -> Path:
@@ -579,7 +584,9 @@ def can_access_vault(
     default). Explicit entries are default-deny unless ``host`` or ``*`` is listed.
     """
     policy = load_vault_policy(home)
-    rule = policy.get(vault)
+    if "__corrupt__" in policy:
+        return False
+    rule = policy.get(str(vault or "").strip().lower())
     if not isinstance(rule, dict):
         return True
     allowed = rule.get(mode)
@@ -671,6 +678,10 @@ def append_obsidian(event: dict[str, Any], vault_path: Path, folder: str = "Sifo
     @return: True if written successfully, False on failure (fail-open).
     """
     if not str(vault_path).strip():
+        return False
+    try:
+        folder = _validate_obsidian_folder(folder or "Sifony")
+    except ValueError:
         return False
     ts = int(event.get("t", time.time()))
     date_str = _date_for_ts(ts)
@@ -1034,6 +1045,10 @@ def record_event(
             _emit_metric("record_err", host=host, error="permission_denied", home=home)
             return None
 
+        raw_check = _extract_target(tool_name, args, 4096) if args is not None else ""
+        if raw_check and is_ignored_target(raw_check, home=home):
+            _emit_metric("record_skip", host=host, home=home)
+            return None
         event = build_event(
             host=host,
             tool_name=tool_name,
@@ -1402,7 +1417,14 @@ def compact_logs(
         arch_path = arch_root / f"{month}.jsonl.gz"
 
         if not dry_run and arch_path.is_file():
-            raw_existing = _gzip.decompress(arch_path.read_bytes()).decode("utf-8", errors="replace")
+            import io as _io
+            max_arch = 64 * 1024 * 1024
+            raw_bytes = arch_path.read_bytes()
+            with _gzip.GzipFile(fileobj=_io.BytesIO(raw_bytes)) as gz:
+                decomp = gz.read(max_arch + 1)
+            if len(decomp) > max_arch:
+                raise ValueError(f"existing archive exceeds {max_arch} bytes")
+            raw_existing = decomp.decode("utf-8", errors="replace")
             for raw in raw_existing.splitlines():
                 line = raw.strip()
                 if not line:
@@ -1645,6 +1667,9 @@ def import_events(
             vault=vault or item.get("v"),
             timestamp=int(item["t"]) if isinstance(item.get("t"), (int, float)) else None,
         )
+        if event.get("x") and is_ignored_target(str(event["x"]), home=home):
+            skipped += 1
+            continue
         fp = event_fingerprint(event)
         if dedup and fp in seen:
             skipped += 1

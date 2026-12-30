@@ -176,8 +176,14 @@ def _restore_project_file(rel_name: str, dest: Path, *, channel: Optional[str] =
             return True
         active_channel = channel or sifony_core.load_config().channel
         url = f"{channel_raw_base(active_channel)}/{rel_name}"
+        if not url.startswith("https://"):
+            return False
+        max_bytes = 2 * 1024 * 1024  # 2 MiB cap for remote helper scripts
         with urllib.request.urlopen(url, timeout=15) as resp:
-            dest.write_bytes(resp.read())
+            data = resp.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            return False
+        dest.write_bytes(data)
         return True
     except Exception:
         return False
@@ -982,22 +988,22 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
         try:
             if tool_name in ("recall", "sifony_recall"):
                 data: Any = sifony_core.recall_events(
-                    limit=int(arguments.get("limit", 20)),
+                    limit=max(1, min(500, int(arguments.get("limit", 20)))),
                     project=arguments.get("project"),
                     host=arguments.get("host"),
                     vault=arguments.get("vault"),
                     caller_host=caller_host,
-                    days=int(arguments.get("days", 7)),
+                    days=max(1, min(365, int(arguments.get("days", 7)))),
                 )
             elif tool_name in ("search", "sifony_search"):
                 data = sifony_core.search_events(
                     query=str(arguments.get("query") or ""),
-                    limit=int(arguments.get("limit", 20)),
+                    limit=max(1, min(500, int(arguments.get("limit", 20)))),
                     project=arguments.get("project"),
                     host=arguments.get("host"),
                     vault=arguments.get("vault"),
                     caller_host=caller_host,
-                    days=int(arguments.get("days", 30)),
+                    days=max(1, min(365, int(arguments.get("days", 30)))),
                 )
             elif tool_name in ("record", "sifony_record"):
                 req_vault = sifony_core.normalize_vault(arguments.get("vault"))

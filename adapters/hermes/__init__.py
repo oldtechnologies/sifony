@@ -63,14 +63,16 @@ def _on_transform_tool_result(
     @return: None to leave the tool output unchanged.
     """
     if tool_name:
-        status = _infer_status(result)
-        project = Path(os.getcwd()).name or None
         try:
+            status = _infer_status(result)
+            project = Path(os.getcwd()).name or None
             # Prefer Rust binary when HOME matches real home; otherwise fall back to Python core.
             if _RUST_BIN.is_file() and os.access(_RUST_BIN, os.X_OK) and os.environ.get("HOME", str(Path.home())) == str(_RUST_BIN.parent.parent.parent):
                 import json as _json
                 args_str = args if isinstance(args, str) else _json.dumps(args or "", separators=(",", ":"), default=str)
-                cmd = [str(_RUST_BIN), "record", "--host", "hermes", "--tool", tool_name, "--args", args_str, "--status", status]
+                if sifony_core is not None:
+                    args_str = sifony_core.redact_secrets(args_str)
+                cmd = [str(_RUST_BIN), "record", "--host", "hermes", "--tool", tool_name, f"--args={args_str}", "--status", status]
                 if project:
                     cmd.extend(["--project", project])
                 subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, check=False)
