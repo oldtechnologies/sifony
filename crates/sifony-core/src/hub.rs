@@ -232,6 +232,7 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
     let mut args = Vec::new();
     if let Some(arr) = raw.get("args").and_then(|v| v.as_array()) {
         let mut prev_secret_flag: Option<String> = None;
+        let mut secret_arg_idx = 0usize;
         for item in arr {
             let s = item.as_str().unwrap_or_default();
             if let Some(flag_name) = prev_secret_flag.take() {
@@ -261,7 +262,12 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
                 continue;
             }
             if !is_env_placeholder(s) && (secret_val_re().is_match(s) || redact_secrets(s) != s) {
-                let var = format!("{}_SECRET", to_env_ident(name));
+                secret_arg_idx += 1;
+                let var = if secret_arg_idx == 1 {
+                    format!("{}_SECRET", to_env_ident(name))
+                } else {
+                    format!("{}_SECRET_{}", to_env_ident(name), secret_arg_idx)
+                };
                 args.push(format!("${{{var}}}"));
                 required_env.insert(var);
                 redacted += 1;

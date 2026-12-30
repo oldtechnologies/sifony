@@ -267,8 +267,13 @@ pub fn create_backup(
             let Ok(meta) = fs::symlink_metadata(&p) else {
                 continue;
             };
-            if !meta.file_type().is_file() || meta.len() > MAX_BACKUP_ENTRY_BYTES {
+            if !meta.file_type().is_file() {
                 continue;
+            }
+            if meta.len() > MAX_BACKUP_ENTRY_BYTES {
+                return Err(format!(
+                    "core file {fname} exceeds backup limit ({MAX_BACKUP_ENTRY_BYTES} bytes)"
+                ));
             }
             let raw = fs::read_to_string(&p).map_err(|e| e.to_string())?;
             let safe = if *fname == ".sifonyignore" {
