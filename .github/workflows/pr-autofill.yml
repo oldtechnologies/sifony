@@ -34,6 +34,12 @@ jobs:
           PR_NUMBER: ${{ github.event.inputs.pr_number || github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          META="$(gh pr view "$PR_NUMBER" --json baseRefName,headRefName,headRepository,headRepositoryOwner --jq '[.baseRefName, .headRefName, (.headRepositoryOwner.login + "/" + .headRepository.name)] | @tsv')"
+          IFS=$'\t' read -r BASE_REF HEAD_REF HEAD_REPO <<< "$META"
+          if [ "$BASE_REF" != "master" ] || [ "$HEAD_REF" != "beta" ] || [ "$HEAD_REPO" != "${{ github.repository }}" ]; then
+            echo "Refusing to autofill PR #$PR_NUMBER (base=$BASE_REF, head=$HEAD_REF, repo=$HEAD_REPO)."
+            exit 1
+          fi
           COMMITS="$(git log --no-merges --format='- %s' origin/master..origin/beta || true)"
           if [ -z "$COMMITS" ]; then
             COMMITS="$(git log --format='- %s' origin/master..origin/beta || true)"

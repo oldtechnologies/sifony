@@ -35,7 +35,7 @@ pub const AGENT_SPECS: &[AgentSpec] = &[
         detect_dirs: &[".gemini/antigravity", ".antigravity-ide"],
         mcp_config_path: Some(".gemini/config/mcp_config.json"),
         mcp_root_key: "mcpServers",
-        skills_dir: Some(".gemini/antigravity/skills"),
+        skills_dir: Some(".gemini/config/skills"),
         rules_file: Some(".gemini/GEMINI.md"),
         prompts_dir: None,
         native_plugins_dir: Some(".antigravity-ide/extensions"),

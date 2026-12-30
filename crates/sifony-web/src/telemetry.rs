@@ -166,20 +166,23 @@ fn normalize_semver(raw: &str) -> String {
     if s.is_empty() || s.len() > 24 {
         return "unknown".to_string();
     }
-    let core = s.split('-').next().unwrap_or(s);
-    let mut parts = core.split('.');
+    // Reject arbitrary prerelease/suffix strings on unauthenticated /api/event to bound D1 cardinality.
+    let mut parts = s.split('.');
     let ok = matches!(
         (parts.next(), parts.next(), parts.next(), parts.next()),
         (Some(a), Some(b), Some(c), None)
             if !a.is_empty()
                 && !b.is_empty()
                 && !c.is_empty()
+                && a.len() <= 3
+                && b.len() <= 3
+                && c.len() <= 3
                 && a.chars().all(|ch| ch.is_ascii_digit())
                 && b.chars().all(|ch| ch.is_ascii_digit())
                 && c.chars().all(|ch| ch.is_ascii_digit())
     );
     if ok {
-        sanitize_token(s, 24, "unknown")
+        sanitize_token(s, 11, "unknown")
     } else {
         "unknown".to_string()
     }

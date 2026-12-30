@@ -307,6 +307,19 @@ mod edge {
     }
 
     async fn handle_signup(mut req: Request, env: &Env) -> Result<Response> {
+        if !is_same_origin(&req) {
+            return json_response(403, &json!({ "ok": false, "error": "forbidden_origin" }));
+        }
+        let ct = req
+            .headers()
+            .get("content-type")
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if !ct.starts_with("application/json") {
+            return json_response(415, &json!({ "ok": false, "error": "unsupported_media_type" }));
+        }
         let text = req.text().await?;
         if text.len() > MAX_EVENT_BODY_BYTES {
             return json_response(413, &json!({ "ok": false, "error": "payload_too_large" }));
@@ -383,6 +396,19 @@ mod edge {
     }
 
     async fn handle_login(mut req: Request, env: &Env) -> Result<Response> {
+        if !is_same_origin(&req) {
+            return json_response(403, &json!({ "ok": false, "error": "forbidden_origin" }));
+        }
+        let ct = req
+            .headers()
+            .get("content-type")
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if !ct.starts_with("application/json") {
+            return json_response(415, &json!({ "ok": false, "error": "unsupported_media_type" }));
+        }
         let text = req.text().await?;
         if text.len() > MAX_EVENT_BODY_BYTES {
             return json_response(413, &json!({ "ok": false, "error": "payload_too_large" }));
@@ -939,16 +965,15 @@ mod edge {
         let candidate_hash = hash_otp(&user.id, code);
         if !constant_time_eq(&candidate_hash, &otp.code_hash) {
             let next_attempts = attempts + 1;
+            let _ = db
+                .prepare("UPDATE email_otps SET attempts = attempts + 1 WHERE user_id = ?1 AND attempts < ?2")
+                .bind(&[user.id.clone().into(), (OTP_MAX_ATTEMPTS as f64).into()])?
+                .run()
+                .await;
             if next_attempts >= OTP_MAX_ATTEMPTS {
                 let _ = db
-                    .prepare("DELETE FROM email_otps WHERE user_id = ?1")
-                    .bind(&[user.id.into()])?
-                    .run()
-                    .await;
-            } else {
-                let _ = db
-                    .prepare("UPDATE email_otps SET attempts = ?1 WHERE user_id = ?2")
-                    .bind(&[(next_attempts as f64).into(), user.id.into()])?
+                    .prepare("DELETE FROM email_otps WHERE user_id = ?1 AND attempts >= ?2")
+                    .bind(&[user.id.into(), (OTP_MAX_ATTEMPTS as f64).into()])?
                     .run()
                     .await;
             }
@@ -1086,23 +1111,50 @@ mod edge {
         }
 
         // 3) Existing account matched by verified email — link provider.
+        // If local account was never email-verified, neutralize any attacker-set password/sessions
+        // before handing ownership to the verified OAuth identity.
         let norm_email = email.trim().to_ascii_lowercase();
         if let Some(row) = db
-            .prepare("SELECT id FROM users WHERE email = ?1")
+            .prepare("SELECT id, email_verified FROM users WHERE email = ?1")
             .bind(&[norm_email.clone().into()])?
             .first::<Value>(None)
             .await?
         {
             if let Some(id) = row.get("id").and_then(|v| v.as_str()) {
-                let sql = if provider == "google" {
-                    "UPDATE users SET google_sub = ?1, google_email = ?2 WHERE id = ?3"
+                let verified = row
+                    .get("email_verified")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0)
+                    == 1;
+                if !verified {
+                    let random_pw = random_hex(24).map_err(|e| Error::RustError(e.to_string()))?;
+                    let mut salt = [0u8; 16];
+                    getrandom::getrandom(&mut salt).map_err(|e| Error::RustError(e.to_string()))?;
+                    let pw_hash = hash_password_with_salt(&random_pw, &salt);
+                    let sql = if provider == "google" {
+                        "UPDATE users SET google_sub = ?1, google_email = ?2, password_hash = ?3, has_password = 0, email_verified = 1 WHERE id = ?4"
+                    } else {
+                        "UPDATE users SET github_id = ?1, github_login = ?2, password_hash = ?3, has_password = 0, email_verified = 1 WHERE id = ?4"
+                    };
+                    db.prepare(sql)
+                        .bind(&[ext_id.into(), ext_label.into(), pw_hash.into(), id.into()])?
+                        .run()
+                        .await?;
+                    db.prepare("DELETE FROM sessions WHERE user_id = ?1")
+                        .bind(&[id.into()])?
+                        .run()
+                        .await?;
                 } else {
-                    "UPDATE users SET github_id = ?1, github_login = ?2 WHERE id = ?3"
-                };
-                db.prepare(sql)
-                    .bind(&[ext_id.into(), ext_label.into(), id.into()])?
-                    .run()
-                    .await?;
+                    let sql = if provider == "google" {
+                        "UPDATE users SET google_sub = ?1, google_email = ?2 WHERE id = ?3"
+                    } else {
+                        "UPDATE users SET github_id = ?1, github_login = ?2 WHERE id = ?3"
+                    };
+                    db.prepare(sql)
+                        .bind(&[ext_id.into(), ext_label.into(), id.into()])?
+                        .run()
+                        .await?;
+                }
                 return Ok(Ok(id.to_string()));
             }
         }

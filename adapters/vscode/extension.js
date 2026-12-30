@@ -265,11 +265,23 @@ function recordSaveEvent(doc) {
     }
 
     if ((cfg.sink === 'obsidian' || cfg.sink === 'both') && cfg.obsidianVault) {
+      if (!fs.existsSync(cfg.obsidianVault)) {
+        fs.mkdirSync(cfg.obsidianVault, { recursive: true });
+      }
       const vaultRoot = fs.realpathSync(cfg.obsidianVault);
+      const vaultPrefix = vaultRoot.endsWith(path.sep) ? vaultRoot : vaultRoot + path.sep;
       const targetDir = path.join(vaultRoot, cfg.obsidianFolder);
+      // Reject pre-existing symlink targetDir before mkdirSync creates dirs outside vault.
+      try {
+        const st = fs.lstatSync(targetDir);
+        if (st.isSymbolicLink()) {
+          const linkTarget = fs.realpathSync(targetDir);
+          if (linkTarget !== vaultRoot && !linkTarget.startsWith(vaultPrefix)) return;
+        }
+      } catch (_) {}
       fs.mkdirSync(targetDir, { recursive: true });
       const resolvedDir = fs.realpathSync(targetDir);
-      if (resolvedDir === vaultRoot || resolvedDir.startsWith(vaultRoot + path.sep)) {
+      if (resolvedDir === vaultRoot || resolvedDir.startsWith(vaultPrefix)) {
         const mdPath = path.join(resolvedDir, `${dateStr}.md`);
         const header = `# Sifony Work Memory — ${dateStr}\n\n`;
         const bullet = `- ${timeStr} [vscode/${project}] **save_file**: \`${target}\``;
