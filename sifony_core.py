@@ -1,4 +1,4 @@
-"""sifony_core — One Memory for All Your AI Agents.
+"""sifony_core — Manages context for your agents - free, local, zero tokens.
 
 Provides zero-token, fail-open cross-host activity capture into compact
 append-only ``.jsonl`` logs and optional Obsidian Markdown notes, plus bounded

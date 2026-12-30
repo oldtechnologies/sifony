@@ -150,7 +150,7 @@ parse_csv_to_buffer() {
   if [[ -n "$raw" ]]; then
     local -a parts=()
     IFS=',' read -ra parts <<< "$raw"
-    for item in "${parts[@]}"; do
+    for item in "${parts[@]+"${parts[@]}"}"; do
       item="$(trim_ws "$item")"
       [[ -n "$item" ]] && _CSV_PARSED+=("$item")
     done
@@ -428,6 +428,7 @@ upsert_antigravity_extension() {
 
   python3 - "$ext_json" "$ext_uuid" "$publisher_uuid" "$ext_install_dir" "$ext_dir_name" "$VERSION" "$now_ts" <<'PYEOF'
 import json
+import shlex
 import sys
 
 ext_json, ext_uuid, publisher_uuid, ext_install_dir, ext_dir_name, version, now_ts = sys.argv[1:8]
@@ -501,7 +502,7 @@ install_vscode() {
 
   # Write README.md for VSCode extension
   cat > "$target/README.md" <<'READMEEOF'
-# Sifony — One Memory for All Your AI Agents
+# Sifony - Manages context for your agents - free, local, zero tokens
 
 Zero-token, fail-open workspace activity collector for VSCode, Antigravity IDE, Cursor, Windsurf, Hermes Agent, Claude Code, Codex CLI, and OpenClaw.
 
@@ -543,7 +544,7 @@ READMEEOF
 {
   "name": "sifony",
   "displayName": "Sifony",
-  "description": "One Memory for All Your AI Agents — zero-token cross-host work collector.",
+  "description": "Manages context for your agents - free, local, zero tokens.",
   "version": "$VERSION",
   "publisher": "oldtechnologies",
   $icon_line
@@ -708,6 +709,7 @@ install_antigravity() {
     local legacy_hooks_json="$HOME/.gemini/antigravity/hooks.json"
     python3 - "$hooks_json" "$legacy_hooks_json" "$INSTALL_DIR/adapters/antigravity/adapter.py" <<'PYEOF'
 import json
+import shlex
 import sys
 from pathlib import Path
 
@@ -731,7 +733,7 @@ data["sifony"] = {
             "hooks": [
                 {
                     "type": "command",
-                    "command": f"python3 {adapter_path}",
+                    "command": f"python3 {shlex.quote(adapter_path)}",
                     "timeout": 5,
                 }
             ],

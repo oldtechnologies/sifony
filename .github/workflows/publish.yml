@@ -102,7 +102,7 @@ jobs:
           from pathlib import Path
           content = f"""
           class Sifony < Formula
-            desc "One memory for all your AI agents — local CLI and MCP server"
+            desc "Manages context for your agents - free, local, zero tokens"
             homepage "https://github.com/oldtechnologies/sifony"
             version "{os.environ['VER']}"
             license "MIT"

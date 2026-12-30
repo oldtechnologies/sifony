@@ -35,6 +35,25 @@ fn has_flag(args: &[String], flag: &str) -> bool {
     args.iter().any(|a| a == flag)
 }
 
+fn positional_args<'a>(args: &'a [String], value_flags: &[&str]) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if value_flags.contains(&a) {
+            i += 2;
+            continue;
+        }
+        if a.starts_with('-') {
+            i += 1;
+            continue;
+        }
+        out.push(a);
+        i += 1;
+    }
+    out
+}
+
 fn parse_bool(raw: &str) -> Result<bool, String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "on" => Ok(true),
@@ -466,7 +485,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "search" => {
-            let Some(query) = args.iter().find(|a| !a.starts_with('-')).cloned() else {
+            let pos = positional_args(
+                args,
+                &["--last", "--days", "--project", "--host", "--vault"],
+            );
+            let Some(query) = pos.first().copied() else {
                 eprintln!("[sifony] ERROR: search query required");
                 return ExitCode::FAILURE;
             };
@@ -480,7 +503,7 @@ fn main() -> ExitCode {
                 limit,
                 flag_value(args, "--project").as_deref(),
                 flag_value(args, "--host").as_deref(),
-                Some(&query),
+                Some(query),
                 flag_value(args, "--vault").as_deref(),
                 None,
                 days,
@@ -525,7 +548,8 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 };
             }
-            let text = args.iter().find(|a| !a.starts_with('-')).cloned();
+            let pos = positional_args(args, &["--rm", "--last", "--project", "--vault", "--tags"]);
+            let text = pos.first().map(|s| (*s).to_string());
             if has_flag(args, "--list") || text.is_none() {
                 let limit = flag_value(args, "--last")
                     .and_then(|s| s.parse().ok())
@@ -591,7 +615,7 @@ fn main() -> ExitCode {
                 );
                 return ExitCode::SUCCESS;
             }
-            let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
+            let pos = positional_args(args, &["--project"]);
             if pos.len() >= 2 {
                 match set_profile(
                     pos[0],
@@ -655,11 +679,16 @@ fn main() -> ExitCode {
                         eprintln!("[sifony] ERROR: vault name required");
                         return ExitCode::FAILURE;
                     };
-                    if let Ok(n) = normalize_vault(Some(vname)) {
-                        policy.remove(&n);
-                        let _ = save_vault_policy(&policy, None);
-                        println!("[sifony] reset vault policy for '{n}'.");
+                    let Ok(n) = normalize_vault(Some(vname)) else {
+                        eprintln!("[sifony] ERROR: invalid vault name '{vname}'");
+                        return ExitCode::FAILURE;
+                    };
+                    policy.remove(&n);
+                    if let Err(e) = save_vault_policy(&policy, None) {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
                     }
+                    println!("[sifony] reset vault policy for '{n}'.");
                     ExitCode::SUCCESS
                 }
                 "allow" | "deny" => {
@@ -671,18 +700,26 @@ fn main() -> ExitCode {
                         eprintln!("[sifony] ERROR: --host required");
                         return ExitCode::FAILURE;
                     };
-                    let mode = flag_value(args, "--mode").unwrap_or_else(|| "both".to_string());
+                    let raw_mode = flag_value(args, "--mode").unwrap_or_else(|| "both".to_string());
+                    let mode = raw_mode.trim().to_ascii_lowercase();
+                    let modes: Vec<&str> = match mode.as_str() {
+                        "read" => vec!["read"],
+                        "write" => vec!["write"],
+                        "both" => vec!["read", "write"],
+                        _ => {
+                            eprintln!(
+                                "[sifony] ERROR: invalid --mode '{raw_mode}' (use read, write, or both)"
+                            );
+                            return ExitCode::FAILURE;
+                        }
+                    };
                     let Ok(n) = normalize_vault(Some(vname)) else {
                         eprintln!("[sifony] ERROR: invalid vault name '{vname}'");
                         return ExitCode::FAILURE;
                     };
                     let rule = policy.entry(n.clone()).or_default();
                     let h = host.trim().to_ascii_lowercase();
-                    for m in if mode == "both" {
-                        vec!["read", "write"]
-                    } else {
-                        vec![mode.as_str()]
-                    } {
+                    for m in modes {
                         let list = if m == "read" {
                             &mut rule.read
                         } else {
@@ -752,13 +789,14 @@ fn main() -> ExitCode {
             }
         }
         "import" => {
-            let Some(src) = args.iter().find(|a| !a.starts_with('-')).cloned() else {
+            let pos = positional_args(args, &["--vault"]);
+            let Some(src) = pos.first().copied() else {
                 eprintln!("[sifony] ERROR: import path required");
                 return ExitCode::FAILURE;
             };
             let dedup = !has_flag(args, "--no-dedup");
             match import_events(
-                Path::new(&src),
+                Path::new(src),
                 flag_value(args, "--vault").as_deref(),
                 dedup,
                 None,
@@ -878,13 +916,19 @@ fn main() -> ExitCode {
             let p = ignore_path(None);
             if has_flag(args, "--init") && !p.is_file() {
                 if let Some(parent) = p.parent() {
-                    let _ = fs::create_dir_all(parent);
+                    if let Err(e) = fs::create_dir_all(parent) {
+                        eprintln!("[sifony] ERROR: {e}");
+                        return ExitCode::FAILURE;
+                    }
                 }
                 let content = format!(
                     "# Sifony ignore patterns (one glob per line)\n{}\n",
                     DEFAULT_IGNORE_PATTERNS.join("\n")
                 );
-                let _ = fs::write(&p, content);
+                if let Err(e) = fs::write(&p, content) {
+                    eprintln!("[sifony] ERROR: {e}");
+                    return ExitCode::FAILURE;
+                }
                 println!("[sifony] initialized {}", p.display());
             } else {
                 for pat in sifony_core::load_ignore_patterns(None) {

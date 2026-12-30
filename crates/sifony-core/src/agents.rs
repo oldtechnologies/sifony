@@ -271,8 +271,12 @@ pub(crate) fn command_in_path(cmd: &str) -> bool {
         }
         #[cfg(windows)]
         {
-            if dir.join(format!("{cmd}.exe")).is_file() {
-                return true;
+            let pathext = env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+            for ext in pathext.split(';') {
+                let ext = ext.trim();
+                if !ext.is_empty() && dir.join(format!("{cmd}{ext}")).is_file() {
+                    return true;
+                }
             }
         }
     }
