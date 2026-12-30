@@ -84,9 +84,9 @@ cargo install sifony-cli
 
 ## How It Works (3 Steps)
 
-1. **You work with any AI agent.** Sifony quietly notes what files changed, what ran, and what failed.
-2. **Passwords and secrets are scrubbed.** API keys, tokens, and files listed in `.sifonyignore` (like `.env` and `*.pem`) are never saved.
-3. **Your next agent remembers.** Switch tools and ask what happened - it reads your local `~/.sifony/` memory with zero extra setup.
+1. **You work with any AI agent.** Sifony captures work events, failures, and decisions locally into `~/.sifony/logs/`.
+2. **Passwords and secrets are scrubbed.** API keys, tokens, and `.sifonyignore` paths (`.env`, `*.pem`) are never saved. Telemetry is strictly opt-in (`telemetry: false`, `SIFONY_NO_TELEMETRY=1`).
+3. **Every agent shares one context.** Switch tools to recall memory, and manage skills, MCP configs, rules, prompts, and portable backups from `~/.sifony/`.
 
 ## Everyday Commands
 
@@ -108,22 +108,24 @@ sifony migrate                         # Pull existing skills & MCP configs into
 sifony sync                            # Push Sifony skills & MCP configs to agents
 sifony backup --out sifony.tar.gz      # Create portable secret-redacted backup
 sifony restore sifony.tar.gz           # Restore backup on another device
+sifony metrics                         # View local usage & health metrics
 sifony help                            # Full command list
 ```
 
-## Unified Agent Hub (`0.2.0`)
+## Unified Agent Hub
 
-Manage memory, skills, MCP plugins, and profile across every AI agent from one local store (`~/.sifony/`):
+Manage memory, profile, skills, MCP configs, rules, and prompts across every AI agent from one local store (`~/.sifony/`):
 
 ```bash
 # 1. Detect installed agents (antigravity, vscode, claude-code, codex, hermes, openclaw)
 sifony agents
+sifony list                      # 3-state view: managed, local, unsupported
 
-# 2. Import existing skills & MCP configs into ~/.sifony/ (secrets auto-stripped to ${VAR})
+# 2. Import existing skills, rules, prompts & MCP configs into ~/.sifony/ (secrets -> ${VAR})
 sifony migrate --dry-run
 sifony migrate
 
-# 3. Push enabled skills & MCP configs out to agents (with pre-sync snapshot + undo)
+# 3. Push enabled items out to agents (with pre-sync snapshot + undo)
 sifony sync --mode copy          # or --mode link
 sifony sync --rollback           # undo last sync cleanly
 

@@ -86,6 +86,37 @@
       </div>
     </section>
 
+    <section id="workflow">
+      <div class="container">
+        <div class="section-head">
+          <h2>Workflow</h2>
+          <p>Four local commands to manage memory, profile, skills, MCP configs, rules, and prompts across your agents. Telemetry is strictly opt-in (<code>telemetry: false</code>).</p>
+        </div>
+        <div class="grid-4">
+          <div class="card">
+            <div class="stat-label">1. Detect</div>
+            <div class="stat-value"><code>agents</code></div>
+            <div class="stat-sub">Find installed agents and run <code>sifony list</code> (managed, local, unsupported).</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">2. Import</div>
+            <div class="stat-value"><code>migrate</code></div>
+            <div class="stat-sub">Pull skills, rules, prompts, and MCP configs into <code>~/.sifony/</code> safely.</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">3. Sync</div>
+            <div class="stat-value"><code>sync</code></div>
+            <div class="stat-sub">Copy or symlink across agents with pre-sync snapshots and <code>--rollback</code>.</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">4. Portable</div>
+            <div class="stat-value"><code>backup</code></div>
+            <div class="stat-sub">Secret-redacted <code>0600</code> archive to restore on any device. Check health with <code>metrics</code>.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="benchmarks">
       <div class="container">
         <div class="section-head">
