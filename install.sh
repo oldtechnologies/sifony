@@ -502,7 +502,7 @@ install_vscode() {
 
   # Write README.md for VSCode extension
   cat > "$target/README.md" <<'READMEEOF'
-# Sifony — One Memory for All Your AI Agents
+# Sifony - Manages context for your agents - free, local, zero tokens
 
 Zero-token, fail-open workspace activity collector for VSCode, Antigravity IDE, Cursor, Windsurf, Hermes Agent, Claude Code, Codex CLI, and OpenClaw.
 
@@ -544,7 +544,7 @@ READMEEOF
 {
   "name": "sifony",
   "displayName": "Sifony",
-  "description": "One Memory for All Your AI Agents — zero-token cross-host work collector.",
+  "description": "Manages context for your agents - free, local, zero tokens.",
   "version": "$VERSION",
   "publisher": "oldtechnologies",
   $icon_line

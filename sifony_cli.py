@@ -1,4 +1,4 @@
-"""sifony_cli — CLI for Sifony (One Memory for All Your AI Agents).
+"""sifony_cli — CLI for Sifony (Manages context for your agents - free, local, zero tokens).
 
 Provides ``version``, ``status``, ``doctor``, ``config``, ``recall``,
 ``digest``, and ``record`` subcommands with zero external API calls.
@@ -357,7 +357,7 @@ def build_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="sifony",
-        description="Sifony — One Memory for All Your AI Agents",
+        description="Sifony - Manages context for your agents - free, local, zero tokens",
     )
     subparsers = parser.add_subparsers(dest="command")
 
