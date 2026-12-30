@@ -265,7 +265,9 @@ function recordSaveEvent(doc) {
     }
 
     if ((cfg.sink === 'obsidian' || cfg.sink === 'both') && cfg.obsidianVault) {
-      fs.mkdirSync(cfg.obsidianVault, { recursive: true });
+      if (!fs.existsSync(cfg.obsidianVault)) {
+        fs.mkdirSync(cfg.obsidianVault, { recursive: true });
+      }
       const vaultRoot = fs.realpathSync(cfg.obsidianVault);
       const vaultPrefix = vaultRoot.endsWith(path.sep) ? vaultRoot : vaultRoot + path.sep;
       const targetDir = path.join(vaultRoot, cfg.obsidianFolder);
