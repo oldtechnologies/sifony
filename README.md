@@ -23,7 +23,10 @@
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="880">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.gif">
+    <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="880">
+  </picture>
 </p>
 
 ---
