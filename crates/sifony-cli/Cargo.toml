@@ -1,6 +1,6 @@
 [package]
 name = "sifony-cli"
-description = "Memory from agents, for agents - free, local & zero tokens"
+description = "Manages context for your agents - free, local, zero tokens"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true

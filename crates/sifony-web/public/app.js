@@ -15,6 +15,36 @@
 
   let currentTheme = 'system';
 
+  const pendingMediaListeners = new WeakMap();
+
+  function syncThemeMedia(chosen) {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const effective = chosen === 'system' ? (prefersDark ? 'dark' : 'light') : chosen;
+    document.querySelectorAll('video[data-theme-video]').forEach((video) => {
+      const targetPoster = effective === 'light' ? video.dataset.posterLight : video.dataset.posterDark;
+      if (targetPoster && video.getAttribute('poster') !== targetPoster) {
+        video.setAttribute('poster', targetPoster);
+      }
+      const target = effective === 'light' ? video.dataset.srcLight : video.dataset.srcDark;
+      if (!target || video.getAttribute('src') === target) return;
+      const prevHandler = pendingMediaListeners.get(video);
+      if (prevHandler) {
+        video.removeEventListener('loadedmetadata', prevHandler);
+      }
+      const resumeAt = video.currentTime || 0;
+      const wasPlaying = !video.paused;
+      const onLoaded = () => {
+        pendingMediaListeners.delete(video);
+        if (resumeAt > 0 && resumeAt < (video.duration || 0)) video.currentTime = resumeAt;
+        if (wasPlaying) video.play().catch(() => {});
+      };
+      pendingMediaListeners.set(video, onLoaded);
+      video.addEventListener('loadedmetadata', onLoaded, { once: true });
+      video.setAttribute('src', target);
+      video.load();
+    });
+  }
+
   function applyTheme(theme) {
     const chosen = VALID_THEMES.includes(theme) ? theme : 'system';
     currentTheme = chosen;
@@ -36,6 +66,7 @@
       toggle.setAttribute('title', label);
       toggle.innerHTML = THEME_ICONS[chosen];
     }
+    syncThemeMedia(chosen);
   }
 
   function initTheme() {
@@ -46,6 +77,14 @@
       saved = 'system';
     }
     applyTheme(saved);
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) {
+        mq.addEventListener('change', () => {
+          if (currentTheme === 'system') syncThemeMedia('system');
+        });
+      }
+    }
     const toggle = document.getElementById('theme-toggle');
     if (toggle) {
       toggle.addEventListener('click', () => {

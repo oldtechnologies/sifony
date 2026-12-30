@@ -10,6 +10,10 @@ else
   CHANNEL="stable"
   REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/oldtechnologies/sifony/master}"
 fi
+case "$REPO_RAW" in
+  https://*) ;;
+  *) echo "[sifony] ERROR: REPO_RAW must use https:// scheme" >&2; exit 1 ;;
+esac
 INSTALL_DIR="$HOME/.sifony"
 LOG="$INSTALL_DIR/install.log"
 VERSION="${SIFONY_VERSION:-0.2.1}" # x-release-please-version
@@ -150,7 +154,7 @@ parse_csv_to_buffer() {
   if [[ -n "$raw" ]]; then
     local -a parts=()
     IFS=',' read -ra parts <<< "$raw"
-    for item in "${parts[@]}"; do
+    for item in "${parts[@]+"${parts[@]}"}"; do
       item="$(trim_ws "$item")"
       [[ -n "$item" ]] && _CSV_PARSED+=("$item")
     done
@@ -268,15 +272,21 @@ provide_file() {
     cp "$SCRIPT_DIR/$src_name" "$dest" 2>>"$LOG" && return 0
   fi
 
-  # Fall back to GitHub download
-  if have_cmd curl; then
-    if curl --connect-timeout 5 --max-time 30 -fsSL "$REPO_RAW/$src_name" -o "$dest" 2>>"$LOG"; then
-      return 0
+  # Fall back to GitHub download (atomic temp file in destination dir)
+  local dest_dir tmp_dest
+  dest_dir="$(dirname "$dest")"
+  tmp_dest="$(mktemp "${dest_dir}/.sifony_dl.XXXXXX" 2>>"$LOG")" || tmp_dest=""
+  if [[ -n "$tmp_dest" ]]; then
+    if have_cmd curl; then
+      if curl --connect-timeout 5 --max-time 30 -fsSL "$REPO_RAW/$src_name" -o "$tmp_dest" 2>>"$LOG"; then
+        mv -f "$tmp_dest" "$dest" && return 0
+      fi
+    elif have_cmd wget; then
+      if wget --timeout=5 -q "$REPO_RAW/$src_name" -O "$tmp_dest" 2>>"$LOG"; then
+        mv -f "$tmp_dest" "$dest" && return 0
+      fi
     fi
-  elif have_cmd wget; then
-    if wget --timeout=5 -q "$REPO_RAW/$src_name" -O "$dest" 2>>"$LOG"; then
-      return 0
-    fi
+    rm -f -- "$tmp_dest"
   fi
 
   err "could not fetch $src_name — no curl/wget, network unreachable, or file missing on GitHub"
@@ -356,7 +366,7 @@ install_python_adapter() {
   local hook_hint="$4"
 
   heading "Installing $display_name adapter"
-  rm -rf "$target"
+  rm -rf -- "$target"
   mkdir -p "$target"
 
   if ! provide_file "sifony_core.py" "$target/sifony_core.py"; then
@@ -428,6 +438,7 @@ upsert_antigravity_extension() {
 
   python3 - "$ext_json" "$ext_uuid" "$publisher_uuid" "$ext_install_dir" "$ext_dir_name" "$VERSION" "$now_ts" <<'PYEOF'
 import json
+import shlex
 import sys
 
 ext_json, ext_uuid, publisher_uuid, ext_install_dir, ext_dir_name, version, now_ts = sys.argv[1:8]
@@ -501,7 +512,7 @@ install_vscode() {
 
   # Write README.md for VSCode extension
   cat > "$target/README.md" <<'READMEEOF'
-# Sifony — One Memory for All Your AI Agents
+# Sifony - Manages context for your agents - free, local, zero tokens
 
 Zero-token, fail-open workspace activity collector for VSCode, Antigravity IDE, Cursor, Windsurf, Hermes Agent, Claude Code, Codex CLI, and OpenClaw.
 
@@ -543,7 +554,7 @@ READMEEOF
 {
   "name": "sifony",
   "displayName": "Sifony",
-  "description": "One Memory for All Your AI Agents — zero-token cross-host work collector.",
+  "description": "Manages context for your agents - free, local, zero tokens.",
   "version": "$VERSION",
   "publisher": "oldtechnologies",
   $icon_line
@@ -708,6 +719,7 @@ install_antigravity() {
     local legacy_hooks_json="$HOME/.gemini/antigravity/hooks.json"
     python3 - "$hooks_json" "$legacy_hooks_json" "$INSTALL_DIR/adapters/antigravity/adapter.py" <<'PYEOF'
 import json
+import shlex
 import sys
 from pathlib import Path
 
@@ -731,7 +743,7 @@ data["sifony"] = {
             "hooks": [
                 {
                     "type": "command",
-                    "command": f"python3 {adapter_path}",
+                    "command": f"python3 {shlex.quote(adapter_path)}",
                     "timeout": 5,
                 }
             ],
@@ -797,7 +809,7 @@ print_logo() {
 show_menu() {
   # Build menu from detected hosts only (plus ALL and QUIT)
   local items=("ALL")
-  for h in "${DETECTED[@]}"; do
+  for h in "${DETECTED[@]+"${DETECTED[@]}"}"; do
     items+=("$(host_label "$h")")
   done
   items+=("QUIT")
@@ -994,6 +1006,7 @@ main() {
   OS="$(os_detect)"
   log "OS: $OS"
   mkdir -p "$INSTALL_DIR"
+  chmod 700 "$INSTALL_DIR" 2>/dev/null || true
 
   if [[ ${#SKIP_ARRAY[@]} -gt 0 ]]; then
     log "Skipping hosts: ${SKIP_ARRAY[*]:-}"
@@ -1040,19 +1053,23 @@ CLIEOF
   # Initialize default config.json if absent (never overwrite user settings)
   if [[ ! -f "$INSTALL_DIR/config.json" ]]; then
     mkdir -p "$INSTALL_DIR/logs"
-    cat > "$INSTALL_DIR/config.json" <<CFGEOF
-{
-  "schema_v": 1,
-  "sink": "jsonl",
-  "log_dir": "$INSTALL_DIR/logs",
-  "obsidian_vault": "",
-  "obsidian_folder": "Sifony",
-  "ignore_reads": true,
-  "max_target_len": 160,
-  "channel": "$CHANNEL",
-  "auto_update": false
+    chmod 700 "$INSTALL_DIR/logs" 2>/dev/null || true
+    python3 - "$INSTALL_DIR/config.json" "$INSTALL_DIR/logs" "$CHANNEL" <<'PYCFG'
+import json, pathlib, sys
+cfg = {
+    "schema_v": 1,
+    "sink": "jsonl",
+    "log_dir": sys.argv[2],
+    "obsidian_vault": "",
+    "obsidian_folder": "Sifony",
+    "ignore_reads": True,
+    "max_target_len": 160,
+    "channel": sys.argv[3],
+    "auto_update": False,
 }
-CFGEOF
+pathlib.Path(sys.argv[1]).write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+PYCFG
+    chmod 600 "$INSTALL_DIR/config.json" 2>/dev/null || true
   fi
 
   # Initialize default .sifonyignore if absent (never overwrite user rules)

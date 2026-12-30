@@ -6,7 +6,7 @@
 </p>
 
 <h1 align="center">Sifony</h1>
-<p align="center"><strong>Memory from agents, for agents - free, local &amp; zero tokens.</strong></p>
+<p align="center"><strong>Manages context for your agents - free, local, zero tokens.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oldtechnologies/sifony/releases"><img src="https://img.shields.io/github/v/release/oldtechnologies/sifony?style=flat-square" alt="Release"></a>
@@ -18,12 +18,15 @@
 </p>
 
 <p align="center">
-  Stop repeating yourself when you switch between Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code.<br>
-  Sifony saves what your agents do in plain local files on your computer - no cloud, no Docker, no API keys, no extra tokens.
+  Manage memory, profile, skills, MCP configs, rules &amp; prompts across Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code.<br>
+  Everything stays in plain local files under <code>~/.sifony/</code> — no cloud, no Docker, no API keys, no extra tokens.
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="880">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.gif">
+    <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="880">
+  </picture>
 </p>
 
 ---
@@ -84,9 +87,9 @@ cargo install sifony-cli
 
 ## How It Works (3 Steps)
 
-1. **You work with any AI agent.** Sifony quietly notes what files changed, what ran, and what failed.
-2. **Passwords and secrets are scrubbed.** API keys, tokens, and files listed in `.sifonyignore` (like `.env` and `*.pem`) are never saved.
-3. **Your next agent remembers.** Switch tools and ask what happened - it reads your local `~/.sifony/` memory with zero extra setup.
+1. **You work with any AI agent.** Sifony captures work events, failures, and decisions locally into `~/.sifony/logs/`.
+2. **Passwords and secrets are scrubbed.** API keys, tokens, and `.sifonyignore` paths (`.env`, `*.pem`) are never saved. Telemetry is strictly opt-in (`telemetry: false`, `SIFONY_NO_TELEMETRY=1`).
+3. **Every agent shares one context.** Switch tools to recall memory, and manage skills, MCP configs, rules, prompts, and portable backups from `~/.sifony/`.
 
 ## Everyday Commands
 
@@ -108,22 +111,24 @@ sifony migrate                         # Pull existing skills & MCP configs into
 sifony sync                            # Push Sifony skills & MCP configs to agents
 sifony backup --out sifony.tar.gz      # Create portable secret-redacted backup
 sifony restore sifony.tar.gz           # Restore backup on another device
+sifony metrics                         # View local usage & health metrics
 sifony help                            # Full command list
 ```
 
-## Unified Agent Hub (`0.2.0`)
+## Unified Agent Hub
 
-Manage memory, skills, MCP plugins, and profile across every AI agent from one local store (`~/.sifony/`):
+Manage memory, profile, skills, MCP configs, rules, and prompts across every AI agent from one local store (`~/.sifony/`):
 
 ```bash
 # 1. Detect installed agents (antigravity, vscode, claude-code, codex, hermes, openclaw)
 sifony agents
+sifony list                      # 3-state view: managed, local, unsupported
 
-# 2. Import existing skills & MCP configs into ~/.sifony/ (secrets auto-stripped to ${VAR})
+# 2. Import existing skills, rules, prompts & MCP configs into ~/.sifony/ (secrets -> ${VAR})
 sifony migrate --dry-run
 sifony migrate
 
-# 3. Push enabled skills & MCP configs out to agents (with pre-sync snapshot + undo)
+# 3. Push enabled items out to agents (with pre-sync snapshot + undo)
 sifony sync --mode copy          # or --mode link
 sifony sync --rollback           # undo last sync cleanly
 
@@ -134,7 +139,7 @@ sifony restore sifony.tar.gz --on-conflict skip
 
 *Safe by default: `migrate` never modifies source agent files, conflict backups go under `~/.sifony/snapshots/conflicts/`, and `restore` validates all archive paths against traversal and symlink escapes.*
 
-## Connect via MCP (6 Clean Tools)
+## Connect via MCP (7 Clean Tools)
 
 Run `sifony mcp` as a local stdio MCP server:
 
@@ -153,7 +158,7 @@ Listed on [Glama](https://glama.ai/mcp/servers/oldtechnologies/sifony) - browse 
 
 [![oldtechnologies/sifony MCP server](https://glama.ai/mcp/servers/oldtechnologies/sifony/badges/score.svg)](https://glama.ai/mcp/servers/oldtechnologies/sifony)
 
-It exposes 6 short tools (old `sifony_*` names still work as aliases):
+It exposes 7 short tools (old `sifony_*` names still work as aliases):
 
 | Tool | What it does |
 |---|---|
@@ -163,6 +168,7 @@ It exposes 6 short tools (old `sifony_*` names still work as aliases):
 | `digest` | Return a daily summary |
 | `pin` | Save an important decision or fact |
 | `profile` | Return your short `<1 KB` profile card |
+| `metrics` | Return local usage, success rates & top error types |
 
 ## Supported Agents
 

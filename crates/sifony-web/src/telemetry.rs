@@ -147,11 +147,54 @@ pub fn normalize_event(raw: IncomingEvent) -> Result<NormalizedEvent, Validation
         "unknown".to_string()
     };
 
-    let version = sanitize_token(&raw.version, 24, "unknown");
+const ALLOWED_ERROR_TYPES: &[&str] = &[
+    "invalid_input",
+    "permission_denied",
+    "io_error",
+    "write_error",
+    "not_found",
+    "install_failed",
+    "network_error",
+    "timeout",
+    "parse_error",
+    "unknown",
+    "other",
+];
+
+fn normalize_semver(raw: &str) -> String {
+    let s = raw.trim();
+    if s.is_empty() || s.len() > 24 {
+        return "unknown".to_string();
+    }
+    let core = s.split('-').next().unwrap_or(s);
+    let mut parts = core.split('.');
+    let ok = matches!(
+        (parts.next(), parts.next(), parts.next(), parts.next()),
+        (Some(a), Some(b), Some(c), None)
+            if !a.is_empty()
+                && !b.is_empty()
+                && !c.is_empty()
+                && a.chars().all(|ch| ch.is_ascii_digit())
+                && b.chars().all(|ch| ch.is_ascii_digit())
+                && c.chars().all(|ch| ch.is_ascii_digit())
+    );
+    if ok {
+        sanitize_token(s, 24, "unknown")
+    } else {
+        "unknown".to_string()
+    }
+}
+
+    let version = normalize_semver(&raw.version);
     let error_type = if raw.error_type.trim().is_empty() {
         String::new()
     } else {
-        sanitize_token(&raw.error_type, 40, "unknown")
+        let candidate = sanitize_token(&raw.error_type, 40, "other");
+        if ALLOWED_ERROR_TYPES.contains(&candidate.as_str()) {
+            candidate
+        } else {
+            "other".to_string()
+        }
     };
 
     Ok(NormalizedEvent {

@@ -59,8 +59,8 @@ const VALID_CHANNELS: &[&str] = &["stable", "beta"];
 const PENDING_ACTIONS: &[&str] = &["todo", "pending", "blocker"];
 
 const SAFE_TERMINAL_HEADS: &[&str] = &[
-    "ls", "pwd", "cd", "cat", "less", "head", "tail", "grep", "rg", "ag", "find", "file", "wc",
-    "sort", "uniq", "awk", "sed", "echo", "printf", "which", "whereis", "type", "stat", "du", "df",
+    "ls", "pwd", "cd", "cat", "head", "tail", "grep", "rg", "ag", "file", "wc", "uniq", "echo",
+    "printf", "which", "whereis", "type", "stat", "du", "df",
 ];
 
 const SAFE_TERMINAL_PREFIXES: &[&str] = &[
@@ -591,8 +591,13 @@ pub fn is_ignored_target(target: &str, home: Option<&Path>) -> bool {
         if glob_match(pat, &base) || glob_match(pat, trimmed) {
             return true;
         }
-        // Also match space-separated tokens (e.g. `vim .env`).
-        for tok in trimmed.split_whitespace() {
+        // Also match space-separated tokens (e.g. `vim ".env"`).
+        for raw_tok in trimmed.split_whitespace() {
+            let tok = raw_tok
+                .trim_matches(|c: char| matches!(c, '"' | '\'' | ',' | ';' | ':' | ')' | '('));
+            if tok.is_empty() {
+                continue;
+            }
             let tok_base = Path::new(tok)
                 .file_name()
                 .map(|s| s.to_string_lossy().into_owned())
@@ -1157,7 +1162,8 @@ pub fn record_event(
             return None;
         }
     };
-    if is_ignored_target(&ev.x, home) {
+    let raw_target = extract_target(args, 4096);
+    if is_ignored_target(&raw_target, home) || is_ignored_target(&ev.x, home) {
         let _ = record_metric("record_skip", 1, Some(host), None, None, home);
         return None;
     }
@@ -1256,7 +1262,9 @@ fn recall_events_inner(
         .into_iter()
         .flatten()
         .filter_map(|e| e.ok().map(|x| x.path()))
-        .filter(|p| p.is_file() && p.extension().and_then(|s| s.to_str()) == Some("jsonl"))
+        .filter(|p| {
+            is_regular_non_symlink(p) && p.extension().and_then(|s| s.to_str()) == Some("jsonl")
+        })
         .collect();
     files.sort_by(|a, b| b.file_name().cmp(&a.file_name()));
     files.truncate(target_days);
@@ -1331,6 +1339,12 @@ fn recall_events_inner(
     results
 }
 
+fn is_regular_non_symlink(p: &Path) -> bool {
+    fs::symlink_metadata(p)
+        .map(|m| m.file_type().is_file())
+        .unwrap_or(false)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn recall_events(
     limit: usize,
@@ -1402,12 +1416,26 @@ pub fn build_digest(
     home: Option<&Path>,
     log_dir_override: Option<&Path>,
 ) -> Result<Digest, String> {
+    build_digest_for_host(date_str, home, log_dir_override, None)
+}
+
+pub fn build_digest_for_host(
+    date_str: Option<&str>,
+    home: Option<&Path>,
+    log_dir_override: Option<&Path>,
+    caller_host: Option<&str>,
+) -> Result<Digest, String> {
     let target_date = match date_str {
         Some(d) => validate_date_str(d)?,
         None => today_date_str(),
     };
     let log_dir = resolve_log_dir(home, log_dir_override);
     let log_file = log_dir.join(format!("{target_date}.jsonl"));
+    let policy = if caller_host.is_some() {
+        load_vault_policy(home)
+    } else {
+        VaultPolicy::new()
+    };
 
     let mut by_host: BTreeMap<String, usize> = BTreeMap::new();
     let mut by_project: BTreeMap<String, usize> = BTreeMap::new();
@@ -1429,6 +1457,12 @@ pub fn build_digest(
             let Ok(ev) = serde_json::from_str::<Event>(line) else {
                 continue;
             };
+            if caller_host.is_some() {
+                let ev_vault = ev.v.as_deref().unwrap_or(DEFAULT_VAULT);
+                if !can_access_with_policy(&policy, caller_host, ev_vault, "read") {
+                    continue;
+                }
+            }
             total += 1;
             *by_host.entry(ev.h.clone()).or_insert(0) += 1;
             *by_project.entry(ev.p.clone()).or_insert(0) += 1;
@@ -1620,6 +1654,16 @@ pub fn list_pinned(
     limit: usize,
     home: Option<&Path>,
 ) -> Vec<PinnedEntry> {
+    list_pinned_for_host(project, vault, limit, home, None)
+}
+
+pub fn list_pinned_for_host(
+    project: Option<&str>,
+    vault: Option<&str>,
+    limit: usize,
+    home: Option<&Path>,
+    caller_host: Option<&str>,
+) -> Vec<PinnedEntry> {
     let path = pinned_path(home);
     if !path.is_file() {
         return Vec::new();
@@ -1628,6 +1672,11 @@ pub fn list_pinned(
         .map(|s| s.trim().to_ascii_lowercase())
         .filter(|s| !s.is_empty());
     let vault_f = vault.and_then(|v| normalize_vault(Some(v)).ok());
+    let policy = if caller_host.is_some() {
+        load_vault_policy(home)
+    } else {
+        VaultPolicy::new()
+    };
     let mut out = Vec::new();
     let _ = read_lines_reverse(&path, |line| {
         let Ok(item) = serde_json::from_str::<PinnedEntry>(line) else {
@@ -1638,6 +1687,10 @@ pub fn list_pinned(
             .as_deref()
             .unwrap_or(DEFAULT_VAULT)
             .to_ascii_lowercase();
+        if caller_host.is_some() && !can_access_with_policy(&policy, caller_host, &ev_vault, "read")
+        {
+            return true;
+        }
         if let Some(vf) = &vault_f {
             if &ev_vault != vf {
                 return true;
@@ -1755,8 +1808,16 @@ pub fn list_profile(project: Option<&str>, home: Option<&Path>) -> Vec<ProfileEn
 }
 
 pub fn render_profile_md(project: Option<&str>, home: Option<&Path>) -> String {
+    render_profile_md_for_host(project, home, None)
+}
+
+pub fn render_profile_md_for_host(
+    project: Option<&str>,
+    home: Option<&Path>,
+    caller_host: Option<&str>,
+) -> String {
     let entries = list_profile(project, home);
-    let pins = list_pinned(project, None, 10, home);
+    let pins = list_pinned_for_host(project, None, 10, home, caller_host);
     let mut lines = vec!["# Sifony Profile".to_string(), String::new()];
     if !entries.is_empty() {
         for e in &entries {
@@ -1904,6 +1965,8 @@ fn load_fingerprints_for_dates(log_dir: &Path, dates: &HashSet<String>) -> HashS
     seen
 }
 
+const MAX_IMPORT_BYTES: u64 = 64 * 1024 * 1024; // 64 MiB cap
+
 pub fn import_events(
     src_path: &Path,
     vault_override: Option<&str>,
@@ -1912,6 +1975,17 @@ pub fn import_events(
     log_dir_override: Option<&Path>,
 ) -> Result<ImportSummary, String> {
     let log_dir = resolve_log_dir(home, log_dir_override);
+    let meta = match fs::metadata(src_path) {
+        Ok(m) => m,
+        Err(e) => {
+            let _ = record_metric("import_err", 1, None, Some("io_error"), None, home);
+            return Err(e.to_string());
+        }
+    };
+    if meta.len() > MAX_IMPORT_BYTES {
+        let _ = record_metric("import_err", 1, None, Some("invalid_input"), None, home);
+        return Err("import file exceeds 64 MiB limit".to_string());
+    }
     let raw_bytes = match fs::read(src_path) {
         Ok(b) => b,
         Err(e) => {
@@ -1926,9 +2000,13 @@ pub fn import_events(
         .unwrap_or(false)
         || (raw_bytes.len() >= 2 && raw_bytes[0] == 0x1f && raw_bytes[1] == 0x8b)
     {
-        let mut dec = GzDecoder::new(&raw_bytes[..]);
+        let mut dec = GzDecoder::new(&raw_bytes[..]).take(MAX_IMPORT_BYTES + 1);
         let mut s = String::new();
         dec.read_to_string(&mut s).map_err(|e| e.to_string())?;
+        if s.len() as u64 > MAX_IMPORT_BYTES {
+            let _ = record_metric("import_err", 1, None, Some("invalid_input"), None, home);
+            return Err("decompressed import exceeds 64 MiB limit".to_string());
+        }
         s
     } else {
         String::from_utf8_lossy(&raw_bytes).into_owned()
@@ -2026,7 +2104,9 @@ pub fn delete_events(
         .into_iter()
         .flatten()
         .filter_map(|e| e.ok().map(|x| x.path()))
-        .filter(|p| p.is_file() && p.extension().and_then(|s| s.to_str()) == Some("jsonl"))
+        .filter(|p| {
+            is_regular_non_symlink(p) && p.extension().and_then(|s| s.to_str()) == Some("jsonl")
+        })
         .collect();
     files.sort();
 
@@ -2113,9 +2193,10 @@ pub fn delete_events(
         removed += file_removed;
         if file_removed > 0 && !dry_run {
             if kept.is_empty() {
-                let _ = fs::remove_file(&path);
+                fs::remove_file(&path).map_err(|e| format!("remove log failed: {e}"))?;
             } else {
-                let _ = atomic_write(&path, &format!("{}\n", kept.join("\n")));
+                atomic_write(&path, &format!("{}\n", kept.join("\n")))
+                    .map_err(|e| format!("rewrite log failed: {e}"))?;
             }
         }
     }
@@ -2144,7 +2225,9 @@ pub fn compact_logs(
     let mut by_month: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
     for entry in fs::read_dir(&log_dir).map_err(|e| e.to_string())?.flatten() {
         let path = entry.path();
-        if !path.is_file() || path.extension().and_then(|s| s.to_str()) != Some("jsonl") {
+        if !is_regular_non_symlink(&path)
+            || path.extension().and_then(|s| s.to_str()) != Some("jsonl")
+        {
             continue;
         }
         let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
@@ -2173,12 +2256,15 @@ pub fn compact_logs(
         let mut errors = 0usize;
 
         let arch_path = arch_root.join(format!("{month}.jsonl.gz"));
-        if !dry_run && arch_path.is_file() {
+        if !dry_run && is_regular_non_symlink(&arch_path) {
             let bytes = fs::read(&arch_path).map_err(|e| format!("read archive failed: {e}"))?;
-            let mut dec = GzDecoder::new(&bytes[..]);
+            let mut dec = GzDecoder::new(&bytes[..]).take(MAX_IMPORT_BYTES + 1);
             let mut existing = String::new();
             dec.read_to_string(&mut existing)
                 .map_err(|e| format!("decode archive failed: {e}"))?;
+            if existing.len() as u64 > MAX_IMPORT_BYTES {
+                return Err(format!("existing archive exceeds {MAX_IMPORT_BYTES} bytes"));
+            }
             for l in existing.lines() {
                 let t = l.trim();
                 if !t.is_empty() {
@@ -2236,8 +2322,22 @@ pub fn compact_logs(
                 .map_err(|e| e.to_string())?;
             let gz_bytes = enc.finish().map_err(|e| e.to_string())?;
             let tmp = arch_path.with_file_name(format!(".{month}.{}.tmp", std::process::id()));
-            fs::write(&tmp, gz_bytes).map_err(|e| e.to_string())?;
-            fs::rename(&tmp, &arch_path).map_err(|e| e.to_string())?;
+            {
+                let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = f.set_permissions(fs::Permissions::from_mode(0o600));
+                }
+                if let Err(e) = f.write_all(&gz_bytes) {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(e.to_string());
+                }
+            }
+            if let Err(e) = fs::rename(&tmp, &arch_path) {
+                let _ = fs::remove_file(&tmp);
+                return Err(e.to_string());
+            }
 
             let hosts_s: Vec<String> = by_host.iter().map(|(k, v)| format!("{k}={v}")).collect();
             let projs_s: Vec<String> = by_project.iter().map(|(k, v)| format!("{k}={v}")).collect();
@@ -2248,9 +2348,10 @@ pub fn compact_logs(
                 projs_s.join(", "),
                 arch_path.display()
             );
-            let _ = atomic_write(&dig_root.join(format!("{month}.md")), &md);
+            atomic_write(&dig_root.join(format!("{month}.md")), &md)
+                .map_err(|e| format!("write digest failed: {e}"))?;
             for file in &files {
-                let _ = fs::remove_file(file);
+                fs::remove_file(file).map_err(|e| format!("remove compacted log failed: {e}"))?;
             }
         }
     }
@@ -2492,32 +2593,55 @@ pub fn handle_mcp_request(req: &Value, caller_host: &str, home: Option<&Path>) -
                 ))),
                 "record" | "sifony_record" => {
                     let arg_val = args.and_then(|a| a.get("args"));
-                    let ev = record_event(
-                        get_str("host").unwrap_or(caller_host),
-                        get_str("tool").unwrap_or(""),
-                        arg_val,
-                        get_str("status").unwrap_or("ok"),
-                        get_str("project"),
-                        get_str("vault"),
-                        home,
-                        None,
-                    );
-                    Ok(json!({"recorded": ev.is_some(), "event": ev}))
+                    let req_vault = get_str("vault");
+                    match normalize_vault(req_vault) {
+                        Ok(norm_vault)
+                            if can_access_vault(Some(caller_host), &norm_vault, "write", home) =>
+                        {
+                            let ev = record_event(
+                                caller_host,
+                                get_str("tool").unwrap_or(""),
+                                arg_val,
+                                get_str("status").unwrap_or("ok"),
+                                get_str("project"),
+                                Some(&norm_vault),
+                                home,
+                                None,
+                            );
+                            Ok(json!({"recorded": ev.is_some(), "event": ev}))
+                        }
+                        Ok(_) => Err("Permission denied for vault".to_string()),
+                        Err(e) => Err(e),
+                    }
                 }
                 "digest" | "sifony_digest" => {
-                    build_digest(get_str("date"), home, None).map(|d| json!(d))
+                    build_digest_for_host(get_str("date"), home, None, Some(caller_host))
+                        .map(|d| json!(d))
                 }
-                "pin" | "sifony_pin" => pin_memory(
-                    get_str("text").unwrap_or(""),
+                "pin" | "sifony_pin" => {
+                    let req_vault = get_str("vault");
+                    match normalize_vault(req_vault) {
+                        Ok(norm_vault)
+                            if can_access_vault(Some(caller_host), &norm_vault, "write", home) =>
+                        {
+                            pin_memory(
+                                get_str("text").unwrap_or(""),
+                                get_str("project"),
+                                Some(&norm_vault),
+                                &[],
+                                home,
+                            )
+                            .map(|e| json!(e))
+                        }
+                        Ok(_) => Err("Permission denied for vault".to_string()),
+                        Err(e) => Err(e),
+                    }
+                }
+                "profile" | "sifony_profile" => Ok(json!(render_profile_md_for_host(
                     get_str("project"),
-                    get_str("vault"),
-                    &[],
                     home,
-                )
-                .map(|e| json!(e)),
-                "profile" | "sifony_profile" => {
-                    Ok(json!(render_profile_md(get_str("project"), home)))
-                }
+                    Some(caller_host),
+                ))),
                 "metrics" | "sifony_metrics" => {
                     let days_opt = args
                         .and_then(|a| a.get("last_days").or_else(|| a.get("last")))
@@ -2893,6 +3017,50 @@ mod tests {
         ).unwrap();
         assert!(compact_logs(30, false, Some(&dir), None).is_err());
         assert!(old_log2.is_file());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mcp_digest_and_profile_enforce_vault_read_acl() {
+        let dir = temp_dir("acl_digest_profile");
+        let mut policy = VaultPolicy::new();
+        policy.insert(
+            "private".to_string(),
+            VaultRule {
+                read: vec!["hermes".to_string()],
+                write: vec!["hermes".to_string()],
+            },
+        );
+        save_vault_policy(&policy, Some(&dir)).unwrap();
+        record_event(
+            "hermes",
+            "edit_file",
+            Some(&json!("app.rs")),
+            "ok",
+            Some("core"),
+            Some("private"),
+            Some(&dir),
+            None,
+        );
+        pin_memory(
+            "secret decision",
+            Some("core"),
+            Some("private"),
+            &[],
+            Some(&dir),
+        )
+        .unwrap();
+
+        let d_denied = build_digest_for_host(None, Some(&dir), None, Some("vscode")).unwrap();
+        assert_eq!(d_denied.total_events, 0);
+        let d_allowed = build_digest_for_host(None, Some(&dir), None, Some("hermes")).unwrap();
+        assert_eq!(d_allowed.total_events, 1);
+
+        let p_denied = render_profile_md_for_host(None, Some(&dir), Some("vscode"));
+        assert!(!p_denied.contains("secret decision"));
+        let p_allowed = render_profile_md_for_host(None, Some(&dir), Some("hermes"));
+        assert!(p_allowed.contains("secret decision"));
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -194,19 +194,25 @@ pub fn record_metric(
     ok
 }
 
+const MAX_TELEMETRY_IN_FLIGHT: usize = 4;
+static TELEMETRY_IN_FLIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// Best-effort opt-in telemetry ping (`config.telemetry == true` only).
 /// Sends allowlisted aggregate event name + OS + version — never paths, prompts, or secrets.
 fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
-    if std::env::var_os("SIFONY_TELEMETRY_ENDPOINT").is_none() {
+    let Ok(endpoint) = std::env::var("SIFONY_TELEMETRY_ENDPOINT") else {
+        return;
+    };
+    if !endpoint.starts_with("https://") {
         return;
     }
     let cfg = load_config(home);
     if !cfg.telemetry {
         return;
     }
-    let endpoint = std::env::var("SIFONY_TELEMETRY_ENDPOINT")
-        .unwrap_or_else(|_| "https://sifony.dev/api/event".to_string());
-    if !endpoint.starts_with("https://") {
+    let prev = TELEMETRY_IN_FLIGHT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    if prev >= MAX_TELEMETRY_IN_FLIGHT {
+        TELEMETRY_IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
         return;
     }
     let os_name = match std::env::consts::OS {
@@ -222,7 +228,7 @@ fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
         "event": event,
     })
     .to_string();
-    let _ = std::process::Command::new("curl")
+    match std::process::Command::new("curl")
         .args([
             "-fsS",
             "--max-time",
@@ -236,7 +242,18 @@ fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .spawn();
+        .spawn()
+    {
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+                TELEMETRY_IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            });
+        }
+        Err(_) => {
+            TELEMETRY_IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
 }
 
 /// Reads recent metric records newest-first across daily JSONL files.
@@ -300,11 +317,13 @@ pub fn metrics_summary(
     let (eff_last_days, since_date, until_date) = match (since, until) {
         (None, None) => {
             let days = last_days.unwrap_or(DEFAULT_METRICS_LAST_DAYS as i64);
-            if days <= 0 {
-                return Err(format!("last_days must be positive, got {days}"));
+            if !(1..=36_500).contains(&days) {
+                return Err(format!("last_days must be between 1 and 36500, got {days}"));
             }
             let u = today;
-            let s = u - Duration::days(days - 1);
+            let s = u
+                .checked_sub_signed(Duration::days(days - 1))
+                .ok_or_else(|| "last_days out of range".to_string())?;
             (Some(days as u32), s, u)
         }
         (s_opt, u_opt) => {
@@ -316,10 +335,11 @@ pub fn metrics_summary(
                 Some(raw) => parse_naive_date(raw)?,
                 None => {
                     let days = last_days.unwrap_or(DEFAULT_METRICS_LAST_DAYS as i64);
-                    if days <= 0 {
-                        return Err(format!("last_days must be positive, got {days}"));
+                    if !(1..=36_500).contains(&days) {
+                        return Err(format!("last_days must be between 1 and 36500, got {days}"));
                     }
-                    u - Duration::days(days - 1)
+                    u.checked_sub_signed(Duration::days(days - 1))
+                        .ok_or_else(|| "last_days out of range".to_string())?
                 }
             };
             if s > u {
@@ -368,8 +388,9 @@ pub fn metrics_summary(
                 if rec.c == 0 || rec.m.is_empty() {
                     continue;
                 }
-                total_metrics += rec.c;
-                *counters.entry(rec.m.clone()).or_insert(0) += rec.c;
+                total_metrics = total_metrics.saturating_add(rec.c);
+                let ctr = counters.entry(rec.m.clone()).or_insert(0);
+                *ctr = ctr.saturating_add(rec.c);
 
                 if let Some(ref h) = rec.h {
                     if !h.is_empty() {
