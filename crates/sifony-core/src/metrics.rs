@@ -194,19 +194,25 @@ pub fn record_metric(
     ok
 }
 
+const MAX_TELEMETRY_IN_FLIGHT: usize = 4;
+static TELEMETRY_IN_FLIGHT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// Best-effort opt-in telemetry ping (`config.telemetry == true` only).
 /// Sends allowlisted aggregate event name + OS + version — never paths, prompts, or secrets.
 fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
-    if std::env::var_os("SIFONY_TELEMETRY_ENDPOINT").is_none() {
+    let Ok(endpoint) = std::env::var("SIFONY_TELEMETRY_ENDPOINT") else {
+        return;
+    };
+    if !endpoint.starts_with("https://") {
         return;
     }
     let cfg = load_config(home);
     if !cfg.telemetry {
         return;
     }
-    let endpoint = std::env::var("SIFONY_TELEMETRY_ENDPOINT")
-        .unwrap_or_else(|_| "https://sifony.dev/api/event".to_string());
-    if !endpoint.starts_with("https://") {
+    let prev = TELEMETRY_IN_FLIGHT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    if prev >= MAX_TELEMETRY_IN_FLIGHT {
+        TELEMETRY_IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
         return;
     }
     let os_name = match std::env::consts::OS {
@@ -222,7 +228,7 @@ fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
         "event": event,
     })
     .to_string();
-    if let Ok(mut child) = std::process::Command::new("curl")
+    match std::process::Command::new("curl")
         .args([
             "-fsS",
             "--max-time",
@@ -238,9 +244,15 @@ fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
         .stderr(std::process::Stdio::null())
         .spawn()
     {
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+                TELEMETRY_IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            });
+        }
+        Err(_) => {
+            TELEMETRY_IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 }
 

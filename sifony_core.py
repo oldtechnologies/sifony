@@ -68,8 +68,8 @@ _write_lock: threading.RLock = threading.RLock()
 
 # Read-only shell commands filtered out when ignore_reads is enabled.
 _SAFE_TERMINAL_HEADS: frozenset[str] = frozenset({
-    "ls", "pwd", "cd", "cat", "less", "head", "tail", "grep", "rg", "ag", "find",
-    "file", "wc", "sort", "uniq", "awk", "sed", "echo", "printf", "which",
+    "ls", "pwd", "cd", "cat", "head", "tail", "grep", "rg", "ag",
+    "file", "wc", "uniq", "echo", "printf", "which",
     "whereis", "type", "stat", "du", "df",
 })
 
@@ -104,21 +104,26 @@ _VAULT_NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
 # Patterns for redacting common credentials before persisting command/arg targets.
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
     (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{4,}"), r"\1[REDACTED]"),
     (re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)"), r"\1[REDACTED]\3"),
+    (re.compile(r"(?i)([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)"), r"\1[REDACTED]"),
     (
         re.compile(
             r"\b("
             r"sk-[A-Za-z0-9_\-]{12,}"
-            r"|ghp_[A-Za-z0-9]{20,}"
-            r"|gho_[A-Za-z0-9]{20,}"
+            r"|gh[pousr]_[A-Za-z0-9]{20,}"
             r"|github_pat_[A-Za-z0-9_]{20,}"
             r"|AIza[0-9A-Za-z\-_]{20,}"
-            r"|xox[abpr]-[A-Za-z0-9\-]{10,}"
+            r"|xox[abprs]-[A-Za-z0-9\-]{10,}"
             r"|AKIA[0-9A-Z]{16}"
             r")\b"
         ),
         "[REDACTED]",
+    ),
+    (
+        re.compile(r'(?i)("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"$][^"]*)(")'),
+        r"\1[REDACTED]\3",
     ),
     (
         re.compile(
@@ -240,7 +245,8 @@ def is_ignored_target(target: str, home: Optional[Path] = None) -> bool:
     patterns = load_ignore_patterns(home)
     base = Path(cleaned).name.lower()
     full = cleaned.lower()
-    tokens = [tok.lower() for tok in cleaned.split()]
+    tokens = [tok.strip("\"' ,;:()").lower() for tok in cleaned.split()]
+    tokens = [t for t in tokens if t]
     tok_bases = [Path(tok).name for tok in tokens]
     for pat in patterns:
         p = pat.lower()
@@ -1262,6 +1268,7 @@ def list_pinned(
     vault: Optional[str] = None,
     limit: int = 50,
     home: Optional[Path] = None,
+    caller_host: Optional[str] = None,
 ) -> list[dict[str, Any]]:
     """Return pinned memories ordered newest-first."""
     p_file = pinned_path(home)
@@ -1269,6 +1276,7 @@ def list_pinned(
         return []
     proj_filter = project.strip().lower() if project else None
     vault_filter = normalize_vault(vault) if vault else None
+    acl_cache: dict[str, bool] = {}
     items: list[dict[str, Any]] = []
     for line in _iter_lines_reverse(p_file):
         try:
@@ -1278,6 +1286,11 @@ def list_pinned(
         if not isinstance(ev, dict):
             continue
         ev_vault = str(ev.get("v") or DEFAULT_VAULT).lower()
+        if caller_host:
+            if ev_vault not in acl_cache:
+                acl_cache[ev_vault] = can_access_vault(caller_host, ev_vault, "read", home=home)
+            if not acl_cache[ev_vault]:
+                continue
         if vault_filter and ev_vault != vault_filter:
             continue
         if proj_filter and proj_filter not in str(ev.get("p", "")).lower():
@@ -1455,10 +1468,15 @@ def list_profile(project: Optional[str] = None, *, home: Optional[Path] = None) 
     return [latest[k] for k in sorted(latest)]
 
 
-def render_profile_md(project: Optional[str] = None, *, home: Optional[Path] = None) -> str:
+def render_profile_md(
+    project: Optional[str] = None,
+    *,
+    home: Optional[Path] = None,
+    caller_host: Optional[str] = None,
+) -> str:
     """Render profile.jsonl and top pinned decisions into a compact Markdown context card."""
     entries = list_profile(project=project, home=home)
-    pins = list_pinned(project=project, limit=10, home=home)
+    pins = list_pinned(project=project, limit=10, home=home, caller_host=caller_host)
     lines = ["# Sifony Profile", ""]
     for e in entries:
         ep = e.get("p")
@@ -1574,13 +1592,23 @@ def import_events(
     """
     resolved_log_dir = resolve_log_dir(home, log_dir)
     src = Path(src_path)
+    MAX_IMPORT_BYTES = 64 * 1024 * 1024
     try:
+        if src.stat().st_size > MAX_IMPORT_BYTES:
+            _emit_metric("import_err", error="too_large", home=home)
+            raise ValueError(f"import file exceeds {MAX_IMPORT_BYTES} bytes")
         raw_bytes = src.read_bytes()
     except OSError:
         _emit_metric("import_err", error="io_error", home=home)
         raise
     if src.suffix.lower() == ".gz" or raw_bytes[:2] == b"\x1f\x8b":
-        raw_text = _gzip.decompress(raw_bytes).decode("utf-8", errors="replace")
+        import io as _io
+        with _gzip.GzipFile(fileobj=_io.BytesIO(raw_bytes)) as gz:
+            decompressed = gz.read(MAX_IMPORT_BYTES + 1)
+        if len(decompressed) > MAX_IMPORT_BYTES:
+            _emit_metric("import_err", error="too_large", home=home)
+            raise ValueError(f"decompressed import exceeds {MAX_IMPORT_BYTES} bytes")
+        raw_text = decompressed.decode("utf-8", errors="replace")
     else:
         raw_text = raw_bytes.decode("utf-8", errors="replace")
     stripped = raw_text.strip()
@@ -1737,6 +1765,7 @@ def build_digest(
     *,
     home: Optional[Path] = None,
     log_dir: Optional[Path] = None,
+    caller_host: Optional[str] = None,
 ) -> dict[str, Any]:
     """Stream a single day's ``.jsonl`` log into a zero-token structured digest.
 
@@ -1751,6 +1780,7 @@ def build_digest(
     target_date = validate_date_str(date_str) if date_str else _dt.date.today().strftime("%Y-%m-%d")
     resolved_log_dir = resolve_log_dir(home, log_dir)
     log_file = resolved_log_dir / f"{target_date}.jsonl"
+    acl_cache: dict[str, bool] = {}
 
     by_host: dict[str, int] = {}
     by_project: dict[str, int] = {}
@@ -1775,6 +1805,12 @@ def build_digest(
                     continue
                 if not isinstance(ev, dict):
                     continue
+                if caller_host:
+                    ev_vault = str(ev.get("v") or DEFAULT_VAULT).lower()
+                    if ev_vault not in acl_cache:
+                        acl_cache[ev_vault] = can_access_vault(caller_host, ev_vault, "read", home=home)
+                    if not acl_cache[ev_vault]:
+                        continue
                 total += 1
                 h = str(ev.get("h", "unknown"))
                 p = str(ev.get("p", "default"))

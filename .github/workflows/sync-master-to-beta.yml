@@ -1,0 +1,55 @@
+name: Sync Master to Beta
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-master-to-beta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check if beta is behind master
+        id: check
+        run: |
+          set -euo pipefail
+          git fetch origin master beta
+          BEHIND="$(git rev-list --count origin/beta..origin/master)"
+          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+          echo "beta is behind master by $BEHIND commit(s)"
+
+      - name: Open or update sync PR into beta
+        if: steps.check.outputs.behind != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BRANCH="sync/master-into-beta"
+          git checkout -B "$BRANCH" origin/beta
+          if ! git merge --no-edit origin/master; then
+            echo "Automatic merge hit conflicts; leaving manual sync required."
+            git merge --abort || true
+            exit 0
+          fi
+          git push --force-with-lease origin "$BRANCH"
+          EXISTING="$(gh pr list --base beta --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$EXISTING" ]; then
+            gh pr create \
+              --base beta \
+              --head "$BRANCH" \
+              --title "chore(sync): merge master into beta" \
+              --body "Automated sync after a \`master\` commit so future \`beta\` → \`master\` PRs stay conflict-free and \`PR Autofill\` keeps running."
+          else
+            echo "Updated existing sync PR #$EXISTING"
+          fi

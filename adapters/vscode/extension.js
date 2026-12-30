@@ -70,9 +70,12 @@ function loadSifonyConfig() {
 
 /** Patterns for redacting credentials before persisting paths or targets. */
 const SECRET_PATTERNS = [
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]'],
   [/(bearer\s+)[A-Za-z0-9._-]{4,}/gi, '$1[REDACTED]'],
   [/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)([^@\s/]+)(@)/g, '$1[REDACTED]$3'],
+  [/([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)/gi, '$1[REDACTED]'],
   [/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[REDACTED]'],
+  [/("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"$][^"]*)(")/gi, '$1[REDACTED]$3'],
   [/\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PAT)\s*=\s*)([^\s"']+|"[^"]*"|'[^']*')/gi, '$1[REDACTED]'],
 ];
 
@@ -144,13 +147,22 @@ function loadUserIgnorePatterns() {
 }
 
 function isIgnoredFile(filePath) {
-  const raw = String(filePath || '').replace(/\\/g, '/');
-  const base = path.basename(raw);
-  if (DEFAULT_IGNORE_RES.some((re) => re.test(base))) {
-    return true;
-  }
+  const candidates = [String(filePath || '')];
+  try {
+    const resolved = fs.realpathSync(filePath);
+    if (resolved && resolved !== candidates[0]) candidates.push(resolved);
+  } catch (_) {}
   const patterns = loadUserIgnorePatterns();
-  return patterns.some((pat) => globMatch(pat, base) || globMatch(pat, raw));
+  for (const cand of candidates) {
+    const raw = cand.replace(/\\/g, '/');
+    const base = path.basename(raw);
+    if (DEFAULT_IGNORE_RES.some((re) => re.test(base))) return true;
+    const tokens = raw.split(/\s+/).map((t) => t.replace(/^["',;:()]+|["',;:()]+$/g, '')).filter(Boolean);
+    if (patterns.some((pat) => globMatch(pat, base) || globMatch(pat, raw) || tokens.some((t) => globMatch(pat, path.basename(t)) || globMatch(pat, t)))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -210,7 +222,10 @@ function recordSaveEvent(doc) {
       return;
     }
     if (lastSaveByFile.size >= 500) {
-      lastSaveByFile.clear();
+      for (const [k, ts] of lastSaveByFile) {
+        if (nowMs - ts >= SAVE_DEBOUNCE_MS) lastSaveByFile.delete(k);
+      }
+      if (lastSaveByFile.size >= 500) lastSaveByFile.clear();
     }
     lastSaveByFile.set(filePath, nowMs);
 
@@ -240,10 +255,16 @@ function recordSaveEvent(doc) {
     }
 
     if ((cfg.sink === 'obsidian' || cfg.sink === 'both') && cfg.obsidianVault) {
-      const mdPath = path.join(cfg.obsidianVault, cfg.obsidianFolder, `${dateStr}.md`);
-      const header = `# Sifony Work Memory — ${dateStr}\n\n`;
-      const bullet = `- ${timeStr} [vscode/${project}] **save_file**: \`${target}\``;
-      appendLineWithHeader(mdPath, bullet, header);
+      const vaultRoot = fs.realpathSync(cfg.obsidianVault);
+      const targetDir = path.join(vaultRoot, cfg.obsidianFolder);
+      fs.mkdirSync(targetDir, { recursive: true });
+      const resolvedDir = fs.realpathSync(targetDir);
+      if (resolvedDir === vaultRoot || resolvedDir.startsWith(vaultRoot + path.sep)) {
+        const mdPath = path.join(resolvedDir, `${dateStr}.md`);
+        const header = `# Sifony Work Memory — ${dateStr}\n\n`;
+        const bullet = `- ${timeStr} [vscode/${project}] **save_file**: \`${target}\``;
+        appendLineWithHeader(mdPath, bullet, header);
+      }
     }
   } catch (_) {
     // Fail-open: never interrupt the editor.
@@ -275,6 +296,7 @@ function activate(context) {
  */
 function deactivate() {
   lastSaveByFile.clear();
+  cachedIgnore = { mtimeMs: -1, patterns: [] };
 }
 
 module.exports = {

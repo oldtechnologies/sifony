@@ -15,6 +15,8 @@
 
   let currentTheme = 'system';
 
+  const pendingMediaListeners = new WeakMap();
+
   function syncThemeMedia(chosen) {
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const effective = chosen === 'system' ? (prefersDark ? 'dark' : 'light') : chosen;
@@ -25,14 +27,21 @@
       }
       const target = effective === 'light' ? video.dataset.srcLight : video.dataset.srcDark;
       if (!target || video.getAttribute('src') === target) return;
+      const prevHandler = pendingMediaListeners.get(video);
+      if (prevHandler) {
+        video.removeEventListener('loadedmetadata', prevHandler);
+      }
       const resumeAt = video.currentTime || 0;
       const wasPlaying = !video.paused;
-      video.setAttribute('src', target);
-      video.load();
-      video.addEventListener('loadedmetadata', () => {
+      const onLoaded = () => {
+        pendingMediaListeners.delete(video);
         if (resumeAt > 0 && resumeAt < (video.duration || 0)) video.currentTime = resumeAt;
         if (wasPlaying) video.play().catch(() => {});
-      }, { once: true });
+      };
+      pendingMediaListeners.set(video, onLoaded);
+      video.addEventListener('loadedmetadata', onLoaded, { once: true });
+      video.setAttribute('src', target);
+      video.load();
     });
   }
 

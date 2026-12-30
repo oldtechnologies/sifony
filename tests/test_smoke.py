@@ -299,6 +299,39 @@ class TestSearchVaultPortabilityAndDelete(unittest.TestCase):
                 self.assertFalse(old_log.is_file())
                 self.assertTrue((home / ".sifony" / "archive" / "2020-01.jsonl.gz").is_file())
 
+    def test_digest_and_profile_enforce_vault_read_acl(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            sifony_core.save_vault_policy(
+                {"private": {"read": ["hermes"], "write": ["hermes"]}},
+                home=home,
+            )
+            sifony_core.record_event(
+                host="hermes",
+                tool_name="edit_file",
+                args="app.py",
+                project="core",
+                vault="private",
+                home=home,
+            )
+            sifony_core.pin_memory("secret decision", project="core", vault="private", home=home)
+
+            d_denied = sifony_core.build_digest(home=home, caller_host="vscode")
+            self.assertEqual(d_denied["total_events"], 0)
+            d_allowed = sifony_core.build_digest(home=home, caller_host="hermes")
+            self.assertEqual(d_allowed["total_events"], 1)
+
+            p_denied = sifony_core.render_profile_md(home=home, caller_host="vscode")
+            self.assertNotIn("secret decision", p_denied)
+            p_allowed = sifony_core.render_profile_md(home=home, caller_host="hermes")
+            self.assertIn("secret decision", p_allowed)
+
+            # Quoted .env bypass is blocked
+            self.assertTrue(sifony_core.is_ignored_target('vim ".env"', home=home))
+            # Unsafe heads removed from _SAFE_TERMINAL_HEADS
+            for cmd in ("less", "find", "sort", "awk", "sed"):
+                self.assertNotIn(cmd, sifony_core._SAFE_TERMINAL_HEADS)
+
 
 class TestMcpStdioServer(unittest.TestCase):
     """Verify stdio JSON-RPC 2.0 MCP server contract."""
