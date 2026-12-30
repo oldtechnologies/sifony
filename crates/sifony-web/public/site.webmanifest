@@ -1,7 +1,7 @@
 {
   "name": "Sifony",
   "short_name": "Sifony",
-  "description": "One local hub for your AI setup — free, offline & zero tokens.",
+  "description": "Manages context for your agents - free, local, zero tokens.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

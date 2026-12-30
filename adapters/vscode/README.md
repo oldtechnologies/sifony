@@ -1,6 +1,6 @@
 # Sifony
 
-One local hub for your AI setup — free, offline & zero tokens.
+Manages context for your agents - free, local, zero tokens.
 
 This extension captures file saves into your local `~/.sifony/` memory (and optional Obsidian daily notes), with automatic secret redaction and `.sifonyignore` filtering. Zero cloud calls, zero extra tokens.
 

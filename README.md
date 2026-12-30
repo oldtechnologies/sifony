@@ -6,7 +6,7 @@
 </p>
 
 <h1 align="center">Sifony</h1>
-<p align="center"><strong>One local hub for your AI setup — free, offline &amp; zero tokens.</strong></p>
+<p align="center"><strong>Manages context for your agents - free, local, zero tokens.</strong></p>
 
 <p align="center">
   <a href="https://github.com/oldtechnologies/sifony/releases"><img src="https://img.shields.io/github/v/release/oldtechnologies/sifony?style=flat-square" alt="Release"></a>
