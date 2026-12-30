@@ -2256,26 +2256,37 @@ pub fn compact_logs(
         let mut errors = 0usize;
 
         let arch_path = arch_root.join(format!("{month}.jsonl.gz"));
-        if !dry_run && is_regular_non_symlink(&arch_path) {
-            let bytes = fs::read(&arch_path).map_err(|e| format!("read archive failed: {e}"))?;
-            let mut dec = GzDecoder::new(&bytes[..]).take(MAX_IMPORT_BYTES + 1);
-            let mut existing = String::new();
-            dec.read_to_string(&mut existing)
-                .map_err(|e| format!("decode archive failed: {e}"))?;
-            if existing.len() as u64 > MAX_IMPORT_BYTES {
-                return Err(format!("existing archive exceeds {MAX_IMPORT_BYTES} bytes"));
-            }
-            for l in existing.lines() {
-                let t = l.trim();
-                if !t.is_empty() {
-                    if let Ok(ev) = serde_json::from_str::<Event>(t) {
-                        *by_host.entry(ev.h.clone()).or_insert(0) += 1;
-                        *by_project.entry(ev.p.clone()).or_insert(0) += 1;
-                        if ev.s == "err" {
-                            errors += 1;
+        if !dry_run {
+            if let Ok(meta) = fs::symlink_metadata(&arch_path) {
+                if meta.file_type().is_symlink() {
+                    return Err(format!(
+                        "refusing to follow or overwrite symlink archive: {}",
+                        arch_path.display()
+                    ));
+                }
+                if meta.file_type().is_file() {
+                    let bytes =
+                        fs::read(&arch_path).map_err(|e| format!("read archive failed: {e}"))?;
+                    let mut dec = GzDecoder::new(&bytes[..]).take(MAX_IMPORT_BYTES + 1);
+                    let mut existing = String::new();
+                    dec.read_to_string(&mut existing)
+                        .map_err(|e| format!("decode archive failed: {e}"))?;
+                    if existing.len() as u64 > MAX_IMPORT_BYTES {
+                        return Err(format!("existing archive exceeds {MAX_IMPORT_BYTES} bytes"));
+                    }
+                    for l in existing.lines() {
+                        let t = l.trim();
+                        if !t.is_empty() {
+                            if let Ok(ev) = serde_json::from_str::<Event>(t) {
+                                *by_host.entry(ev.h.clone()).or_insert(0) += 1;
+                                *by_project.entry(ev.p.clone()).or_insert(0) += 1;
+                                if ev.s == "err" {
+                                    errors += 1;
+                                }
+                            }
+                            month_lines.push(t.to_string());
                         }
                     }
-                    month_lines.push(t.to_string());
                 }
             }
         }
@@ -2317,6 +2328,11 @@ pub fn compact_logs(
             fs::create_dir_all(&arch_root).map_err(|e| e.to_string())?;
             fs::create_dir_all(&dig_root).map_err(|e| e.to_string())?;
             let payload = format!("{}\n", month_lines.join("\n"));
+            if payload.len() as u64 > MAX_IMPORT_BYTES {
+                return Err(format!(
+                    "compacted archive exceeds {MAX_IMPORT_BYTES} bytes"
+                ));
+            }
             let mut enc = GzEncoder::new(Vec::new(), Compression::best());
             enc.write_all(payload.as_bytes())
                 .map_err(|e| e.to_string())?;
@@ -3060,6 +3076,23 @@ mod tests {
         assert!(!p_denied.contains("secret decision"));
         let p_allowed = render_profile_md_for_host(None, Some(&dir), Some("hermes"));
         assert!(p_allowed.contains("secret decision"));
+
+        // Symlink monthly archive is rejected rather than skipped/overwritten
+        #[cfg(unix)]
+        {
+            fs::create_dir_all(archive_dir(Some(&dir))).unwrap();
+            let target = dir.join("outside.jsonl.gz");
+            fs::write(&target, b"keep").unwrap();
+            let sym_arch = archive_dir(Some(&dir)).join("2025-02.jsonl.gz");
+            std::os::unix::fs::symlink(&target, &sym_arch).unwrap();
+            let old_log3 = default_log_dir(Some(&dir)).join("2025-02-01.jsonl");
+            fs::write(
+                &old_log3,
+                "{\"t\":1738368000,\"h\":\"vscode\",\"p\":\"demo\",\"a\":\"run_cmd\",\"x\":\"y.sh\",\"s\":\"ok\"}\n",
+            ).unwrap();
+            assert!(compact_logs(30, false, Some(&dir), None).is_err());
+            assert_eq!(fs::read(&target).unwrap(), b"keep");
+        }
 
         let _ = fs::remove_dir_all(&dir);
     }

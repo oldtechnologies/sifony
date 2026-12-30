@@ -36,13 +36,23 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           BRANCH="sync/master-into-beta"
-          git checkout -B "$BRANCH" origin/beta
-          if ! git merge --no-edit origin/master; then
-            echo "Automatic merge hit conflicts; leaving manual sync required."
-            git merge --abort || true
-            exit 0
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "$BRANCH"
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+            if ! git merge --no-edit origin/beta; then
+              echo "Merge conflict syncing origin/beta into $BRANCH; manual resolution required."
+              git merge --abort || true
+              exit 1
+            fi
+          else
+            git checkout -B "$BRANCH" origin/beta
           fi
-          git push --force-with-lease origin "$BRANCH"
+          if ! git merge --no-edit origin/master; then
+            echo "Automatic merge hit conflicts; manual resolution required."
+            git merge --abort || true
+            exit 1
+          fi
+          git push origin "$BRANCH"
           EXISTING="$(gh pr list --base beta --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           if [ -z "$EXISTING" ]; then
             gh pr create \

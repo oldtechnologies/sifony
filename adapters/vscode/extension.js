@@ -265,11 +265,13 @@ function recordSaveEvent(doc) {
     }
 
     if ((cfg.sink === 'obsidian' || cfg.sink === 'both') && cfg.obsidianVault) {
+      fs.mkdirSync(cfg.obsidianVault, { recursive: true });
       const vaultRoot = fs.realpathSync(cfg.obsidianVault);
       const targetDir = path.join(vaultRoot, cfg.obsidianFolder);
       fs.mkdirSync(targetDir, { recursive: true });
       const resolvedDir = fs.realpathSync(targetDir);
-      if (resolvedDir === vaultRoot || resolvedDir.startsWith(vaultRoot + path.sep)) {
+      const vaultPrefix = vaultRoot.endsWith(path.sep) ? vaultRoot : vaultRoot + path.sep;
+      if (resolvedDir === vaultRoot || resolvedDir.startsWith(vaultPrefix)) {
         const mdPath = path.join(resolvedDir, `${dateStr}.md`);
         const header = `# Sifony Work Memory — ${dateStr}\n\n`;
         const bullet = `- ${timeStr} [vscode/${project}] **save_file**: \`${target}\``;
