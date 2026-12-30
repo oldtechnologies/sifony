@@ -106,7 +106,7 @@ _VAULT_NAME_RE: re.Pattern[str] = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:.*?-----END [A-Z0-9 ]*PRIVATE KEY-----|.*$)"), "[REDACTED_PRIVATE_KEY]"),
     (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-+/=]{4,}"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(basic\s+)[A-Za-z0-9+/=]{8,}"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)(authorization\s*:\s*basic\s+)[A-Za-z0-9+/=]{8,}"), r"\1[REDACTED]"),
     (re.compile(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)"), r"\1[REDACTED]\3"),
     (re.compile(r"(?i)([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)"), r"\1[REDACTED]"),
     (
@@ -239,14 +239,16 @@ def load_ignore_patterns(home: Optional[Path] = None) -> list[str]:
 
 
 def is_ignored_target(target: str, home: Optional[Path] = None) -> bool:
-    """Return True if target path or any delimiter-separated token matches ``.sifonyignore``."""
+    """Return True if target path or any whitespace/delimiter token matches ``.sifonyignore``."""
     cleaned = (target or "").strip()
     if not cleaned:
         return False
     patterns = load_ignore_patterns(home)
     base = Path(cleaned).name.lower()
     full = cleaned.lower()
-    tokens = [tok.lower() for tok in re.split(r'[\s=<>|&;:,()\[\]{}"\']+', cleaned) if tok]
+    ws_tokens = [tok.lower() for tok in cleaned.split() if tok]
+    delim_tokens = [tok.lower() for tok in re.split(r'[\s=<>|&;:,()\[\]{}"\']+', cleaned) if tok]
+    tokens = list(dict.fromkeys(ws_tokens + delim_tokens))
     tok_bases = [Path(tok).name for tok in tokens]
     for pat in patterns:
         p = pat.lower()
@@ -562,11 +564,14 @@ def load_vault_policy(home: Optional[Path] = None) -> dict[str, dict[str, list[s
 
 def save_vault_policy(policy: dict[str, dict[str, list[str]]], home: Optional[Path] = None) -> Path:
     """Atomically persist ``~/.sifony/vaults.json``."""
+    if "__corrupt__" in policy:
+        raise ValueError("refusing to persist corrupt vault policy sentinel")
+    clean_policy = {k: v for k, v in policy.items() if k != "__corrupt__"}
     policy_file = vault_policy_path(home)
     policy_file.parent.mkdir(parents=True, exist_ok=True)
     tmp_file = policy_file.with_name(f".vaults.{os.getpid()}.{threading.get_ident()}.tmp")
     with _write_lock:
-        tmp_file.write_text(json.dumps(policy, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        tmp_file.write_text(json.dumps(clean_policy, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         os.replace(tmp_file, policy_file)
     return policy_file
 
@@ -1457,7 +1462,10 @@ def compact_logs(
 
         if not dry_run and month_lines:
             arch_root.mkdir(parents=True, exist_ok=True)
+            max_arch = 64 * 1024 * 1024
             payload = ("\n".join(month_lines) + "\n").encode("utf-8")
+            if len(payload) > max_arch:
+                raise ValueError(f"compacted archive exceeds {max_arch} bytes")
             tmp = arch_path.with_name(f".{month}.{os.getpid()}.tmp")
             tmp.write_bytes(_gzip.compress(payload, compresslevel=9))
             os.replace(tmp, arch_path)
