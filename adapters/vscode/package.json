@@ -1,7 +1,7 @@
 {
   "name": "sifony",
   "displayName": "Sifony",
-  "description": "Memory from agents, for agents - free, local & zero tokens.",
+  "description": "Manages context for your agents - free, local, zero tokens.",
   "version": "0.2.0",
   "publisher": "oldtechnologies",
   "license": "MIT",

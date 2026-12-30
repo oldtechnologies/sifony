@@ -1,6 +1,6 @@
 [package]
 name = "sifony-core"
-description = "Local-first, zero-token memory engine for AI coding agents"
+description = "Local-first, zero-token unified AI setup hub and memory engine"
 readme = "../../README.md"
 version.workspace = true
 edition.workspace = true
