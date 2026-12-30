@@ -55,11 +55,13 @@ jobs:
           git push origin "$BRANCH"
           EXISTING="$(gh pr list --base beta --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           if [ -z "$EXISTING" ]; then
-            gh pr create \
+            PR_URL="$(gh pr create \
               --base beta \
               --head "$BRANCH" \
               --title "chore(sync): merge master into beta" \
-              --body "Automated sync after a \`master\` commit so future \`beta\` → \`master\` PRs stay conflict-free and \`PR Autofill\` keeps running."
+              --body "Automated sync after a \`master\` commit so future \`beta\` → \`master\` PRs stay conflict-free and \`PR Autofill\` keeps running.")"
+            gh pr merge --auto --merge --delete-branch "$PR_URL" || true
           else
             echo "Updated existing sync PR #$EXISTING"
+            gh pr merge --auto --merge --delete-branch "$EXISTING" || true
           fi
