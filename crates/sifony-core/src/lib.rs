@@ -783,12 +783,14 @@ fn append_lines_locked(path: &Path, lines: &[String], header: Option<&str>) -> b
     if fs::create_dir_all(parent).is_err() {
         return false;
     }
-    let Ok(mut fh) = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .read(true)
-        .open(path)
-    else {
+    let mut opts = OpenOptions::new();
+    opts.create(true).append(true).read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let Ok(mut fh) = opts.open(path) else {
         return false;
     };
     lock_file(&fh);
@@ -1456,43 +1458,45 @@ pub fn build_digest_for_host(
     let mut total = 0usize;
     let mut errors = 0usize;
 
-    if let Ok(file) = File::open(&log_file) {
-        for raw in BufReader::new(file).lines().map_while(Result::ok) {
-            let line = raw.trim();
-            if line.is_empty() {
-                continue;
-            }
-            let Ok(ev) = serde_json::from_str::<Event>(line) else {
-                continue;
-            };
-            if caller_host.is_some() {
-                let ev_vault = ev.v.as_deref().unwrap_or(DEFAULT_VAULT);
-                if !can_access_with_policy(&policy, caller_host, ev_vault, "read") {
+    if is_regular_non_symlink(&log_file) {
+        if let Ok(file) = File::open(&log_file) {
+            for raw in BufReader::new(file).lines().map_while(Result::ok) {
+                let line = raw.trim();
+                if line.is_empty() {
                     continue;
                 }
-            }
-            total += 1;
-            *by_host.entry(ev.h.clone()).or_insert(0) += 1;
-            *by_project.entry(ev.p.clone()).or_insert(0) += 1;
-            *by_action.entry(ev.a.clone()).or_insert(0) += 1;
-            if !ev.x.is_empty()
-                && seen_targets.len() < MAX_DIGEST_TARGETS
-                && seen_targets.insert(ev.x.clone())
-            {
-                targets.push(ev.x.clone());
-            }
-            let key = (
-                ev.p,
-                ev.a.clone(),
-                if ev.x.is_empty() { ev.a.clone() } else { ev.x },
-            );
-            if ev.s == "err" {
-                errors += 1;
-                *error_items.entry(key).or_insert(0) += 1;
-            } else if PENDING_ACTIONS.contains(&ev.a.to_ascii_lowercase().as_str()) {
-                *pending.entry(key).or_insert(0) += 1;
-            } else {
-                *completed.entry(key).or_insert(0) += 1;
+                let Ok(ev) = serde_json::from_str::<Event>(line) else {
+                    continue;
+                };
+                if caller_host.is_some() {
+                    let ev_vault = ev.v.as_deref().unwrap_or(DEFAULT_VAULT);
+                    if !can_access_with_policy(&policy, caller_host, ev_vault, "read") {
+                        continue;
+                    }
+                }
+                total += 1;
+                *by_host.entry(ev.h.clone()).or_insert(0) += 1;
+                *by_project.entry(ev.p.clone()).or_insert(0) += 1;
+                *by_action.entry(ev.a.clone()).or_insert(0) += 1;
+                if !ev.x.is_empty()
+                    && seen_targets.len() < MAX_DIGEST_TARGETS
+                    && seen_targets.insert(ev.x.clone())
+                {
+                    targets.push(ev.x.clone());
+                }
+                let key = (
+                    ev.p,
+                    ev.a.clone(),
+                    if ev.x.is_empty() { ev.a.clone() } else { ev.x },
+                );
+                if ev.s == "err" {
+                    errors += 1;
+                    *error_items.entry(key).or_insert(0) += 1;
+                } else if PENDING_ACTIONS.contains(&ev.a.to_ascii_lowercase().as_str()) {
+                    *pending.entry(key).or_insert(0) += 1;
+                } else {
+                    *completed.entry(key).or_insert(0) += 1;
+                }
             }
         }
     }
@@ -2345,23 +2349,7 @@ pub fn compact_logs(
             enc.write_all(payload.as_bytes())
                 .map_err(|e| e.to_string())?;
             let gz_bytes = enc.finish().map_err(|e| e.to_string())?;
-            let tmp = arch_path.with_file_name(format!(".{month}.{}.tmp", std::process::id()));
-            {
-                let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    let _ = f.set_permissions(fs::Permissions::from_mode(0o600));
-                }
-                if let Err(e) = f.write_all(&gz_bytes) {
-                    let _ = fs::remove_file(&tmp);
-                    return Err(e.to_string());
-                }
-            }
-            if let Err(e) = fs::rename(&tmp, &arch_path) {
-                let _ = fs::remove_file(&tmp);
-                return Err(e.to_string());
-            }
+            atomic_write_bytes(&arch_path, &gz_bytes).map_err(|e| e.to_string())?;
 
             let hosts_s: Vec<String> = by_host.iter().map(|(k, v)| format!("{k}={v}")).collect();
             let projs_s: Vec<String> = by_project.iter().map(|(k, v)| format!("{k}={v}")).collect();

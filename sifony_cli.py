@@ -176,8 +176,14 @@ def _restore_project_file(rel_name: str, dest: Path, *, channel: Optional[str] =
             return True
         active_channel = channel or sifony_core.load_config().channel
         url = f"{channel_raw_base(active_channel)}/{rel_name}"
+        if not url.startswith("https://"):
+            return False
+        max_bytes = 2 * 1024 * 1024  # 2 MiB cap for remote helper scripts
         with urllib.request.urlopen(url, timeout=15) as resp:
-            dest.write_bytes(resp.read())
+            data = resp.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            return False
+        dest.write_bytes(data)
         return True
     except Exception:
         return False
