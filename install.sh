@@ -18,8 +18,12 @@ INSTALL_DIR="$HOME/.sifony"
 LOG="$INSTALL_DIR/install.log"
 VERSION="${SIFONY_VERSION:-0.2.1}" # x-release-please-version
 
-# Resolve directory where this script lives (fallback to $0 when piped via curl | bash)
-SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
+# Resolve directory where this script lives (empty when piped via curl | bash so we never trust $PWD)
+if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+else
+  SCRIPT_DIR=""
+fi
 
 # Runtime flags
 NON_INTERACTIVE=0
@@ -264,8 +268,8 @@ provide_file() {
   local dest="$2"
   mkdir -p "$(dirname "$dest")"
 
-  # Try local copy first (when running from project directory)
-  if [[ -f "$SCRIPT_DIR/$src_name" ]]; then
+  # Try local copy first (only when invoked from a real file path, never curl | bash)
+  if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/$src_name" ]]; then
     if [[ "$SCRIPT_DIR/$src_name" -ef "$dest" ]]; then
       return 0
     fi

@@ -90,7 +90,7 @@ fn test_compat_empty_0_1_home() {
 fn test_migrate_sync_and_rollback_roundtrip() {
     let home = temp_home("roundtrip");
     // Seed Antigravity skill + MCP server + self entry
-    let skill_dir = home.join(".gemini/antigravity/skills/hello");
+    let skill_dir = home.join(".gemini/config/skills/hello");
     fs::create_dir_all(&skill_dir).unwrap();
     fs::write(skill_dir.join("SKILL.md"), "# Hello Skill\n").unwrap();
 
@@ -444,9 +444,9 @@ fn test_url_and_script_secret_redaction_and_conflict_backup_dir() {
 
     // Conflict backup goes under snapshots/conflicts/, not beside live SKILL.md
     let src2 = temp_home("conflict_src");
-    fs::create_dir_all(src2.join(".gemini/antigravity/skills/s1")).unwrap();
+    fs::create_dir_all(src2.join(".gemini/config/skills/s1")).unwrap();
     fs::write(
-        src2.join(".gemini/antigravity/skills/s1/SKILL.md"),
+        src2.join(".gemini/config/skills/s1/SKILL.md"),
         "# Updated\n",
     )
     .unwrap();

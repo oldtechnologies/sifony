@@ -982,22 +982,22 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
         try:
             if tool_name in ("recall", "sifony_recall"):
                 data: Any = sifony_core.recall_events(
-                    limit=int(arguments.get("limit", 20)),
+                    limit=max(1, min(500, int(arguments.get("limit", 20)))),
                     project=arguments.get("project"),
                     host=arguments.get("host"),
                     vault=arguments.get("vault"),
                     caller_host=caller_host,
-                    days=int(arguments.get("days", 7)),
+                    days=max(1, min(365, int(arguments.get("days", 7)))),
                 )
             elif tool_name in ("search", "sifony_search"):
                 data = sifony_core.search_events(
                     query=str(arguments.get("query") or ""),
-                    limit=int(arguments.get("limit", 20)),
+                    limit=max(1, min(500, int(arguments.get("limit", 20)))),
                     project=arguments.get("project"),
                     host=arguments.get("host"),
                     vault=arguments.get("vault"),
                     caller_host=caller_host,
-                    days=int(arguments.get("days", 30)),
+                    days=max(1, min(365, int(arguments.get("days", 30)))),
                 )
             elif tool_name in ("record", "sifony_record"):
                 req_vault = sifony_core.normalize_vault(arguments.get("vault"))

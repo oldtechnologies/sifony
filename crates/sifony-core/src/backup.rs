@@ -264,7 +264,10 @@ pub fn create_backup(
 
         for fname in CORE_FILES {
             let p = install_dir.join(fname);
-            if !p.is_file() {
+            let Ok(meta) = fs::symlink_metadata(&p) else {
+                continue;
+            };
+            if !meta.file_type().is_file() || meta.len() > MAX_BACKUP_ENTRY_BYTES {
                 continue;
             }
             let raw = fs::read_to_string(&p).map_err(|e| e.to_string())?;

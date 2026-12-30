@@ -260,7 +260,7 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
                 args.push(s.to_string());
                 continue;
             }
-            if secret_val_re().is_match(s) && !is_env_placeholder(s) {
+            if !is_env_placeholder(s) && (secret_val_re().is_match(s) || redact_secrets(s) != s) {
                 let var = format!("{}_SECRET", to_env_ident(name));
                 args.push(format!("${{{var}}}"));
                 required_env.insert(var);
@@ -279,7 +279,9 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
         for (k, v) in obj {
             let s = v.as_str().unwrap_or_default();
             if !is_env_placeholder(s)
-                && (secret_key_re().is_match(k) || secret_val_re().is_match(s))
+                && (secret_key_re().is_match(k)
+                    || secret_val_re().is_match(s)
+                    || redact_secrets(s) != s)
             {
                 let var = to_env_ident(k);
                 env_map.insert(k.clone(), format!("${{{var}}}"));
@@ -299,7 +301,9 @@ pub fn sanitize_mcp_entry(name: &str, raw: &Value, source: &str) -> (PluginManif
         for (k, v) in obj {
             let s = v.as_str().unwrap_or_default();
             if !is_env_placeholder(s)
-                && (secret_key_re().is_match(k) || secret_val_re().is_match(s))
+                && (secret_key_re().is_match(k)
+                    || secret_val_re().is_match(s)
+                    || redact_secrets(s) != s)
             {
                 let var = format!("{}_{}", to_env_ident(name), to_env_ident(k));
                 headers.insert(k.clone(), format!("${{{var}}}"));

@@ -830,7 +830,9 @@ pub fn load_config(home: Option<&Path>) -> SifonyConfig {
     if cfg.log_dir.trim().is_empty() {
         cfg.log_dir = defaults.log_dir;
     }
-    if cfg.obsidian_folder.trim().is_empty() {
+    if cfg.obsidian_folder.trim().is_empty()
+        || validate_obsidian_folder(&cfg.obsidian_folder).is_err()
+    {
         cfg.obsidian_folder = "Sifony".to_string();
     }
     if cfg.max_target_len < 20 {
@@ -1000,11 +1002,17 @@ pub fn append_obsidian(ev: &Event, vault_path: &Path, folder: &str) -> bool {
     if vault_path.as_os_str().is_empty() {
         return false;
     }
+    let clean_folder = if folder.is_empty() {
+        "Sifony".to_string()
+    } else {
+        match validate_obsidian_folder(folder) {
+            Ok(f) => f,
+            Err(_) => return false,
+        }
+    };
     let d_str = date_for_ts(ev.t);
     let t_str = time_for_ts(ev.t);
-    let file = vault_path
-        .join(if folder.is_empty() { "Sifony" } else { folder })
-        .join(format!("{d_str}.md"));
+    let file = vault_path.join(clean_folder).join(format!("{d_str}.md"));
     let header = format!("# Sifony Work Memory — {d_str}\n\n");
     let err_suffix = if ev.s == "err" { " [err]" } else { "" };
     let detail = if ev.x.is_empty() {
