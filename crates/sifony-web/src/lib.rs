@@ -1136,14 +1136,13 @@ mod edge {
                     } else {
                         "UPDATE users SET github_id = ?1, github_login = ?2, password_hash = ?3, has_password = 0, email_verified = 1 WHERE id = ?4"
                     };
-                    db.prepare(sql)
-                        .bind(&[ext_id.into(), ext_label.into(), pw_hash.into(), id.into()])?
-                        .run()
-                        .await?;
-                    db.prepare("DELETE FROM sessions WHERE user_id = ?1")
-                        .bind(&[id.into()])?
-                        .run()
-                        .await?;
+                    let update_stmt = db
+                        .prepare(sql)
+                        .bind(&[ext_id.into(), ext_label.into(), pw_hash.into(), id.into()])?;
+                    let revoke_stmt = db
+                        .prepare("DELETE FROM sessions WHERE user_id = ?1")
+                        .bind(&[id.into()])?;
+                    db.batch(vec![update_stmt, revoke_stmt]).await?;
                 } else {
                     let sql = if provider == "google" {
                         "UPDATE users SET google_sub = ?1, google_email = ?2 WHERE id = ?3"

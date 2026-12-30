@@ -53,15 +53,16 @@ jobs:
             git merge --abort || true
             exit 1
           fi
-          git push origin "$BRANCH"
-          if [ -z "$EXISTING" ]; then
+          if [ -n "$EXISTING" ]; then
+            git push origin "$BRANCH"
+            echo "Updated existing sync PR #$EXISTING"
+            gh pr merge --auto --merge --delete-branch "$EXISTING" || true
+          else
+            git push --force-with-lease origin "$BRANCH"
             PR_URL="$(gh pr create \
               --base beta \
               --head "$BRANCH" \
               --title "chore(sync): merge master into beta" \
               --body "Automated sync after a \`master\` commit so future \`beta\` → \`master\` PRs stay conflict-free and \`PR Autofill\` keeps running.")"
             gh pr merge --auto --merge --delete-branch "$PR_URL" || true
-          else
-            echo "Updated existing sync PR #$EXISTING"
-            gh pr merge --auto --merge --delete-branch "$EXISTING" || true
           fi
