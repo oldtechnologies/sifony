@@ -1000,25 +1000,45 @@ def handle_mcp_request(req: dict[str, Any], *, caller_host: str = "mcp") -> Opti
                     days=int(arguments.get("days", 30)),
                 )
             elif tool_name in ("record", "sifony_record"):
+                req_vault = sifony_core.normalize_vault(arguments.get("vault"))
+                if not sifony_core.can_access_vault(caller_host, req_vault, "write"):
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "error": {"code": -32000, "message": "Permission denied for vault"},
+                    }
                 ev = sifony_core.record_event(
-                    host=str(arguments.get("host") or caller_host),
+                    host=caller_host,
                     tool_name=str(arguments.get("tool") or ""),
                     args=arguments.get("args", ""),
                     project=arguments.get("project"),
-                    vault=arguments.get("vault"),
+                    vault=req_vault,
                     status=str(arguments.get("status") or "ok"),
                 )
                 data = {"recorded": ev is not None, "event": ev}
             elif tool_name in ("digest", "sifony_digest"):
-                data = sifony_core.build_digest(date_str=arguments.get("date"))
+                data = sifony_core.build_digest(
+                    date_str=arguments.get("date"),
+                    caller_host=caller_host,
+                )
             elif tool_name in ("pin", "sifony_pin"):
+                req_vault = sifony_core.normalize_vault(arguments.get("vault"))
+                if not sifony_core.can_access_vault(caller_host, req_vault, "write"):
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "error": {"code": -32000, "message": "Permission denied for vault"},
+                    }
                 data = sifony_core.pin_memory(
                     str(arguments.get("text") or ""),
                     project=arguments.get("project"),
-                    vault=arguments.get("vault"),
+                    vault=req_vault,
                 )
             elif tool_name in ("profile", "sifony_profile"):
-                data = sifony_core.render_profile_md(project=arguments.get("project"))
+                data = sifony_core.render_profile_md(
+                    project=arguments.get("project"),
+                    caller_host=caller_host,
+                )
             elif tool_name in ("metrics", "sifony_metrics"):
                 raw_days = arguments.get("last_days")
                 if raw_days is None:
