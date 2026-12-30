@@ -222,7 +222,7 @@ fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
         "event": event,
     })
     .to_string();
-    let _ = std::process::Command::new("curl")
+    if let Ok(mut child) = std::process::Command::new("curl")
         .args([
             "-fsS",
             "--max-time",
@@ -236,7 +236,12 @@ fn maybe_send_opt_in_telemetry(event: &str, home: Option<&Path>) {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .spawn();
+        .spawn()
+    {
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
+    }
 }
 
 /// Reads recent metric records newest-first across daily JSONL files.
@@ -300,11 +305,13 @@ pub fn metrics_summary(
     let (eff_last_days, since_date, until_date) = match (since, until) {
         (None, None) => {
             let days = last_days.unwrap_or(DEFAULT_METRICS_LAST_DAYS as i64);
-            if days <= 0 {
-                return Err(format!("last_days must be positive, got {days}"));
+            if !(1..=36_500).contains(&days) {
+                return Err(format!("last_days must be between 1 and 36500, got {days}"));
             }
             let u = today;
-            let s = u - Duration::days(days - 1);
+            let s = u
+                .checked_sub_signed(Duration::days(days - 1))
+                .ok_or_else(|| "last_days out of range".to_string())?;
             (Some(days as u32), s, u)
         }
         (s_opt, u_opt) => {
@@ -316,10 +323,11 @@ pub fn metrics_summary(
                 Some(raw) => parse_naive_date(raw)?,
                 None => {
                     let days = last_days.unwrap_or(DEFAULT_METRICS_LAST_DAYS as i64);
-                    if days <= 0 {
-                        return Err(format!("last_days must be positive, got {days}"));
+                    if !(1..=36_500).contains(&days) {
+                        return Err(format!("last_days must be between 1 and 36500, got {days}"));
                     }
-                    u - Duration::days(days - 1)
+                    u.checked_sub_signed(Duration::days(days - 1))
+                        .ok_or_else(|| "last_days out of range".to_string())?
                 }
             };
             if s > u {
@@ -368,8 +376,9 @@ pub fn metrics_summary(
                 if rec.c == 0 || rec.m.is_empty() {
                     continue;
                 }
-                total_metrics += rec.c;
-                *counters.entry(rec.m.clone()).or_insert(0) += rec.c;
+                total_metrics = total_metrics.saturating_add(rec.c);
+                let ctr = counters.entry(rec.m.clone()).or_insert(0);
+                *ctr = ctr.saturating_add(rec.c);
 
                 if let Some(ref h) = rec.h {
                     if !h.is_empty() {

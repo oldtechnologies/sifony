@@ -634,7 +634,7 @@ fn record_snapshot_entry(
         .strip_prefix(home_root)
         .map_err(|_| "target outside home dir".to_string())?
         .to_string_lossy()
-        .to_string();
+        .replace('\\', "/");
     if entries.iter().any(|e| e.target_rel == rel) {
         return Ok(());
     }
@@ -680,11 +680,14 @@ fn create_private_dir(dir: &Path) -> Result<(), String> {
 }
 
 fn new_snapshot_id() -> String {
-    let ms = std::time::SystemTime::now()
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
+        .map(|d| d.as_nanos())
         .unwrap_or(0);
-    format!("{ms}-{}", std::process::id())
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("{nanos}-{}-{seq}", std::process::id())
 }
 
 fn prune_snapshots(snaps_root: &Path) {
@@ -775,7 +778,7 @@ fn sync_skill_to_agent(
                     ctx.snap_dir,
                     ctx.snap_entries,
                     ctx.home_root,
-                    &dst_md,
+                    &dst_dir,
                     spec.id,
                 )?;
                 copy_dir_filtered(src_dir, &dst_dir, Some(ctx.home_root))?;
@@ -793,14 +796,11 @@ fn sync_skill_to_agent(
                 if let Some(parent) = dst_dir.parent() {
                     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
                 }
-                if dst_dir.exists() || dst_dir.symlink_metadata().is_ok() {
-                    if fs::symlink_metadata(&dst_dir)
-                        .map(|m| m.file_type().is_symlink())
-                        .unwrap_or(false)
-                    {
-                        let _ = fs::remove_file(&dst_dir);
-                    } else {
-                        let _ = fs::remove_dir_all(&dst_dir);
+                if let Ok(meta) = fs::symlink_metadata(&dst_dir) {
+                    if meta.file_type().is_symlink() || meta.is_file() {
+                        fs::remove_file(&dst_dir).map_err(|e| e.to_string())?;
+                    } else if meta.is_dir() {
+                        fs::remove_dir_all(&dst_dir).map_err(|e| e.to_string())?;
                     }
                 }
                 #[cfg(unix)]
@@ -930,36 +930,38 @@ pub fn sync_to_agents(
                 }
 
                 if changed {
+                    let mut skip_mcp = false;
                     if mcp_path.is_file() {
                         let cur_hash = file_sha256_tag(&mcp_path);
                         let prev_hash = rec.synced_hashes.get(mcp_rel);
                         let drifted = prev_hash.is_some() && prev_hash != cur_hash.as_ref();
                         if drifted && on_conflict == ConflictPolicy::Skip {
                             report.skipped_conflicts.push(mcp_rel.to_string());
-                            continue;
-                        }
-                        if drifted && on_conflict == ConflictPolicy::Backup && !dry_run {
+                            skip_mcp = true;
+                        } else if drifted && on_conflict == ConflictPolicy::Backup && !dry_run {
                             backup_existing_path(&mcp_path, Some(&root))?;
                         }
                     }
-                    if !dry_run {
-                        record_snapshot_entry(
-                            &snap_dir,
-                            &mut snap_entries,
-                            &root,
-                            &mcp_path,
-                            spec.id,
-                        )?;
-                        let body = format!(
-                            "{}\n",
-                            serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?
-                        );
-                        atomic_write(&mcp_path, &body).map_err(|e| e.to_string())?;
-                        if let Some(h) = file_sha256_tag(&mcp_path) {
-                            rec.synced_hashes.insert(mcp_rel.to_string(), h);
+                    if !skip_mcp {
+                        if !dry_run {
+                            record_snapshot_entry(
+                                &snap_dir,
+                                &mut snap_entries,
+                                &root,
+                                &mcp_path,
+                                spec.id,
+                            )?;
+                            let body = format!(
+                                "{}\n",
+                                serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?
+                            );
+                            atomic_write(&mcp_path, &body).map_err(|e| e.to_string())?;
+                            if let Some(h) = file_sha256_tag(&mcp_path) {
+                                rec.synced_hashes.insert(mcp_rel.to_string(), h);
+                            }
                         }
+                        report.synced_plugins.extend(planned_plugins);
                     }
-                    report.synced_plugins.extend(planned_plugins);
                 }
             }
         }
