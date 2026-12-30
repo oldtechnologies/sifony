@@ -47,6 +47,25 @@ jobs:
           if [ -z "$COMMITS" ]; then
             exit 0
           fi
+          COUNT="$(git rev-list --no-merges --count origin/master..origin/beta || echo 0)"
+          if [ "$COUNT" = "0" ]; then
+            COUNT="$(git rev-list --count origin/master..origin/beta || echo 0)"
+          fi
+          SUBJECTS="$(git log --no-merges --format='%s' origin/master..origin/beta || true)"
+          if echo "$SUBJECTS" | grep -qE '^feat(\([^)]+\))?!?:'; then
+            PREFIX="feat(release)"
+          elif echo "$SUBJECTS" | grep -qE '^fix(\([^)]+\))?!?:'; then
+            PREFIX="fix(release)"
+          elif echo "$SUBJECTS" | grep -qE '^perf(\([^)]+\))?!?:'; then
+            PREFIX="perf(release)"
+          elif echo "$SUBJECTS" | grep -qE '^ci(\([^)]+\))?!?:'; then
+            PREFIX="ci(release)"
+          elif echo "$SUBJECTS" | grep -qE '^docs(\([^)]+\))?!?:'; then
+            PREFIX="docs(release)"
+          else
+            PREFIX="chore(release)"
+          fi
+          PR_TITLE="${PREFIX}: promote beta to master (${COUNT} commits)"
           BODY_FILE="$(mktemp)"
           trap 'rm -f "$BODY_FILE"' EXIT
           {
@@ -59,4 +78,4 @@ jobs:
             echo "- [x] PR promotes \`beta\` → \`master\`"
             echo "- [ ] CI checks green"
           } > "$BODY_FILE"
-          gh pr edit "$PR_NUMBER" --body-file "$BODY_FILE"
+          gh pr edit "$PR_NUMBER" --title "$PR_TITLE" --body-file "$BODY_FILE"
