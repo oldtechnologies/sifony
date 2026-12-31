@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.3](https://github.com/oldtechnologies/sifony/compare/v0.2.2...v0.2.3) (2026-12-31)
+
+
+### Features
+
+* **desktop:** add Tauri v2 app, updater, theme, and demos ([545dbe9](https://github.com/oldtechnologies/sifony/commit/545dbe95a2c509ea75008564db8795ae0b947818))
+* **desktop:** add Tauri v2 app, updater, theme, and demos ([8a8d02f](https://github.com/oldtechnologies/sifony/commit/8a8d02f08e8452e3b4c2b1de2a87b5e5d71e67f8))
+* **release:** promote beta to master (1 commits) ([30ee4b1](https://github.com/oldtechnologies/sifony/commit/30ee4b100405fe1ab1c737df7c8eb9d93cf23868))
+
 ## [0.2.2](https://github.com/oldtechnologies/sifony/compare/v0.2.1...v0.2.2) (2026-12-30)
 
 
