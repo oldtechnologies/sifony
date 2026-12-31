@@ -1,6 +1,6 @@
 [package]
 name = "sifony-desktop"
-version = "0.2.2"
+version = "0.2.2" # x-release-please-version
 description = "Local-first, zero-login desktop UI for Sifony"
 edition = "2021"
 license = "MIT"
