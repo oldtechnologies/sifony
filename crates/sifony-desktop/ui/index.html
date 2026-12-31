@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" />
+    <title>Sifony</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="toolbar" id="toolbar" data-tauri-drag-region>
+        <div class="toolbar-left" data-tauri-drag-region>
+          <div class="traffic-clearance" id="traffic-clearance" data-tauri-drag-region></div>
+          <button id="sidebar-toggle" class="icon-btn" type="button" title="Toggle sidebar" aria-label="Toggle sidebar"></button>
+        </div>
+
+        <button id="palette-trigger" class="search-pill" type="button" aria-label="Quick actions">
+          <span class="search-pill-left">
+            <span id="search-pill-icon" class="icon-inline"></span>
+            <span>Search actions...</span>
+          </span>
+          <kbd>⌘K</kbd>
+        </button>
+
+        <div class="toolbar-right">
+          <button id="theme-toggle" class="icon-btn" type="button" title="Theme" aria-label="Cycle theme"></button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside class="sidebar" id="sidebar">
+          <nav id="nav" class="nav" aria-label="Primary"></nav>
+          <button id="about-trigger" class="sidebar-brand" type="button" title="About Sifony">
+            <img class="logo logo-light" src="logo-light.png" alt="Sifony" width="22" height="22" />
+            <img class="logo logo-dark" src="logo-dark.png" alt="Sifony" width="22" height="22" />
+            <span class="sidebar-brand-meta">
+              <span class="brand-name">Sifony</span>
+              <span class="brand-ver" id="version-badge">v0.2.1</span>
+            </span>
+          </button>
+        </aside>
+
+        <main class="main">
+          <div class="view-header">
+            <div class="view-heading">
+              <h1 id="view-title">Overview</h1>
+              <p class="subtitle" id="view-subtitle">Status, digest, and health checks</p>
+            </div>
+            <div id="view-actions" class="view-actions"></div>
+          </div>
+
+          <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+          <section id="content" class="content" aria-live="polite"></section>
+        </main>
+      </div>
+    </div>
+
+    <div id="palette-backdrop" class="palette-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick actions">
+      <div class="palette">
+        <div class="palette-head">
+          <span id="palette-search-icon" class="icon-inline"></span>
+          <input id="palette-input" type="text" placeholder="Jump to view or run action..." autocomplete="off" />
+          <kbd>Esc</kbd>
+        </div>
+        <div id="palette-list" class="palette-list"></div>
+      </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

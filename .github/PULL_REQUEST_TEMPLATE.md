@@ -2,8 +2,8 @@
 -
 
 ## Type
-- [ ] `feat` — new feature
-- [ ] `fix` — bug fix (regression test included)
+- [ ] `feat` - new feature
+- [ ] `fix` - bug fix (regression test included)
 - [ ] `perf` / `refactor` / `docs` / `ci` / `chore`
 
 ## Checklist

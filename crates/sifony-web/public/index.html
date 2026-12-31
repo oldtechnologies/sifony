@@ -8,7 +8,7 @@
   <meta property="og:title" content="Sifony - Manages context for your agents">
   <meta property="og:description" content="One local place to manage memory, profile, skills, MCP configs, rules &amp; prompts across AI coding agents. Free (MIT), zero tokens, zero Docker, offline.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="/assets/social-preview.png">
+  <meta property="og:image" content="/assets/social-preview-light.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
@@ -29,7 +29,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/">
-        <img class="brand-logo logo-light" src="/assets/logo.png" alt="Sifony logo" width="28" height="28">
+        <img class="brand-logo logo-light" src="/assets/logo-light.png" alt="Sifony logo" width="28" height="28">
         <img class="brand-logo logo-dark" src="/assets/logo-dark.png" alt="Sifony logo" width="28" height="28">
         <span>Sifony</span>
       </a>
@@ -60,8 +60,38 @@
           </div>
 
           <div class="hero-media">
+            <div class="hero-terminal" aria-label="Sifony terminal preview">
+              <div class="term-bar">
+                <span class="term-dot"></span><span class="term-dot"></span><span class="term-dot"></span>
+                <span class="term-title">sifony</span>
+              </div>
+              <pre class="term-body"><code><span class="term-prompt">$</span> curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash
+<span class="term-muted">Installing sifony CLI + hooks... done</span>
+
+<span class="term-prompt">$</span> sifony status
+<span class="term-muted">Vault: ~/.sifony · 0 tokens · offline</span>
+
+<span class="term-prompt">$</span> sifony recall "auth refactor"
+<span class="term-muted">2 matches across Antigravity &amp; Claude</span></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="demos">
+      <div class="container">
+        <div class="demo-split">
+          <div class="demo-col">
+            <div class="demo-label">CLI</div>
             <div class="demo-frame">
-              <video data-theme-video src="/assets/demo.mp4" data-src-dark="/assets/demo-dark.mp4" data-src-light="/assets/demo.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview.png" aria-label="Sifony install and cross-agent recall demo"></video>
+              <video data-theme-video src="/assets/demo-cli-light.mp4" data-src-dark="/assets/demo-cli-dark.mp4" data-src-light="/assets/demo-cli-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony CLI install and cross-agent recall demo"></video>
+            </div>
+          </div>
+          <div class="demo-col">
+            <div class="demo-label">Desktop</div>
+            <div class="demo-frame">
+              <video data-theme-video src="/assets/demo-desktop-light.mp4" data-src-dark="/assets/demo-desktop-dark.mp4" data-src-light="/assets/demo-desktop-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony desktop app demo"></video>
             </div>
           </div>
         </div>
@@ -183,7 +213,7 @@
       <div class="footer-grid">
         <div class="footer-brand">
           <a class="brand" href="/">
-            <img class="brand-logo logo-light" src="/assets/logo.png" alt="Sifony logo" width="24" height="24">
+            <img class="brand-logo logo-light" src="/assets/logo-light.png" alt="Sifony logo" width="24" height="24">
             <img class="brand-logo logo-dark" src="/assets/logo-dark.png" alt="Sifony logo" width="24" height="24">
             <span>Sifony</span>
           </a>

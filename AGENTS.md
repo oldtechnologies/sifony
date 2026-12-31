@@ -1,4 +1,4 @@
-# Sifony — AI Agent Instructions & Coding Standards
+# Sifony - AI Agent Instructions & Coding Standards
 
 Follow these rules in every PR and commit for `oldtechnologies/sifony`.
 
