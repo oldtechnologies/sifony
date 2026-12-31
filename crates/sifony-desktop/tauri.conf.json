@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sifony",
+  "version": "0.2.2",
+  "identifier": "io.github.oldtechnologies.sifony",
+  "build": {
+    "frontendDist": "./ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Sifony",
+        "width": 1160,
+        "height": 800,
+        "minWidth": 1000,
+        "minHeight": 780,
+        "resizable": true,
+        "center": true,
+        "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 27
+        },
+        "visible": true,
+        "focus": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/icon.png"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk1NTI0QzUzRUQzRERFQjMKUldTejNqM3RVMHhTbFFWQ3IrTlY4a01zNnU4cG1McTRNUVE0Y0tRTG5JamRxUlpmcTFoQ2U2VmYK",
+      "endpoints": [
+        "https://github.com/oldtechnologies/sifony/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
