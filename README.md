@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <img src="assets/logo.png" alt="Sifony" width="120">
+    <img src="assets/logo-light.png" alt="Sifony" width="120">
   </picture>
 </p>
 
@@ -14,18 +14,21 @@
   <a href="https://crates.io/crates/sifony-cli"><img src="https://img.shields.io/crates/v/sifony-cli?style=flat-square" alt="Crates.io"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=oldtechnologies.sifony"><img src="https://img.shields.io/badge/VS%20Code-marketplace-007ACC?style=flat-square" alt="VS Code Marketplace"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License"></a>
-  <a href="https://github.com/oldtechnologies/sifony/stargazers"><img src="https://img.shields.io/github/stars/oldtechnologies/sifony?style=flat-square" alt="Stars"></a>
 </p>
 
 <p align="center">
-  Manage memory, profile, skills, MCP configs, rules &amp; prompts across Claude Code, Antigravity, Codex, Hermes, OpenClaw, and VS Code.<br>
-  Everything stays in plain local files under <code>~/.sifony/</code> — no cloud, no Docker, no API keys, no extra tokens.
+  Sync context across all your AI agents from <code>~/.sifony/</code> - plain local files, no cloud, no Docker, no API keys, no extra tokens.
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.gif">
-    <img src="assets/demo.gif" alt="Sifony install and cross-agent recall demo" width="880">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/demo-cli-dark.gif">
+    <img src="assets/demo-cli-light.gif" alt="Sifony CLI install and cross-agent recall demo" width="880">
+  </picture>
+  <br><br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/demo-desktop-dark.gif">
+    <img src="assets/demo-desktop-light.gif" alt="Sifony desktop app demo" width="880">
   </picture>
 </p>
 
@@ -35,6 +38,8 @@
 
 | | Sifony | Self-hosted DB / Docker tools | Cloud memory APIs |
 |---|---|---|---|
+| Manages | **Memory, profile, skills, MCP, rules & prompts** | Varies (mostly memory) | Varies (mostly memory) |
+| Agents | **Antigravity, Claude Code, Codex, Hermes, OpenClaw, VS Code** | Manual setup per tool | SDK / API per app |
 | Price | **Free (MIT)** | Free (infra cost) | Paid tiers / quotas |
 | Storage | **Plain JSONL (`~/.sifony/`)** | Postgres / Qdrant / Neo4j | Remote servers |
 | Setup | **1 command, 0 containers** | Docker + DB migrations | Accounts + API keys |
@@ -117,7 +122,7 @@ sifony help                            # Full command list
 
 ## Unified Agent Hub
 
-Manage memory, profile, skills, MCP configs, rules, and prompts across every AI agent from one local store (`~/.sifony/`):
+Manage context across all your AI agents from one local store (`~/.sifony/`):
 
 ```bash
 # 1. Detect installed agents (antigravity, vscode, claude-code, codex, hermes, openclaw)
@@ -195,7 +200,7 @@ No. Core capture, recall, search, pin, digest, compact, and MCP work 100% offlin
 No. The Rust binary runs in milliseconds and skips noisy read-only calls.
 
 **How do I update?**
-- Homebrew: `brew upgrade sifony`
+- Homebrew: `brew upgrade oldtechnologies/tap/sifony`
 - uv: `uv tool upgrade sifony`
 - pip: `pip install -U sifony`
 - Cargo: `cargo install sifony-cli`

@@ -30,7 +30,7 @@ pub struct AgentSpec {
 pub const AGENT_SPECS: &[AgentSpec] = &[
     AgentSpec {
         id: "antigravity",
-        display_name: "Antigravity (IDE & CLI)",
+        display_name: "Antigravity",
         detect_cmds: &["antigravity"],
         detect_dirs: &[".gemini/antigravity", ".antigravity-ide"],
         mcp_config_path: Some(".gemini/config/mcp_config.json"),
@@ -54,7 +54,7 @@ pub const AGENT_SPECS: &[AgentSpec] = &[
     },
     AgentSpec {
         id: "claude-code",
-        display_name: "Claude Code",
+        display_name: "Claude",
         detect_cmds: &["claude", "claude-code"],
         detect_dirs: &[".claude"],
         mcp_config_path: Some(".claude.json"),
@@ -66,7 +66,7 @@ pub const AGENT_SPECS: &[AgentSpec] = &[
     },
     AgentSpec {
         id: "codex",
-        display_name: "Codex CLI",
+        display_name: "Codex",
         detect_cmds: &["codex"],
         detect_dirs: &[".codex"],
         mcp_config_path: Some(".codex/mcp.json"),
@@ -78,7 +78,7 @@ pub const AGENT_SPECS: &[AgentSpec] = &[
     },
     AgentSpec {
         id: "hermes",
-        display_name: "Hermes Agent",
+        display_name: "Hermes",
         detect_cmds: &["hermes"],
         detect_dirs: &[".hermes"],
         mcp_config_path: None,

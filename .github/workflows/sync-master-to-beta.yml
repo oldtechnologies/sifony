@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   sync-master-to-beta:
@@ -24,7 +25,12 @@ jobs:
           set -euo pipefail
           git fetch origin master beta
           BEHIND="$(git rev-list --count origin/beta..origin/master)"
-          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+          if git diff --quiet origin/beta..origin/master; then
+            echo "No file diff between origin/beta and origin/master; skipping PR."
+            echo "behind=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+          fi
           echo "beta is behind master by $BEHIND commit(s)"
 
       - name: Open or update sync PR into beta
@@ -56,6 +62,7 @@ jobs:
           if [ -n "$EXISTING" ]; then
             git push origin "$BRANCH"
             echo "Updated existing sync PR #$EXISTING"
+            gh workflow run ci.yml --ref "$BRANCH" || true
             gh pr merge --auto --merge --delete-branch "$EXISTING" || true
           else
             git push --force-with-lease origin "$BRANCH"
@@ -64,5 +71,6 @@ jobs:
               --head "$BRANCH" \
               --title "chore(sync): merge master into beta" \
               --body "Automated sync after a \`master\` commit so future \`beta\` → \`master\` PRs stay conflict-free and \`PR Autofill\` keeps running.")"
+            gh workflow run ci.yml --ref "$BRANCH" || true
             gh pr merge --auto --merge --delete-branch "$PR_URL" || true
           fi
