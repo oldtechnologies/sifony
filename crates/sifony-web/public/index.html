@@ -60,19 +60,18 @@
           </div>
 
           <div class="hero-media">
-            <div class="hero-terminal" aria-label="Sifony terminal preview">
-              <div class="term-bar">
-                <span class="term-dot"></span><span class="term-dot"></span><span class="term-dot"></span>
-                <span class="term-title">sifony</span>
+            <div class="install-card" id="install" aria-label="Quick install">
+              <div class="tabs" role="tablist" aria-label="Install method">
+                <button class="tab-btn" role="tab" type="button" data-install="script" aria-selected="true">All-in-one</button>
+                <button class="tab-btn" role="tab" type="button" data-install="brew" aria-selected="false">Homebrew</button>
+                <button class="tab-btn" role="tab" type="button" data-install="uv" aria-selected="false">uv</button>
+                <button class="tab-btn" role="tab" type="button" data-install="pip" aria-selected="false">pip</button>
+                <button class="tab-btn" role="tab" type="button" data-install="cargo" aria-selected="false">Cargo</button>
               </div>
-              <pre class="term-body"><code><span class="term-prompt">$</span> curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash
-<span class="term-muted">Installing sifony CLI + hooks... done</span>
-
-<span class="term-prompt">$</span> sifony status
-<span class="term-muted">Vault: ~/.sifony · 0 tokens · offline</span>
-
-<span class="term-prompt">$</span> sifony recall "auth refactor"
-<span class="term-muted">2 matches across Antigravity &amp; Claude</span></code></pre>
+              <div class="code-bar">
+                <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash</code>
+                <button class="copy-btn" type="button" id="copy-install-btn" aria-label="Copy command"></button>
+              </div>
             </div>
           </div>
         </div>
@@ -81,36 +80,16 @@
 
     <section id="demos">
       <div class="container">
-        <div class="demo-split">
-          <div class="demo-col">
-            <div class="demo-label">CLI</div>
-            <div class="demo-frame">
-              <video data-theme-video src="/assets/demo-cli-light.mp4" data-src-dark="/assets/demo-cli-dark.mp4" data-src-light="/assets/demo-cli-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony CLI install and cross-agent recall demo"></video>
-            </div>
-          </div>
-          <div class="demo-col">
-            <div class="demo-label">Desktop</div>
-            <div class="demo-frame">
-              <video data-theme-video src="/assets/demo-desktop-light.mp4" data-src-dark="/assets/demo-desktop-dark.mp4" data-src-light="/assets/demo-desktop-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony desktop app demo"></video>
-            </div>
-          </div>
+        <div class="section-head">
+          <h2>Surfaces</h2>
+          <p>Use Sifony via the CLI, native desktop app, or editor extensions (Antigravity, VS Code, Open VSX, Cursor, Windsurf) - all sharing the same local files under <code>~/.sifony/</code>.</p>
         </div>
-      </div>
-    </section>
-
-    <section id="install">
-      <div class="container">
-        <div class="install-card" aria-label="Quick install">
-          <div class="tabs" role="tablist" aria-label="Install method">
-            <button class="tab-btn" role="tab" type="button" data-install="script" aria-selected="true">All-in-one</button>
-            <button class="tab-btn" role="tab" type="button" data-install="brew" aria-selected="false">Homebrew</button>
-            <button class="tab-btn" role="tab" type="button" data-install="uv" aria-selected="false">uv</button>
-            <button class="tab-btn" role="tab" type="button" data-install="pip" aria-selected="false">pip</button>
-            <button class="tab-btn" role="tab" type="button" data-install="cargo" aria-selected="false">Cargo</button>
+        <div class="demo-split">
+          <div class="demo-frame">
+            <video data-theme-video src="/assets/demo-cli-light.mp4" data-src-dark="/assets/demo-cli-dark.mp4" data-src-light="/assets/demo-cli-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony CLI install and cross-agent recall demo"></video>
           </div>
-          <div class="code-bar">
-            <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/oldtechnologies/sifony/master/install.sh | bash</code>
-            <button class="copy-btn" type="button" id="copy-install-btn" aria-label="Copy command"></button>
+          <div class="demo-frame">
+            <video data-theme-video src="/assets/demo-desktop-light.mp4" data-src-dark="/assets/demo-desktop-dark.mp4" data-src-light="/assets/demo-desktop-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony desktop app demo"></video>
           </div>
         </div>
       </div>
@@ -173,6 +152,26 @@
             <div class="stat-label">Compacted storage</div>
             <div class="stat-value">6 KB</div>
             <div class="stat-sub">1,000 events (.gz archive)</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Desktop binary</div>
+            <div class="stat-value">5.7 MB</div>
+            <div class="stat-sub">Tauri v2 + signed updater</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Desktop memory</div>
+            <div class="stat-value">29.2 MB</div>
+            <div class="stat-sub">Physical footprint (peak 29.5 MB)</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Desktop UI framework</div>
+            <div class="stat-value">None</div>
+            <div class="stat-sub">Vanilla ES modules, strict CSP</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">In-place updates</div>
+            <div class="stat-value">Signed</div>
+            <div class="stat-sub">App, CLI &amp; extensions in one place</div>
           </div>
         </div>
       </div>

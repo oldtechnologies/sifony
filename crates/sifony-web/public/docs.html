@@ -52,6 +52,7 @@
           <li><a href="#storage">Storage &amp; Schema</a></li>
           <li><a href="#privacy-rules">Privacy &amp; Redaction</a></li>
           <li><a href="#metrics">Metrics &amp; Doctor</a></li>
+          <li><a href="#desktop">Desktop App</a></li>
           <li><a href="#cleanup">Cleanup</a></li>
           <li><a href="#faq">FAQ</a></li>
         </ul>
@@ -260,6 +261,21 @@ cargo install sifony-cli                  # Cargo (Rust)</code></pre>
             <pre><code>sifony doctor                  # Health check for files, locks, and hooks
 sifony metrics --last 7        # Human-readable 7-day summary
 sifony metrics --last 7 --json # Machine-readable snapshot for bug reports</code></pre>
+          </div>
+        </section>
+
+        <section id="desktop">
+          <h2>Desktop App &amp; Extensions</h2>
+          <p>Optional local-first Tauri v2 desktop app (<code>crates/sifony-desktop</code>) - zero login, zero JS framework, signed in-place updates via GitHub Releases. Editor extensions support Antigravity, VS Code, Open VSX, Cursor, and Windsurf.</p>
+          <ul>
+            <li><strong>Binary size:</strong> 5.7 MB stripped release (with signed updater; 4.6 MB without).</li>
+            <li><strong>Memory footprint:</strong> 29.2 MB idle / 29.5 MB peak (<code>vmmap</code>, macOS arm64).</li>
+            <li><strong>Updates:</strong> Checks on launch when enabled; downloads, verifies signature, swaps in-place, and relaunches automatically.</li>
+            <li><strong>CLI &amp; extension updates:</strong> Detect and run updates directly from <em>Sifony (About)</em>.</li>
+          </ul>
+          <p>Download installers (<code>.dmg</code>, <code>.AppImage</code>, <code>.msi</code>/<code>.exe</code>) from <a href="https://github.com/oldtechnologies/sifony/releases/latest" rel="noopener noreferrer">GitHub Releases</a>, or build locally:</p>
+          <div class="code-block">
+            <pre><code>cargo build --release --manifest-path crates/sifony-desktop/Cargo.toml</code></pre>
           </div>
         </section>
 
