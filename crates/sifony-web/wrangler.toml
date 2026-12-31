@@ -18,13 +18,33 @@ run_worker_first = ["/api/*", "/download/*", "/dashboard.html"]
 # Then paste the returned database_id below and run migrations/*.sql
 [[d1_databases]]
 binding = "DB"
-database_name = "sifony-db"
-database_id = "773227a2-c9b6-4934-8a23-bde1efc6c73c"
+database_name = "sifony-db-prod"
+database_id = "8bed58d3-db29-4561-b209-872032a7dd81"
 
 [vars]
 GITHUB_REPO = "oldtechnologies/sifony"
+ENVIRONMENT = "production"
 # Set read token via secret (never commit):
 #   npx wrangler secret put STATS_TOKEN
+
+# Isolated beta environment (internal QA / DEV / ADMIN accounts only).
+[env.beta]
+name = "sifony-beta"
+workers_dev = true
+
+[env.beta.assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/*"]
+
+[[env.beta.d1_databases]]
+binding = "DB"
+database_name = "sifony-db-beta"
+database_id = "e5bcd6f5-0455-42f9-aa7f-ca7bf028de72"
+
+[env.beta.vars]
+GITHUB_REPO = "oldtechnologies/sifony"
+ENVIRONMENT = "beta"
 
 [observability]
 enabled = true
