@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.2.2](https://github.com/oldtechnologies/sifony/compare/v0.2.1...v0.2.2) (2026-12-30)
+
+
+### Features
+
+* **media:** fix demo overflow, add light/dark themes, redesign social preview ([43f14d7](https://github.com/oldtechnologies/sifony/commit/43f14d79df8d217c1dd0bdc3651bbf0c4e50b6e4))
+* **media:** fix demo overflow, add light/dark themes, redesign social preview ([11ec9b0](https://github.com/oldtechnologies/sifony/commit/11ec9b0a76d34a88fa8c29d842ffb4d4fbc016a4))
+
+
+### Bug Fixes
+
+* **ci,codeql:** use req_id in MCP errors and linear edge-punct strip ([ea84ebc](https://github.com/oldtechnologies/sifony/commit/ea84ebc41fca88d652b6a1c9a3c74d74e9bf5849))
+* **ci,core,ext,web:** address all 8 CodeRabbit comments from PR [#107](https://github.com/oldtechnologies/sifony/issues/107) ([de99614](https://github.com/oldtechnologies/sifony/commit/de996140a5ee5d62a3000640bfb2275f89dd1bbe))
+* **ci,ext:** avoid stale sync branch reuse and guard root vault mkdir ([75d29e7](https://github.com/oldtechnologies/sifony/commit/75d29e724c521cccf0de89495a2c65ce27453a0a))
+* **ci:** pass --repo to gh release upload in ai-extensions job ([13f7bd8](https://github.com/oldtechnologies/sifony/commit/13f7bd877c749b1968577d54aba6e9d09719b9ba))
+* **ci:** pass --repo to gh release upload when bundling AI adapters ([306a99d](https://github.com/oldtechnologies/sifony/commit/306a99d263dbc7a06b98d9e6589b615d32b0b11e))
+* **core,cli,ext:** fix 14 bugs from fresh-eyes code review ([eecc819](https://github.com/oldtechnologies/sifony/commit/eecc819eb984576192048b4d2c146257c43379a1))
+* **core,cli,ext:** fix 14 bugs from fresh-eyes review ([e05fcc7](https://github.com/oldtechnologies/sifony/commit/e05fcc7d9fa7b694675df9f62cab1e71caafa9de))
+* **core,web,ci:** resolve 8 CodeRabbit findings from PR [#111](https://github.com/oldtechnologies/sifony/issues/111) ([43e80e9](https://github.com/oldtechnologies/sifony/commit/43e80e9e7c963eb6eedbf4b96775a402dcad5fe7))
+* **core,web,ci:** resolve 8 CodeRabbit findings from PR [#111](https://github.com/oldtechnologies/sifony/issues/111) ([cb25f0e](https://github.com/oldtechnologies/sifony/commit/cb25f0ecd968c26a22ede4a71df7d931e7a9d953))
+* **release:** promote beta to master (1 commits) ([f24f078](https://github.com/oldtechnologies/sifony/commit/f24f078d3157ffaf5cd5febd12e9571b4fce1528))
+* **release:** promote beta to master (7 commits) ([3c8eacd](https://github.com/oldtechnologies/sifony/commit/3c8eacd0fce5dcf8497b1d14a4528aeec6dfadde))
+* **security,agents,ci:** antigravity skills path, PR [#107](https://github.com/oldtechnologies/sifony/issues/107) follow-ups, and 3-unit audit fixes ([b7a1556](https://github.com/oldtechnologies/sifony/commit/b7a155610aa3e1e3b4230ef54a78b2edcb02fbc7))
+* **security,agents:** fix antigravity skills path and 3-unit audit findings ([f500843](https://github.com/oldtechnologies/sifony/commit/f500843037fc54752ecf365de22c4e403c4b0d7e))
+* **security,ci:** close MCP ACL/parity gaps and auto-sync master to beta ([edddf7f](https://github.com/oldtechnologies/sifony/commit/edddf7f1bb4d075b779e61d3b11f4b115e6212d6))
+* **security,ci:** close MCP ACL/parity gaps and auto-sync master to beta ([c4554f2](https://github.com/oldtechnologies/sifony/commit/c4554f29dde093a045c48cbf0fa59943f4b2ba91))
+* **security:** harden MCP vault ACLs, import gz cap, ignore matcher, hooks.json, and telemetry cardinality ([739ec5e](https://github.com/oldtechnologies/sifony/commit/739ec5eb82ea87c1bdc914ad71efeaf718d12032))
+* **security:** harden remaining LOW findings across core, web, cli, and clean.sh ([a04bdc0](https://github.com/oldtechnologies/sifony/commit/a04bdc097977fce60ec6f866f943a1cd21617108))
+
 ## [0.2.1](https://github.com/oldtechnologies/sifony/compare/v0.2.0...v0.2.1) (2026-12-29)
 
 

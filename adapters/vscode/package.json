@@ -2,7 +2,7 @@
   "name": "sifony",
   "displayName": "Sifony",
   "description": "Manages context for your agents - free, local, zero tokens.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "oldtechnologies",
   "license": "MIT",
   "icon": "icon.png",
