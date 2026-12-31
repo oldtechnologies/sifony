@@ -61,6 +61,19 @@ Measured locally on macOS (`arm64`) with the Rust release binary:
 | 1,000 events compacted (`.gz`) | **6 KB** |
 | Background daemons / LLM calls | **0 / 0** |
 
+### Desktop App (Tauri v2)
+
+Measured locally on macOS (`arm64`) with the stripped release binary (`crates/sifony-desktop`):
+
+| Metric | Result |
+|---|---|
+| Desktop binary size (with signed updater) | **5.7 MB** |
+| Desktop binary size (without updater) | **4.6 MB** |
+| Physical memory footprint (`vmmap`, idle / peak) | **29.2 MB / 29.5 MB** |
+| Frontend JS framework | **None (vanilla ES modules)** |
+| Login / cloud / Docker required | **None** |
+| In-place updates | **Signed (`tauri-plugin-updater`)** |
+
 *Trade-off: keyword search over local JSONL instead of vector/semantic search - keeping Sifony fast, auditable, and zero-dependency.*
 
 ## Quick Install
@@ -89,6 +102,14 @@ cargo install sifony-cli
 ```
 
 *(Homebrew, pip, uv, and Cargo only install the `sifony` command - they never change your agent configs automatically. Run `install.sh` once if you want automatic hook setup.)*
+
+### Option 3: Desktop app (macOS / Linux / Windows)
+Download the latest installer (`.dmg`, `.AppImage`, `.msi`/`.exe`) from [GitHub Releases](https://github.com/oldtechnologies/sifony/releases/latest). After the first install, updates download, verify signatures, and relaunch automatically inside the app.
+
+To build from source instead:
+```bash
+cargo build --release --manifest-path crates/sifony-desktop/Cargo.toml
+```
 
 ## How It Works (3 Steps)
 
