@@ -171,9 +171,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
-            DIFF="$(git diff --name-only "${BASE_SHA}...HEAD" -- crates/sifony-desktop crates/sifony-core)" || DIFF="crates/sifony-desktop"
+            DIFF="$(git diff --name-only "${BASE_SHA}...HEAD" -- crates/sifony-desktop crates/sifony-core Cargo.toml Cargo.lock .github/workflows/ci.yml)" || DIFF="crates/sifony-desktop"
           elif [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            DIFF="$(git diff --name-only "${BASE_SHA}..HEAD" -- crates/sifony-desktop crates/sifony-core)" || DIFF="crates/sifony-desktop"
+            DIFF="$(git diff --name-only "${BASE_SHA}..HEAD" -- crates/sifony-desktop crates/sifony-core Cargo.toml Cargo.lock .github/workflows/ci.yml)" || DIFF="crates/sifony-desktop"
           else
             DIFF="crates/sifony-desktop"
           fi
