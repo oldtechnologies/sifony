@@ -32,8 +32,28 @@ pub fn get_events(
     let h = opt_str(host);
     let p = opt_str(project);
     match q {
-        Some(term) => search_events(&term, lim, p.as_deref(), h.as_deref(), None, None, d, None, None),
-        None => recall_events(lim, p.as_deref(), h.as_deref(), None, None, None, d, None, None),
+        Some(term) => search_events(
+            &term,
+            lim,
+            p.as_deref(),
+            h.as_deref(),
+            None,
+            None,
+            d,
+            None,
+            None,
+        ),
+        None => recall_events(
+            lim,
+            p.as_deref(),
+            h.as_deref(),
+            None,
+            None,
+            None,
+            d,
+            None,
+            None,
+        ),
     }
 }
 
@@ -66,10 +86,16 @@ pub fn run_compact(keep_days: u32, dry_run: bool) -> Result<CompactSummary, Stri
 }
 
 #[tauri::command]
-pub fn export_memory(fmt: String, days: Option<usize>, limit: Option<usize>) -> Result<String, String> {
+pub fn export_memory(
+    fmt: String,
+    days: Option<usize>,
+    limit: Option<usize>,
+) -> Result<String, String> {
     let norm = fmt.trim().to_ascii_lowercase();
     if norm == "gz" {
-        return Err("Use backup for binary gzip archives; preview supports json, jsonl, or md".to_string());
+        return Err(
+            "Use backup for binary gzip archives; preview supports json, jsonl, or md".to_string(),
+        );
     }
     let bytes = export_events(
         &norm,

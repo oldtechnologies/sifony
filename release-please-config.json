@@ -1,10 +1,9 @@
 {
-  "release-type": "simple",
+  "release-type": "rust",
   "packages": {
     ".": {
       "versioning": "always-bump-patch",
       "extra-files": [
-        { "type": "generic", "path": "Cargo.toml" },
         { "type": "generic", "path": "crates/sifony-cli/Cargo.toml" },
         { "type": "generic", "path": "pyproject.toml" },
         { "type": "generic", "path": "sifony_core.py" },
@@ -16,9 +15,7 @@
         { "type": "generic", "path": "adapters/codex/adapter.py" },
         { "type": "json", "path": "server.json", "jsonpath": "$.version" },
         { "type": "json", "path": "server.json", "jsonpath": "$.packages[0].version" },
-        { "type": "json", "path": "adapters/vscode/package.json", "jsonpath": "$.version" },
-        { "type": "generic", "path": "crates/sifony-desktop/Cargo.toml" },
-        { "type": "json", "path": "crates/sifony-desktop/tauri.conf.json", "jsonpath": "$.version" }
+        { "type": "json", "path": "adapters/vscode/package.json", "jsonpath": "$.version" }
       ]
     }
   }

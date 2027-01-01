@@ -106,7 +106,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, pathlib
-          for f in ["server.json", "glama.json", "release-please-config.json", ".release-please-manifest.json", "adapters/vscode/package.json"]:
+          for f in ["server.json", "glama.json", "release-please-config.json", ".release-please-manifest.json", "adapters/vscode/package.json", "crates/sifony-desktop/tauri.conf.json"]:
               json.loads(pathlib.Path(f).read_text(encoding="utf-8"))
               print("JSON OK:", f)
           PY
@@ -114,7 +114,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import tomllib, pathlib
-          for f in ["Cargo.toml", "crates/sifony-cli/Cargo.toml", "crates/sifony-core/Cargo.toml", "pyproject.toml"]:
+          for f in ["Cargo.toml", "crates/sifony-cli/Cargo.toml", "crates/sifony-core/Cargo.toml", "crates/sifony-desktop/Cargo.toml", "pyproject.toml"]:
               tomllib.loads(pathlib.Path(f).read_text(encoding="utf-8"))
               print("TOML OK:", f)
           PY

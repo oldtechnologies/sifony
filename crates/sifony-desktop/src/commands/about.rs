@@ -115,9 +115,17 @@ fn upgrade_args(manager: &str) -> Option<(&'static str, &'static [&'static str],
             &["upgrade", "oldtechnologies/tap/sifony"],
             "brew upgrade oldtechnologies/tap/sifony",
         )),
-        "uv" => Some(("uv", &["tool", "upgrade", "sifony"], "uv tool upgrade sifony")),
+        "uv" => Some((
+            "uv",
+            &["tool", "upgrade", "sifony"],
+            "uv tool upgrade sifony",
+        )),
         "pip" => Some(("pip", &["install", "-U", "sifony"], "pip install -U sifony")),
-        "Cargo" => Some(("cargo", &["install", "sifony-cli"], "cargo install sifony-cli")),
+        "Cargo" => Some((
+            "cargo",
+            &["install", "sifony-cli"],
+            "cargo install sifony-cli",
+        )),
         _ => None,
     }
 }
@@ -170,7 +178,10 @@ fn detect_extensions() -> Vec<ExtensionHost> {
     let home = user_home();
     // Each entry lists candidate extension directories for one editor host (Open VSX & VS Code Marketplace).
     let hosts: &[(&str, &[&str])] = &[
-        ("Antigravity", &[".antigravity-ide/extensions", ".antigravity/extensions"]),
+        (
+            "Antigravity",
+            &[".antigravity-ide/extensions", ".antigravity/extensions"],
+        ),
         ("VS Code", &[".vscode/extensions"]),
         ("Open VSX", &[".vscode-oss/extensions"]),
         ("Cursor", &[".cursor/extensions"]),
@@ -231,7 +242,9 @@ pub fn open_external_url(url: String) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     let status = Command::new("xdg-open").arg(trimmed).status();
     #[cfg(target_os = "windows")]
-    let status = Command::new("cmd").args(["/C", "start", "", trimmed]).status();
+    let status = Command::new("cmd")
+        .args(["/C", "start", "", trimmed])
+        .status();
     match status {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => Err(format!("Failed to open URL (exit {s}).")),
@@ -339,13 +352,19 @@ pub fn check_for_updates() -> UpdateCheckResult {
         }
     };
 
-    let tag = json.get("tag_name").and_then(Value::as_str).map(|s| s.trim_start_matches('v').to_string());
+    let tag = json
+        .get("tag_name")
+        .and_then(Value::as_str)
+        .map(|s| s.trim_start_matches('v').to_string());
     let release_url = json
         .get("html_url")
         .and_then(Value::as_str)
         .map(str::to_string)
         .unwrap_or(default_url);
-    let update_available = match (parse_version_tuple(&current), tag.as_deref().and_then(parse_version_tuple)) {
+    let update_available = match (
+        parse_version_tuple(&current),
+        tag.as_deref().and_then(parse_version_tuple),
+    ) {
         (Some(cur), Some(lat)) => lat > cur,
         _ => false,
     };
@@ -389,7 +408,12 @@ pub fn run_cli_update() -> CliUpdateResult {
                 ok: out.status.success(),
                 command: display_cmd.to_string(),
                 output: if combined.is_empty() {
-                    if out.status.success() { "CLI updated." } else { "Update command failed." }.to_string()
+                    if out.status.success() {
+                        "CLI updated."
+                    } else {
+                        "Update command failed."
+                    }
+                    .to_string()
                 } else {
                     combined
                 },
@@ -442,7 +466,10 @@ pub fn run_extension_update() -> CliUpdateResult {
             }
             Ok(out) => {
                 let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                logs.push(format!("{host}: failed ({})", if err.is_empty() { "exit error" } else { &err }));
+                logs.push(format!(
+                    "{host}: failed ({})",
+                    if err.is_empty() { "exit error" } else { &err }
+                ));
             }
             Err(_) => {
                 logs.push(format!("{host}: CLI '{cmd}' not found in PATH"));
@@ -471,14 +498,29 @@ mod tests {
 
     #[test]
     fn detect_manager_known_paths() {
-        assert_eq!(detect_manager(Path::new("/opt/homebrew/Cellar/sifony/0.2.1/bin/sifony")).0, "Homebrew");
-        assert_eq!(detect_manager(Path::new("/Users/a/.local/share/uv/tools/sifony/bin/sifony")).0, "uv");
-        assert_eq!(detect_manager(Path::new("/Users/a/.cargo/bin/sifony")).0, "Cargo");
+        assert_eq!(
+            detect_manager(Path::new("/opt/homebrew/Cellar/sifony/0.2.1/bin/sifony")).0,
+            "Homebrew"
+        );
+        assert_eq!(
+            detect_manager(Path::new(
+                "/Users/a/.local/share/uv/tools/sifony/bin/sifony"
+            ))
+            .0,
+            "uv"
+        );
+        assert_eq!(
+            detect_manager(Path::new("/Users/a/.cargo/bin/sifony")).0,
+            "Cargo"
+        );
     }
 
     #[test]
     fn ext_version_parsing() {
-        assert_eq!(parse_ext_version("oldtechnologies.sifony-0.2.2-universal"), Some("0.2.2".to_string()));
+        assert_eq!(
+            parse_ext_version("oldtechnologies.sifony-0.2.2-universal"),
+            Some("0.2.2".to_string())
+        );
         assert_eq!(parse_ext_version("sifony-0.1.5"), Some("0.1.5".to_string()));
         assert_eq!(parse_ext_version("other.ext-1.0.0"), None);
     }
@@ -487,8 +529,12 @@ mod tests {
     fn url_allowlist_strict() {
         assert!(is_allowed_url("https://www.sifony.com"));
         assert!(is_allowed_url("https://www.oldtechnologies.com"));
-        assert!(is_allowed_url("https://github.com/oldtechnologies/sifony/releases"));
-        assert!(!is_allowed_url("https://github.com/oldtechnologies/sifony-evil"));
+        assert!(is_allowed_url(
+            "https://github.com/oldtechnologies/sifony/releases"
+        ));
+        assert!(!is_allowed_url(
+            "https://github.com/oldtechnologies/sifony-evil"
+        ));
         assert!(!is_allowed_url("https://evil.example.com"));
         assert!(!is_allowed_url("file:///etc/passwd"));
     }
