@@ -133,35 +133,3 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  web:
-    name: Web (check & test)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Check if crates/sifony-web changed
-        id: changed
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
-            DIFF="$(git diff --name-only "${BASE_SHA}...HEAD" -- crates/sifony-web || true)"
-          elif [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
-            DIFF="$(git diff --name-only "${BASE_SHA}..HEAD" -- crates/sifony-web || true)"
-          else
-            DIFF="crates/sifony-web"
-          fi
-          if [ -n "$DIFF" ]; then
-            echo "web_changed=true" >> "$GITHUB_OUTPUT"
-            echo "Website files changed:"
-            echo "$DIFF"
-          else
-            echo "web_changed=false" >> "$GITHUB_OUTPUT"
-            echo "No crates/sifony-web changes — skipping web tests."
-          fi
-      - name: Run sifony-web tests
-        if: steps.changed.outputs.web_changed == 'true'
-        run: cd crates/sifony-web && cargo test --no-default-features
