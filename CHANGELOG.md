@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.2.4](https://github.com/oldtechnologies/sifony/compare/v0.2.3...v0.2.4) (2027-01-01)
+
+
+### Features
+
+* **release:** promote beta to master (18 commits) ([357895b](https://github.com/oldtechnologies/sifony/commit/357895bee3b463f5b7eb7ba4a136b8b146fd880b))
+* **web:** add beta Worker env, D1 prod/beta split, and QA/DEV/ADMIN gate ([a79ea6d](https://github.com/oldtechnologies/sifony/commit/a79ea6d4191e84c53a74a7dfefe4b278244afa4d))
+* **web:** add beta Worker env, D1 prod/beta split, and QA/DEV/ADMIN gate ([3749755](https://github.com/oldtechnologies/sifony/commit/3749755c341169992824c8f06dce4be8d1a2ff2f))
+* **web:** move install card to hero, add Surfaces videos and desktop benchmarks ([c33feaa](https://github.com/oldtechnologies/sifony/commit/c33feaa742faad0ed198e272272b16e5935f2355))
+* **web:** move install card to hero, add Surfaces videos and desktop benchmarks ([4aa31f1](https://github.com/oldtechnologies/sifony/commit/4aa31f1b2f3fa2f8f5ffaa64b81ca167525469af))
+
+
+### Bug Fixes
+
+* **ci:** compare old_sha in auto-update and set CodeRabbit to chill ([6316bd2](https://github.com/oldtechnologies/sifony/commit/6316bd248f48afc6e6605de2984d171df036506e))
+* **ci:** route Dependabot by author, paginate PR updates, dispatch CI ([5fbdd79](https://github.com/oldtechnologies/sifony/commit/5fbdd7931a10de07b8e93e109d8b818c593cb3b3))
+* **ci:** run desktop checks when git diff fails ([13037c0](https://github.com/oldtechnologies/sifony/commit/13037c00e8879e5183aae3146d52b5a1bda71089))
+* **ci:** use PR_UPDATE_TOKEN for auto-merge and wait for new SHA ([cc43cca](https://github.com/oldtechnologies/sifony/commit/cc43cca28d0725217dd715fe63961fa403eed7c7))
+* **ci:** widen desktop path filter to workspace manifests and workflow ([79cc538](https://github.com/oldtechnologies/sifony/commit/79cc5383b5872d83816c835e0676b700ced83958))
+* **desktop:** add 24px layer to Windows icon.ico ([43f1af4](https://github.com/oldtechnologies/sifony/commit/43f1af4188229bd17992695460ca3c3e6e6f3a81))
+* **desktop:** add multi-size icon.ico for Windows builds ([a4bcbfa](https://github.com/oldtechnologies/sifony/commit/a4bcbfab2ab10d815e760a3d9d967f5352a1afe2))
+* **desktop:** add multi-size icon.ico for Windows builds ([a538402](https://github.com/oldtechnologies/sifony/commit/a53840265f2f462c58b7fb6811f0b7c8ef717414))
+* **release:** restore simple strategy with Cargo.lock updates and demo path ([170bddf](https://github.com/oldtechnologies/sifony/commit/170bddf1ff2a56d38aa5831c03c088faff4c0ee8))
+* **web,ci:** resolve beta promotion blockers and deploy guard ([9bd5376](https://github.com/oldtechnologies/sifony/commit/9bd5376d4a4c788b8026b78e92c50b94a5a87b12))
+* **web,ci:** resolve beta promotion blockers and deploy guard ([7813849](https://github.com/oldtechnologies/sifony/commit/7813849344f292814a6f5f6b42c4f2c4450e0c00))
+
 ## [0.2.3](https://github.com/oldtechnologies/sifony/compare/v0.2.2...v0.2.3) (2026-12-31)
 
 
