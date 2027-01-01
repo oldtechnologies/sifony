@@ -1,4 +1,4 @@
-// Usage -> Activity view: Metrics-matching 3x2 statCard grid + simplified monochrome charts.
+// Usage -> Activity view: Metrics-matching 3x2 statCard grid + 6 monochrome charts with daily averages.
 import { call, el, statCard } from "../core.js";
 import {
   buildStackedBarChart,
@@ -24,6 +24,13 @@ export async function renderUsageActivity(ctx) {
 
   const k = summary.kpis || {};
   const daily = summary.daily || [];
+  const dayCount = Math.max(1, daily.length || summary.last_days || state.days);
+  const avgSpend = Number(k.total_spend_usd || 0) / dayCount;
+  const avgReq = Number(k.requests || 0) / dayCount;
+  const avgTok = Number(k.total_tokens || 0) / dayCount;
+  const avgCached = Number(k.cache_read_tokens || 0) / dayCount;
+  const avgOut = (Number(k.output_tokens || 0) + Number(k.reasoning_tokens || 0)) / dayCount;
+
   const actions = buildUsageControls({
     state,
     onChange: () => renderUsageActivity(ctx),
@@ -39,13 +46,11 @@ export async function renderUsageActivity(ctx) {
     statCard("Output tokens", fmtTokens(k.output_tokens), "export", null, `Blended ${fmtUsd(k.blended_per_1m)}/1M`),
   );
 
-  const openRequests = () => ctx.navigate("usage_requests");
-
   const chartsRow1 = el("div", { class: "grid-2", style: "flex-shrink:0" },
     el("div", { class: "card stack" },
       el("div", { class: "card-head" },
         el("h2", { text: "Daily spend" }),
-        el("span", { class: "mono muted", text: `${summary.since} → ${summary.until}` }),
+        el("span", { class: "mono muted", text: `${fmtUsd(avgSpend)}/d avg` }),
       ),
       buildStackedBarChart({
         daily,
@@ -57,7 +62,7 @@ export async function renderUsageActivity(ctx) {
     el("div", { class: "card stack" },
       el("div", { class: "card-head" },
         el("h2", { text: "Request volume" }),
-        el("button", { class: "btn-link", type: "button", text: "Explore ›", onclick: openRequests }),
+        el("span", { class: "mono muted", text: `${fmtTokens(avgReq)}/d avg` }),
       ),
       buildStackedBarChart({
         daily,
@@ -72,7 +77,7 @@ export async function renderUsageActivity(ctx) {
     el("div", { class: "card stack" },
       el("div", { class: "card-head" },
         el("h2", { text: "Token breakdown" }),
-        el("button", { class: "btn-link", type: "button", text: "Explore ›", onclick: openRequests }),
+        el("span", { class: "mono muted", text: `${fmtTokens(avgTok)}/d avg` }),
       ),
       buildStackedBarChart({
         daily,
@@ -87,7 +92,7 @@ export async function renderUsageActivity(ctx) {
     el("div", { class: "card stack" },
       el("div", { class: "card-head" },
         el("h2", { text: "Prompt caching" }),
-        el("button", { class: "btn-link", type: "button", text: "Explore ›", onclick: openRequests }),
+        el("span", { class: "mono muted", text: `${fmtTokens(avgCached)}/d avg` }),
       ),
       buildStackedBarChart({
         daily,
@@ -115,14 +120,14 @@ export async function renderUsageActivity(ctx) {
     ),
     el("div", { class: "card stack" },
       el("div", { class: "card-head" },
-        el("h2", { text: "Blended cost" }),
-        el("span", { class: "mono muted", text: `${fmtUsd(k.blended_per_1m)}/1M avg` }),
+        el("h2", { text: "Output tokens" }),
+        el("span", { class: "mono muted", text: `${fmtTokens(avgOut)}/d avg` }),
       ),
       buildStackedBarChart({
         daily,
         showLegend: false,
-        series: [{ label: "Cost / 1M", color: "var(--text)", opacity: 0.9, get: (d) => d.blended_per_1m || 0 }],
-        fmtAxis: fmtUsd,
+        series: [{ label: "Output", color: "var(--text)", opacity: 0.9, get: (d) => (d.output_tokens || 0) + (d.reasoning_tokens || 0) }],
+        fmtAxis: fmtTokens,
       }),
     ),
   );

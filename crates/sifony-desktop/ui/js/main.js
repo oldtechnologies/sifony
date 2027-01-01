@@ -213,7 +213,7 @@ const SECTION_INDEX = [
   { view: "usage_activity", label: "Token breakdown", hint: "Activity", match: "Token breakdown" },
   { view: "usage_activity", label: "Prompt caching", hint: "Activity", match: "Prompt caching" },
   { view: "usage_activity", label: "Cache hit", hint: "Activity", match: "Cache hit" },
-  { view: "usage_activity", label: "Blended cost", hint: "Activity", match: "Blended cost" },
+  { view: "usage_activity", label: "Output tokens", hint: "Activity", match: "Output tokens" },
   { view: "usage_requests", label: "Requests table", hint: "Requests", match: "Requests (" },
   { view: "metrics", label: "Activity chart", hint: "Metrics", match: "Activity chart" },
   { view: "metrics", label: "Agent usage", hint: "Metrics", match: "Agent usage" },
