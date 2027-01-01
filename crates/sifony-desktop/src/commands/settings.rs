@@ -24,7 +24,8 @@ fn obsidian_installed() -> bool {
         }
         if let Some(h) = &home {
             if h.join("Applications/Obsidian.app").exists()
-                || h.join("Library/Application Support/obsidian/obsidian.json").exists()
+                || h.join("Library/Application Support/obsidian/obsidian.json")
+                    .exists()
             {
                 return true;
             }
@@ -67,7 +68,9 @@ fn write_file_atomic(path: &Path, content: &str) -> Result<(), String> {
     }
     let tmp = path.with_file_name(format!(
         ".{}.tmp",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("sifony")
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("sifony")
     ));
     fs::write(&tmp, content).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| {
@@ -117,7 +120,10 @@ pub fn pick_folder(prompt: Option<String>) -> Result<Option<String>, String> {
         if !out.status.success() {
             return Ok(None); // User cancelled dialog.
         }
-        let path = String::from_utf8_lossy(&out.stdout).trim().trim_end_matches('/').to_string();
+        let path = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
         Ok(if path.is_empty() { None } else { Some(path) })
     }
     #[cfg(target_os = "linux")]
@@ -155,7 +161,10 @@ pub fn pick_folder(prompt: Option<String>) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub fn save_settings(config: SifonyConfig, ignore_content: String) -> Result<SettingsPayload, String> {
+pub fn save_settings(
+    config: SifonyConfig,
+    ignore_content: String,
+) -> Result<SettingsPayload, String> {
     save_config(&config, None)?;
     let p = ignore_path(None);
     write_file_atomic(&p, &ignore_content)?;
@@ -178,6 +187,9 @@ mod tests {
             sanitize_dialog_prompt(Some("Pick \"dir\" \\; $(rm -rf /)`'".to_string())),
             "Pick dir  (rm -rf )"
         );
-        assert_eq!(sanitize_dialog_prompt(Some("'''\"\"\\".to_string())), "Select folder");
+        assert_eq!(
+            sanitize_dialog_prompt(Some("'''\"\"\\".to_string())),
+            "Select folder"
+        );
     }
 }
