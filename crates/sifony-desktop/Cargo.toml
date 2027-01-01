@@ -1,13 +1,11 @@
 [package]
 name = "sifony-desktop"
-version = "0.2.3" # x-release-please-version
 description = "Local-first, zero-login desktop UI for Sifony"
-edition = "2021"
-license = "MIT"
-authors = ["Old Technologies"]
-repository = "https://github.com/oldtechnologies/sifony"
-
-[workspace]
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
 
 [lib]
 name = "sifony_desktop_lib"
@@ -17,16 +15,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde.workspace = true
+serde_json.workspace = true
 sifony-core = { path = "../sifony-core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
-
-[profile.release]
-opt-level = "z"
-lto = true
-codegen-units = 1
-strip = true
-panic = "abort"

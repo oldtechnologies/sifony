@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Sifony",
-  "version": "0.2.3",
   "identifier": "io.github.oldtechnologies.sifony",
   "build": {
     "frontendDist": "./ui"
@@ -37,7 +36,8 @@
     "targets": "all",
     "createUpdaterArtifacts": true,
     "icon": [
-      "icons/icon.png"
+      "icons/icon.png",
+      "icons/icon.ico"
     ]
   },
   "plugins": {

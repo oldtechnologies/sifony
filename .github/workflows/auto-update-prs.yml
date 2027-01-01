@@ -1,0 +1,63 @@
+name: Auto-Update Beta PRs
+
+on:
+  push:
+    branches: [beta]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  update-open-prs:
+    name: Update open same-repo PRs targeting beta
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update out-of-date PR branches
+        env:
+          # Prefer optional PR_UPDATE_TOKEN so GitHub triggers pull_request checks natively;
+          # fall back to GITHUB_TOKEN and dispatch ci.yml once the updated head commit lands.
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          HAS_PAT: ${{ secrets.PR_UPDATE_TOKEN != '' }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Paginate all open PRs targeting beta before filtering out drafts and external forks.
+          PRS="$(gh api --paginate "repos/${REPO}/pulls?state=open&base=beta&per_page=100" \
+            --jq '.[] | select(.draft == false and .head.repo.full_name == "'"$REPO"'") | "\(.number) \(.head.ref) \(.head.sha)"')"
+          if [ -z "$PRS" ]; then
+            echo "No open same-repo PRs targeting beta."
+            exit 0
+          fi
+          while IFS=' ' read -r num branch old_sha; do
+            # Skip PRs already up to date with beta (avoids waiting for a no-op update).
+            behind="$(gh api "repos/${REPO}/compare/${old_sha}...beta" --jq '.ahead_by' 2>/dev/null || echo "0")"
+            if [ "${behind:-0}" -eq 0 ]; then
+              echo "PR #$num ($branch) already contains beta tip."
+              continue
+            fi
+            echo "Updating PR #$num ($branch, behind by $behind)..."
+            if ! gh api --method PUT "repos/${REPO}/pulls/${num}/update-branch" >/dev/null; then
+              echo "Skipped PR #$num (conflict or update rejected)."
+              continue
+            fi
+            if [ "$HAS_PAT" != "true" ]; then
+              # update-branch returns 202 asynchronously; wait until head SHA advances (max 30s).
+              updated="false"
+              for _ in 1 2 3 4 5 6; do
+                sleep 5
+                new_sha="$(gh api "repos/${REPO}/pulls/${num}" --jq '.head.sha')"
+                if [ -n "$new_sha" ] && [ "$new_sha" != "$old_sha" ]; then
+                  updated="true"
+                  break
+                fi
+              done
+              if [ "$updated" = "true" ]; then
+                gh workflow run ci.yml --repo "$REPO" --ref "$branch" || true
+              else
+                echo "Timed out waiting for PR #$num head SHA to advance; skipping CI dispatch."
+              fi
+            fi
+          done <<< "$PRS"

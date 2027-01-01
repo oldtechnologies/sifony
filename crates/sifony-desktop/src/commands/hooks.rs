@@ -41,7 +41,9 @@ fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
     }
     let tmp = path.with_file_name(format!(
         ".{}.tmp",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("sifony")
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("sifony")
     ));
     fs::write(&tmp, content).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| {
@@ -119,10 +121,7 @@ pub fn get_hooks_info() -> HooksPayload {
     }))
     .unwrap_or_default();
 
-    let tool_count = mcp_tools_schema()
-        .as_array()
-        .map(|a| a.len())
-        .unwrap_or(7);
+    let tool_count = mcp_tools_schema().as_array().map(|a| a.len()).unwrap_or(7);
 
     let custom_steering = home_dir(None).join(".sifony/steering.md");
     let steering_snippet = fs::read_to_string(&custom_steering)
@@ -146,8 +145,7 @@ pub fn save_steering_snippet(content: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn write_steering_rules(agent_id: String) -> Result<String, String> {
-    let spec = find_agent_spec(&agent_id)
-        .ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
+    let spec = find_agent_spec(&agent_id).ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
     let rel = spec
         .rules_file
         .ok_or_else(|| format!("{} does not define a rules file", spec.display_name))?;
@@ -167,8 +165,7 @@ pub fn write_steering_rules(agent_id: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn remove_steering_rules(agent_id: String) -> Result<String, String> {
-    let spec = find_agent_spec(&agent_id)
-        .ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
+    let spec = find_agent_spec(&agent_id).ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
     let rel = spec
         .rules_file
         .ok_or_else(|| format!("{} does not define a rules file", spec.display_name))?;
@@ -193,16 +190,14 @@ pub fn remove_steering_rules(agent_id: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn connect_agent_mcp(agent_id: String) -> Result<String, String> {
-    let spec = find_agent_spec(&agent_id)
-        .ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
+    let spec = find_agent_spec(&agent_id).ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
     let rel = spec
         .mcp_config_path
         .ok_or_else(|| format!("{} does not define an MCP config path", spec.display_name))?;
     let path = home_dir(None).join(rel);
     let mut doc = if path.is_file() {
         let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        serde_json::from_str::<Value>(&raw)
-            .map_err(|e| format!("Invalid JSON in ~/{rel}: {e}"))?
+        serde_json::from_str::<Value>(&raw).map_err(|e| format!("Invalid JSON in ~/{rel}: {e}"))?
     } else {
         json!({})
     };
@@ -230,8 +225,7 @@ pub fn connect_agent_mcp(agent_id: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn disconnect_agent_mcp(agent_id: String) -> Result<String, String> {
-    let spec = find_agent_spec(&agent_id)
-        .ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
+    let spec = find_agent_spec(&agent_id).ok_or_else(|| format!("Unknown agent '{agent_id}'"))?;
     let rel = spec
         .mcp_config_path
         .ok_or_else(|| format!("{} does not define an MCP config path", spec.display_name))?;
@@ -240,8 +234,8 @@ pub fn disconnect_agent_mcp(agent_id: String) -> Result<String, String> {
         return Ok(format!("Sifony MCP is not configured in ~/{rel}"));
     }
     let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let mut doc = serde_json::from_str::<Value>(&raw)
-        .map_err(|e| format!("Invalid JSON in ~/{rel}: {e}"))?;
+    let mut doc =
+        serde_json::from_str::<Value>(&raw).map_err(|e| format!("Invalid JSON in ~/{rel}: {e}"))?;
     if let Some(servers) = doc
         .get_mut(spec.mcp_root_key)
         .and_then(|v| v.as_object_mut())

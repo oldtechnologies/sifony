@@ -123,6 +123,7 @@ mod edge {
                 "type": match self.role.as_str() {
                     "admin" => "Admin",
                     "dev" => "Dev",
+                    "qa" => "QA",
                     _ => "User",
                 },
                 "google_connected": self.google_email.is_some(),
@@ -1492,10 +1493,62 @@ mod edge {
         redirect_with_cookies(&dest, &[])
     }
 
+    fn is_beta_env(env: &Env) -> bool {
+        env.var("ENVIRONMENT")
+            .map(|v| v.to_string().eq_ignore_ascii_case("beta"))
+            .unwrap_or(false)
+    }
+
+    fn is_beta_public_path(path: &str) -> bool {
+        matches!(
+            path,
+            "/api/health"
+                | "/auth.html"
+                | "/auth"
+                | "/styles.css"
+                | "/app.js"
+                | "/favicon.ico"
+                | "/favicon-16x16.png"
+                | "/favicon-32x32.png"
+                | "/favicon-48x48.png"
+                | "/icon-192.png"
+                | "/icon-512.png"
+                | "/apple-touch-icon.png"
+        ) || path.starts_with("/api/auth/")
+            || path.starts_with("/assets/")
+    }
+
+    fn is_beta_allowed_role(role: &str) -> bool {
+        matches!(role, "admin" | "dev" | "qa")
+    }
+
     #[event(fetch)]
     pub async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         let path = req.path();
         let method = req.method();
+
+        // Beta environment restricts all pages and APIs to logged-in QA / DEV / ADMIN accounts.
+        if is_beta_env(&env) && !is_beta_public_path(&path) {
+            let user = current_user(&req, &env).await?;
+            let is_api = path.starts_with("/api/") || path.starts_with("/download/");
+            match user {
+                Some(u) if is_beta_allowed_role(&u.role) => {}
+                Some(_) => {
+                    return if is_api {
+                        json_response(403, &json!({ "error": "Beta access requires QA, DEV, or ADMIN role." }))
+                    } else {
+                        Response::error("Forbidden: beta access requires QA, DEV, or ADMIN role.", 403)
+                    };
+                }
+                None => {
+                    return if is_api {
+                        json_response(401, &json!({ "error": "Authentication required for beta environment." }))
+                    } else {
+                        redirect_with_cookies("/auth.html", &[])
+                    };
+                }
+            }
+        }
 
         match (method, path.as_str()) {
             (Method::Get, "/api/health") => {

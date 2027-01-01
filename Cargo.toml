@@ -3,6 +3,11 @@ resolver = "2"
 members = [
     "crates/sifony-core",
     "crates/sifony-cli",
+    "crates/sifony-desktop",
+]
+default-members = [
+    "crates/sifony-core",
+    "crates/sifony-cli",
 ]
 
 [workspace.package]
@@ -13,6 +18,10 @@ authors = ["Old Technologies"]
 repository = "https://github.com/oldtechnologies/sifony"
 keywords = ["ai", "memory", "mcp", "cli", "agents"]
 categories = ["command-line-utilities", "development-tools"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [profile.release]
 opt-level = "z"
