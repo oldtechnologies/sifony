@@ -19,6 +19,23 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@v5
         with:
+          # Use GITHUB_TOKEN for tag/release creation so tag-push triggers do not double-run release workflows.
+          skip-github-pull-request: true
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          versioning-strategy: always-bump-patch
+
+  release-pr:
+    needs: release-please
+    runs-on: ubuntu-latest
+    steps:
+      - id: release-pr
+        uses: googleapis/release-please-action@v5
+        with:
+          # Prefer PR_UPDATE_TOKEN so release PR updates trigger pull_request CI automatically.
+          # Separate job ensures a PR update failure never blocks build-assets or publish.
+          token: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          skip-github-release: true
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           versioning-strategy: always-bump-patch
