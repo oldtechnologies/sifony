@@ -28,7 +28,8 @@ jobs:
         run: gh pr merge --auto --merge --delete-branch "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Prefer optional PR_UPDATE_TOKEN (also add as Dependabot secret) so beta push workflows trigger natively.
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
 
   same-repo:
     name: Auto-merge (same-repo PR)
@@ -43,4 +44,5 @@ jobs:
         run: gh pr merge --auto --merge --delete-branch "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Prefer optional PR_UPDATE_TOKEN so beta push workflows (deploy-beta, auto-update-prs, ci) trigger natively.
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
