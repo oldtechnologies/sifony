@@ -53,7 +53,10 @@ mod tests {
     fn opt_str_trims_and_filters_empty() {
         assert_eq!(opt_str(None), None);
         assert_eq!(opt_str(Some("   ".to_string())), None);
-        assert_eq!(opt_str(Some("  hello  ".to_string())), Some("hello".to_string()));
+        assert_eq!(
+            opt_str(Some("  hello  ".to_string())),
+            Some("hello".to_string())
+        );
     }
 
     #[test]
@@ -64,6 +67,9 @@ mod tests {
             display_path(&home.join(".sifony/logs"), Some(home)),
             "~/.sifony/logs"
         );
-        assert_eq!(display_path(Path::new("/var/log/x"), Some(home)), "/var/log/x");
+        assert_eq!(
+            display_path(Path::new("/var/log/x"), Some(home)),
+            "/var/log/x"
+        );
     }
 }
