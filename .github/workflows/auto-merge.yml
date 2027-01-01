@@ -13,7 +13,8 @@ jobs:
   dependabot:
     name: Dependabot (patch & minor)
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    # Route by PR author (not github.actor) so reopened Dependabot PRs still hit the semver filter.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
       - name: Dependabot metadata
         id: metadata
@@ -32,9 +33,9 @@ jobs:
   same-repo:
     name: Auto-merge (same-repo PR)
     runs-on: ubuntu-latest
-    # Never auto-merge external fork PRs or draft PRs.
+    # Never auto-merge external fork PRs, draft PRs, or Dependabot major PRs.
     if: >-
-      github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     steps:

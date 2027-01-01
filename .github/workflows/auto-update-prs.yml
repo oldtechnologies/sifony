@@ -7,6 +7,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   update-open-prs:
@@ -15,18 +16,27 @@ jobs:
     steps:
       - name: Update out-of-date PR branches
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Prefer optional PR_UPDATE_TOKEN so GitHub triggers pull_request checks natively;
+          # fall back to GITHUB_TOKEN and dispatch ci.yml explicitly on updated heads.
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          HAS_PAT: ${{ secrets.PR_UPDATE_TOKEN != '' }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Only update non-draft PRs whose head branch lives in this repository (never external forks).
-          PRS="$(gh pr list --repo "$REPO" --base beta --state open --json number,isDraft,headRepository,headRepositoryOwner \
-            --jq '.[] | select(.isDraft == false and .headRepositoryOwner.login + "/" + .headRepository.name == "'"$REPO"'") | .number')"
+          # Paginate all open PRs targeting beta before filtering out drafts and external forks.
+          PRS="$(gh api --paginate "repos/${REPO}/pulls?state=open&base=beta&per_page=100" \
+            --jq '.[] | select(.draft == false and .head.repo.full_name == "'"$REPO"'") | "\(.number) \(.head.ref)"')"
           if [ -z "$PRS" ]; then
             echo "No open same-repo PRs targeting beta."
             exit 0
           fi
-          for num in $PRS; do
-            echo "Updating PR #$num..."
-            gh api --method PUT "repos/${REPO}/pulls/${num}/update-branch" >/dev/null || echo "Skipped PR #$num (up-to-date or conflict)."
-          done
+          while IFS=' ' read -r num branch; do
+            echo "Updating PR #$num ($branch)..."
+            if gh api --method PUT "repos/${REPO}/pulls/${num}/update-branch" >/dev/null; then
+              if [ "$HAS_PAT" != "true" ]; then
+                gh workflow run ci.yml --repo "$REPO" --ref "$branch" || true
+              fi
+            else
+              echo "Skipped PR #$num (up-to-date or conflict)."
+            fi
+          done <<< "$PRS"
