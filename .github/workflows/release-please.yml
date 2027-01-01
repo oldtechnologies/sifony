@@ -44,3 +44,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: gh workflow run publish.yml -R "${{ github.repository }}" -f tag="$TAG"
+
+      - name: Dispatch desktop-release.yml for signed Tauri installers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh workflow run desktop-release.yml -R "${{ github.repository }}" --ref "$TAG"
