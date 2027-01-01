@@ -37,7 +37,7 @@ jobs:
             {
               echo "### Rust Coverage"
               echo '```'
-              cargo llvm-cov --workspace --summary-only || true
+              cargo llvm-cov --summary-only || true
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -195,10 +195,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: steps.changed.outputs.changed == 'true'
         with:
-          workspaces: crates/sifony-desktop
+          workspaces: .
       - name: Clippy & tests (desktop)
         if: steps.changed.outputs.changed == 'true'
         run: |
-          cargo clippy --manifest-path crates/sifony-desktop/Cargo.toml --all-targets -- -D warnings
-          cargo test --manifest-path crates/sifony-desktop/Cargo.toml
+          cargo clippy -p sifony-desktop --all-targets -- -D warnings
+          cargo test -p sifony-desktop
 
