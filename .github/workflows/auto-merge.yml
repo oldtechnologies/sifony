@@ -40,9 +40,20 @@ jobs:
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     steps:
+      - name: Check for event-producing token
+        id: token
+        env:
+          HAS_PR_UPDATE_TOKEN: ${{ secrets.PR_UPDATE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_PR_UPDATE_TOKEN" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR_UPDATE_TOKEN is not set; skipping auto-merge so beta push workflows are not suppressed by GITHUB_TOKEN."
+          fi
       - name: Enable auto-merge for trusted same-repo PR
+        if: steps.token.outputs.ready == 'true'
         run: gh pr merge --auto --merge --delete-branch "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          # Prefer optional PR_UPDATE_TOKEN so beta push workflows (deploy-beta, auto-update-prs, ci) trigger natively.
-          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
