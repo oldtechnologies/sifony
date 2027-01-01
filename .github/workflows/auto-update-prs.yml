@@ -33,7 +33,7 @@ jobs:
           fi
           while IFS=' ' read -r num branch old_sha; do
             # Skip PRs already up to date with beta (avoids waiting for a no-op update).
-            behind="$(gh api "repos/${REPO}/compare/${branch}...beta" --jq '.ahead_by' 2>/dev/null || echo "0")"
+            behind="$(gh api "repos/${REPO}/compare/${old_sha}...beta" --jq '.ahead_by' 2>/dev/null || echo "0")"
             if [ "${behind:-0}" -eq 0 ]; then
               echo "PR #$num ($branch) already contains beta tip."
               continue
