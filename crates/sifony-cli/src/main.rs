@@ -209,7 +209,9 @@ fn cmd_help() {
     println!("  recall [--last N] [--pinned]  Recall recent events or pinned memories");
     println!("  search QUERY [flags]          Search events by keyword");
     println!("  digest [--date YYYY-MM-DD]    Show zero-token daily summary");
-    println!("  usage|tokens [--last N] [--agent A] [--model M] [--json] Show cross-agent token usage");
+    println!(
+        "  usage|tokens [--last N] [--agent A] [--model M] [--json] Show cross-agent token usage"
+    );
     println!("  metrics|stats [--json|--table] Show local usage & error metrics");
     println!("  pin [TEXT] [--list] [--rm ID] Manage durable pinned memories");
     println!("  profile [KEY VALUE|--md]      Manage profile.jsonl / render profile.md");

@@ -317,7 +317,10 @@ fn sqlite_query_json(db_path: &Path, sql: &str) -> Option<Vec<Value>> {
 
 fn val_u64(v: Option<&Value>) -> u64 {
     match v {
-        Some(Value::Number(n)) => n.as_u64().or_else(|| n.as_f64().map(|f| f.max(0.0) as u64)).unwrap_or(0),
+        Some(Value::Number(n)) => n
+            .as_u64()
+            .or_else(|| n.as_f64().map(|f| f.max(0.0) as u64))
+            .unwrap_or(0),
         Some(Value::String(s)) => s.trim().parse::<u64>().unwrap_or(0),
         _ => 0,
     }
@@ -437,7 +440,14 @@ pub fn read_opencode_usage(home: &Path) -> Vec<UsageEvent> {
                         .and_then(Value::as_str)
                         .map(|s| s.trim().to_string())
                         .filter(|s| !s.is_empty());
-                    (if id.is_empty() { "unknown".to_string() } else { id }, pid)
+                    (
+                        if id.is_empty() {
+                            "unknown".to_string()
+                        } else {
+                            id
+                        },
+                        pid,
+                    )
                 }
                 Err(_) => (raw_model, None),
             }
@@ -512,7 +522,14 @@ pub fn read_hermes_usage(home: &Path) -> Vec<UsageEvent> {
                         .and_then(Value::as_str)
                         .map(|s| s.trim().to_string())
                         .filter(|s| !s.is_empty());
-                    (if id.is_empty() { "unknown".to_string() } else { id }, pid)
+                    (
+                        if id.is_empty() {
+                            "unknown".to_string()
+                        } else {
+                            id
+                        },
+                        pid,
+                    )
                 }
                 Err(_) => (raw_model, None),
             }
@@ -604,7 +621,11 @@ pub fn read_codex_usage(home: &Path) -> Vec<UsageEvent> {
 
         for line in reader.lines().map_while(Result::ok) {
             let trimmed = line.trim();
-            if trimmed.is_empty() || !trimmed.contains("token_count") && !trimmed.contains("turn_context") && !trimmed.contains("session_meta") {
+            if trimmed.is_empty()
+                || !trimmed.contains("token_count")
+                    && !trimmed.contains("turn_context")
+                    && !trimmed.contains("session_meta")
+            {
                 continue;
             }
             let Ok(v) = serde_json::from_str::<Value>(trimmed) else {
@@ -630,7 +651,9 @@ pub fn read_codex_usage(home: &Path) -> Vec<UsageEvent> {
                 }
                 continue;
             }
-            if typ == "event_msg" && payload.get("type").and_then(Value::as_str) == Some("token_count") {
+            if typ == "event_msg"
+                && payload.get("type").and_then(Value::as_str) == Some("token_count")
+            {
                 let Some(info) = payload.get("info").and_then(Value::as_object) else {
                     continue;
                 };
@@ -772,10 +795,24 @@ pub fn read_openclaw_usage(home: &Path) -> Vec<UsageEvent> {
             let Some(u) = usage else {
                 continue;
             };
-            let inp = val_u64(u.get("input_tokens").or_else(|| u.get("prompt_tokens")).or_else(|| u.get("input")));
-            let out = val_u64(u.get("output_tokens").or_else(|| u.get("completion_tokens")).or_else(|| u.get("output")));
-            let cread = val_u64(u.get("cache_read_input_tokens").or_else(|| u.get("cacheRead")));
-            let cwrite = val_u64(u.get("cache_creation_input_tokens").or_else(|| u.get("cacheWrite")));
+            let inp = val_u64(
+                u.get("input_tokens")
+                    .or_else(|| u.get("prompt_tokens"))
+                    .or_else(|| u.get("input")),
+            );
+            let out = val_u64(
+                u.get("output_tokens")
+                    .or_else(|| u.get("completion_tokens"))
+                    .or_else(|| u.get("output")),
+            );
+            let cread = val_u64(
+                u.get("cache_read_input_tokens")
+                    .or_else(|| u.get("cacheRead")),
+            );
+            let cwrite = val_u64(
+                u.get("cache_creation_input_tokens")
+                    .or_else(|| u.get("cacheWrite")),
+            );
             if inp == 0 && out == 0 && cread == 0 && cwrite == 0 {
                 continue;
             }
@@ -862,7 +899,11 @@ pub fn read_sifony_estimated_usage(
             if ts <= 0 {
                 continue;
             }
-            let payload_len = v.get("x").and_then(Value::as_str).map(str::len).unwrap_or(0) as u64;
+            let payload_len = v
+                .get("x")
+                .and_then(Value::as_str)
+                .map(str::len)
+                .unwrap_or(0) as u64;
             let est_tokens = (payload_len / CHARS_PER_TOKEN_EST).max(16);
             events.push(UsageEvent {
                 ts,
@@ -929,7 +970,10 @@ pub fn read_grok_usage(home: &Path) -> Vec<UsageEvent> {
                     .or_else(|| u.get("cached_input_tokens")),
             );
             let cwrite = val_u64(u.get("cache_creation_input_tokens"));
-            let reasoning = val_u64(u.get("reasoning_tokens").or_else(|| u.get("reasoning_output_tokens")));
+            let reasoning = val_u64(
+                u.get("reasoning_tokens")
+                    .or_else(|| u.get("reasoning_output_tokens")),
+            );
             if inp == 0 && out == 0 && cread == 0 && cwrite == 0 && reasoning == 0 {
                 continue;
             }
@@ -1093,7 +1137,11 @@ where
         }
     }
     let mut out: Vec<UsageLeader> = map.into_values().collect();
-    out.sort_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| b.requests.cmp(&a.requests)));
+    out.sort_by(|a, b| {
+        b.tokens
+            .cmp(&a.tokens)
+            .then_with(|| b.requests.cmp(&a.requests))
+    });
     out
 }
 
@@ -1139,8 +1187,12 @@ pub fn aggregate_usage_paged(
     let prev_start_ts = date_to_ts(prev_start_date);
     let end_ts = now_ts.max(date_to_ts(today) + 86_399);
 
-    let norm_agent = agent_filter.map(str::trim).filter(|s| !s.is_empty() && *s != "all");
-    let norm_model = model_filter.map(str::trim).filter(|s| !s.is_empty() && *s != "all");
+    let norm_agent = agent_filter
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "all");
+    let norm_model = model_filter
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "all");
 
     let mut agents_set: BTreeSet<String> = BTreeSet::new();
     let mut models_set: BTreeSet<String> = BTreeSet::new();
@@ -1189,7 +1241,9 @@ pub fn aggregate_usage_paged(
 
     let mut daily_map: BTreeMap<String, DailyUsageBucket> = BTreeMap::new();
     for offset in 0..days {
-        let d = (start_date + Duration::days(offset)).format("%Y-%m-%d").to_string();
+        let d = (start_date + Duration::days(offset))
+            .format("%Y-%m-%d")
+            .to_string();
         daily_map.insert(
             d.clone(),
             DailyUsageBucket {
@@ -1200,10 +1254,12 @@ pub fn aggregate_usage_paged(
     }
 
     for e in &curr_events {
-        let bucket = daily_map.entry(e.date.clone()).or_insert_with(|| DailyUsageBucket {
-            date: e.date.clone(),
-            ..Default::default()
-        });
+        let bucket = daily_map
+            .entry(e.date.clone())
+            .or_insert_with(|| DailyUsageBucket {
+                date: e.date.clone(),
+                ..Default::default()
+            });
         bucket.cost_usd += e.cost_usd;
         if e.source == "exact" {
             bucket.exact_cost_usd += e.cost_usd;
@@ -1214,7 +1270,9 @@ pub fn aggregate_usage_paged(
         bucket.input_tokens = bucket.input_tokens.saturating_add(e.input_tokens);
         bucket.uncached_input_tokens = bucket.uncached_input_tokens.saturating_add(e.input_tokens);
         bucket.cache_read_tokens = bucket.cache_read_tokens.saturating_add(e.cache_read_tokens);
-        bucket.cache_write_tokens = bucket.cache_write_tokens.saturating_add(e.cache_write_tokens);
+        bucket.cache_write_tokens = bucket
+            .cache_write_tokens
+            .saturating_add(e.cache_write_tokens);
         bucket.output_tokens = bucket.output_tokens.saturating_add(e.output_tokens);
         bucket.reasoning_tokens = bucket.reasoning_tokens.saturating_add(e.reasoning_tokens);
         bucket.total_tokens = bucket.total_tokens.saturating_add(e.total_tokens());
@@ -1253,7 +1311,10 @@ pub fn aggregate_usage_paged(
     let total_request_rows = curr_events.len();
     let req_cap = request_limit.clamp(1, MAX_USAGE_REQUEST_LIMIT);
     let mut requests: Vec<UsageEvent> = curr_events.into_iter().cloned().collect();
-    requests.sort_by(|a, b| b.ts.cmp(&a.ts).then_with(|| b.total_tokens().cmp(&a.total_tokens())));
+    requests.sort_by(|a, b| {
+        b.ts.cmp(&a.ts)
+            .then_with(|| b.total_tokens().cmp(&a.total_tokens()))
+    });
     let has_more = requests.len() > req_cap;
     requests.truncate(req_cap);
 
@@ -1564,7 +1625,11 @@ mod tests {
         fs::create_dir_all(&logs).unwrap();
         let now = now_unix();
         let mut f = File::create(logs.join("2026-05-16.jsonl")).unwrap();
-        writeln!(f, r#"{{"t":{now},"h":"antigravity","x":"hello world test payload"}}"#).unwrap();
+        writeln!(
+            f,
+            r#"{{"t":{now},"h":"antigravity","x":"hello world test payload"}}"#
+        )
+        .unwrap();
 
         let loaded = load_all_usage_events(&dir, &dir);
         assert!(loaded.is_empty());
