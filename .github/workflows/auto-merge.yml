@@ -2,7 +2,7 @@ name: Auto-Merge
 
 on:
   pull_request:
-    branches: [beta]
+    branches: [beta, master]
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -14,7 +14,9 @@ jobs:
     name: Dependabot (patch & minor)
     runs-on: ubuntu-latest
     # Route by PR author (not github.actor) so reopened Dependabot PRs still hit the semver filter.
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.base_ref == 'beta' &&
+      github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
       - name: Dependabot metadata
         id: metadata
@@ -36,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     # Never auto-merge external fork PRs, draft PRs, or Dependabot major PRs.
     if: >-
+      github.base_ref == 'beta' &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -57,3 +60,18 @@ jobs:
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
+
+  release-please:
+    name: Auto-merge (release-please PR)
+    runs-on: ubuntu-latest
+    # Wait for required approval + checks, then auto-merge release-please PRs on master.
+    if: >-
+      github.base_ref == 'master' &&
+      !github.event.pull_request.draft &&
+      startsWith(github.head_ref, 'release-please--branches--master')
+    steps:
+      - name: Enable auto-merge for release-please PR
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}

@@ -19,6 +19,8 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@v5
         with:
+          # Prefer PR_UPDATE_TOKEN so release PR updates trigger pull_request CI automatically.
+          token: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           versioning-strategy: always-bump-patch
