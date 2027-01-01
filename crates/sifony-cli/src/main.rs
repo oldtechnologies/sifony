@@ -209,6 +209,9 @@ fn cmd_help() {
     println!("  recall [--last N] [--pinned]  Recall recent events or pinned memories");
     println!("  search QUERY [flags]          Search events by keyword");
     println!("  digest [--date YYYY-MM-DD]    Show zero-token daily summary");
+    println!(
+        "  usage|tokens [--last N] [--agent A] [--model M] [--json] Show cross-agent token usage"
+    );
     println!("  metrics|stats [--json|--table] Show local usage & error metrics");
     println!("  pin [TEXT] [--list] [--rm ID] Manage durable pinned memories");
     println!("  profile [KEY VALUE|--md]      Manage profile.jsonl / render profile.md");
@@ -879,6 +882,36 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
             }
+        }
+        "usage" | "tokens" => {
+            let last_days = match flag_value(args, "--last") {
+                Some(raw) => match raw.parse::<i64>() {
+                    Ok(n) => Some(n),
+                    Err(_) => {
+                        eprintln!("[sifony] ERROR: invalid --last value '{raw}'");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                None => None,
+            };
+            let agent = flag_value(args, "--agent");
+            let model = flag_value(args, "--model");
+            let summary = sifony_core::usage_summary(
+                last_days,
+                agent.as_deref(),
+                model.as_deref(),
+                None,
+                None,
+            );
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&summary).unwrap_or_default()
+                );
+            } else {
+                println!("{}", sifony_core::format_usage(&summary));
+            }
+            ExitCode::SUCCESS
         }
         "metrics" | "stats" => {
             let last_days = match flag_value(args, "--last") {

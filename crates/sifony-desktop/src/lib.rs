@@ -49,6 +49,7 @@ pub fn run() {
             commands::backups::run_backup,
             commands::backups::run_restore,
             commands::metrics::get_metrics,
+            commands::usage::get_usage_summary,
             commands::settings::get_settings,
             commands::settings::save_settings,
             commands::settings::pick_folder,

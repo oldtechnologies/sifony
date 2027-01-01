@@ -100,6 +100,30 @@ pub const AGENT_SPECS: &[AgentSpec] = &[
         prompts_dir: None,
         native_plugins_dir: None,
     },
+    AgentSpec {
+        id: "opencode",
+        display_name: "OpenCode",
+        detect_cmds: &["opencode"],
+        detect_dirs: &[".local/share/opencode", ".opencode", ".config/opencode"],
+        mcp_config_path: Some(".config/opencode/opencode.json"),
+        mcp_root_key: "mcp",
+        skills_dir: Some(".config/opencode/skills"),
+        rules_file: Some(".config/opencode/AGENTS.md"),
+        prompts_dir: Some(".config/opencode/commands"),
+        native_plugins_dir: None,
+    },
+    AgentSpec {
+        id: "grok",
+        display_name: "Grok",
+        detect_cmds: &["grok", "grok-cli"],
+        detect_dirs: &[".grok", ".config/grok"],
+        mcp_config_path: Some(".grok/mcp.json"),
+        mcp_root_key: "mcpServers",
+        skills_dir: Some(".grok/skills"),
+        rules_file: Some(".grok/AGENTS.md"),
+        prompts_dir: Some(".grok/commands"),
+        native_plugins_dir: None,
+    },
 ];
 
 pub fn find_agent_spec(id: &str) -> Option<&'static AgentSpec> {
@@ -176,6 +200,8 @@ pub struct DetectedAgent {
     pub display_name: String,
     pub detected: bool,
     pub managed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin_enabled: Option<bool>,
     pub config_paths: Vec<String>,
     pub enabled_skills: usize,
     pub enabled_plugins: usize,
@@ -302,6 +328,66 @@ fn compute_sync_status(rec: &AgentRecord, home_root: &Path) -> &'static str {
     "synced"
 }
 
+fn hermes_plugin_enabled(home: &Path) -> Option<bool> {
+    let plugin_dir = home.join(".hermes/plugins/sifony");
+    if !plugin_dir.is_dir() {
+        return None;
+    }
+    let cfg = fs::read_to_string(home.join(".hermes/config.yaml")).ok()?;
+    let mut in_plugins = false;
+    let mut in_disabled = false;
+    let mut plugins_indent = 0usize;
+    let mut disabled_indent = 0usize;
+    for raw in cfg.lines() {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let indent = raw.len() - raw.trim_start().len();
+        if in_plugins && indent <= plugins_indent && !trimmed.starts_with('-') {
+            in_plugins = false;
+            in_disabled = false;
+        }
+        if in_disabled && indent <= disabled_indent && !trimmed.starts_with('-') {
+            in_disabled = false;
+        }
+        if !in_plugins {
+            if trimmed == "plugins:" {
+                in_plugins = true;
+                plugins_indent = indent;
+            }
+            continue;
+        }
+        if !in_disabled {
+            if let Some(rest) = trimmed.strip_prefix("disabled:") {
+                let inline = rest.trim();
+                if inline.starts_with('[') && inline.ends_with(']') {
+                    let inner = &inline[1..inline.len() - 1];
+                    for part in inner.split(',') {
+                        let name = part.trim().trim_matches('"').trim_matches('\'');
+                        if name == "sifony" {
+                            return Some(false);
+                        }
+                    }
+                    continue;
+                }
+                if inline.is_empty() {
+                    in_disabled = true;
+                    disabled_indent = indent;
+                }
+            }
+            continue;
+        }
+        if let Some(item) = trimmed.strip_prefix('-') {
+            let name = item.trim().trim_matches('"').trim_matches('\'');
+            if name == "sifony" {
+                return Some(false);
+            }
+        }
+    }
+    Some(true)
+}
+
 pub fn detect_agents(home: Option<&Path>, check_path_env: bool) -> Vec<DetectedAgent> {
     let root = home_dir(home);
     let store = load_agents_store(home);
@@ -347,11 +433,18 @@ pub fn detect_agents(home: Option<&Path>, check_path_env: bool) -> Vec<DetectedA
             None => (true, 0, 0, "copy".to_string(), "never".to_string(), None),
         };
 
+        let plugin_enabled = if spec.id == "hermes" {
+            hermes_plugin_enabled(&root)
+        } else {
+            None
+        };
+
         out.push(DetectedAgent {
             id: spec.id.to_string(),
             display_name: spec.display_name.to_string(),
             detected,
             managed,
+            plugin_enabled,
             config_paths,
             enabled_skills,
             enabled_plugins,

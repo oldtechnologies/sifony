@@ -5,7 +5,7 @@ let memoryLimit = 50;
 export async function renderMemory({ mount }) {
   const heading = el("h2", { text: "Recent events" });
   const subEl = el("div", { class: "card-desc", text: "Recent events captured locally. Click any target to copy." });
-  const queryInput = el("input", { type: "text", placeholder: "Filter events by keyword..." });
+  const queryInput = el("input", { type: "text", placeholder: "Filter events..." });
   const tableHost = el("div", { class: "table-host" });
   const exportWrap = el("div", { class: "hidden" });
 

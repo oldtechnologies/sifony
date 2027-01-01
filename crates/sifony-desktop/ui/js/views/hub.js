@@ -11,7 +11,12 @@ export async function renderHub(ctx) {
       el("div", { class: `agent-card${a.detected ? " active" : ""}` },
         el("div", { class: "agent-meta" },
           el("div", { class: "agent-name", text: a.display_name || a.id }),
-          el("div", { class: "agent-sub mono", text: a.id }),
+          el("div", { class: "agent-sub mono" },
+            a.id,
+            a.plugin_enabled === false
+              ? el("span", { class: "usage-pill est", style: "margin-left:6px", text: "plugin off" })
+              : null,
+          ),
         ),
         toggleSwitch(a.managed, async () => {
           try {
