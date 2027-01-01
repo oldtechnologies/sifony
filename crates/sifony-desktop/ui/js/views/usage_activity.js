@@ -10,14 +10,17 @@ import {
 const state = {
   days: 30,
 };
+let renderSeq = 0;
 
 export async function renderUsageActivity(ctx) {
+  const seq = ++renderSeq;
   const summary = await call("get_usage_summary", {
     lastDays: state.days,
     agent: null,
     model: null,
     limit: 50,
   });
+  if (seq !== renderSeq) return;
 
   const k = summary.kpis || {};
   const daily = summary.daily || [];

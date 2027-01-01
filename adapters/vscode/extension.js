@@ -328,25 +328,23 @@ function activate(context) {
   statusItem.tooltip = 'Click to view local 7-day token usage';
   statusItem.show();
 
-  const refreshStatus = () => {
-    fetchUsageJson(7, (data) => {
-      const tok = data?.kpis?.total_tokens;
-      if (typeof tok === 'number') {
-        statusItem.text = `$(pulse) ${fmtTok(tok)} tok`;
-        statusItem.tooltip = `Sifony (7d): ${fmtTok(tok)} tok · ${data.kpis.requests ?? 0} req · ${Number(data.kpis.cache_hit_rate ?? 0).toFixed(1)}% cache`;
-      }
-    });
+  const applyStatus = (data) => {
+    const k = data?.kpis;
+    if (!k || typeof k.total_tokens !== 'number') return false;
+    statusItem.text = `$(pulse) ${fmtTok(k.total_tokens)} tok`;
+    statusItem.tooltip = `Sifony (7d): ${fmtTok(k.total_tokens)} tok · ${k.requests ?? 0} req · ${Number(k.cache_hit_rate ?? 0).toFixed(1)}% cache`;
+    return true;
   };
-  refreshStatus();
+
+  fetchUsageJson(7, (data) => { applyStatus(data); });
 
   const usageCmd = vscode.commands.registerCommand(SHOW_USAGE_CMD, () => {
     fetchUsageJson(7, (data) => {
-      if (!data?.kpis) {
-        vscode.window.showInformationMessage('Sifony active. Install or update the sifony CLI to view token usage.');
+      if (!applyStatus(data)) {
+        vscode.window.showInformationMessage('Sifony active. Install or update the Rust sifony-cli to view token usage.');
         return;
       }
       const k = data.kpis;
-      statusItem.text = `$(pulse) ${fmtTok(k.total_tokens)} tok`;
       vscode.window.showInformationMessage(
         `Sifony (7d): ${fmtTok(k.total_tokens)} tok · ${k.requests ?? 0} req · ${Number(k.cache_hit_rate ?? 0).toFixed(1)}% cache · $${Number(k.total_spend_usd ?? 0).toFixed(4)}`,
       );

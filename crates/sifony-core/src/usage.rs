@@ -618,6 +618,7 @@ pub fn read_codex_usage(home: &Path) -> Vec<UsageEvent> {
         let reader = BufReader::new(file);
         let mut current_model = "codex".to_string();
         let mut current_provider = "openai".to_string();
+        let mut prev_total_sig: Option<(u64, u64, u64, u64)> = None;
 
         for line in reader.lines().map_while(Result::ok) {
             let trimmed = line.trim();
@@ -660,6 +661,19 @@ pub fn read_codex_usage(home: &Path) -> Vec<UsageEvent> {
                 let Some(last) = info.get("last_token_usage").and_then(Value::as_object) else {
                     continue;
                 };
+                // Skip repeated snapshots emitted on rate-limit updates when cumulative totals do not advance.
+                if let Some(tot) = info.get("total_token_usage").and_then(Value::as_object) {
+                    let sig = (
+                        val_u64(tot.get("input_tokens")),
+                        val_u64(tot.get("cached_input_tokens")),
+                        val_u64(tot.get("output_tokens")),
+                        val_u64(tot.get("reasoning_output_tokens")),
+                    );
+                    if prev_total_sig == Some(sig) {
+                        continue;
+                    }
+                    prev_total_sig = Some(sig);
+                }
                 let inp_total = val_u64(last.get("input_tokens"));
                 let cread = val_u64(last.get("cached_input_tokens"));
                 let out = val_u64(last.get("output_tokens"));
@@ -667,8 +681,9 @@ pub fn read_codex_usage(home: &Path) -> Vec<UsageEvent> {
                 if inp_total == 0 && out == 0 && cread == 0 {
                     continue;
                 }
-                // Codex `input_tokens` includes cached tokens when cached <= input.
+                // Codex `input_tokens` includes cached tokens and `output_tokens` includes reasoning tokens.
                 let uncached_inp = inp_total.saturating_sub(cread);
+                let non_reasoning_out = out.saturating_sub(reasoning);
                 let ts = v
                     .get("timestamp")
                     .and_then(Value::as_str)
@@ -683,7 +698,7 @@ pub fn read_codex_usage(home: &Path) -> Vec<UsageEvent> {
                     provider: infer_provider(&current_model, Some(current_provider.as_str())),
                     model: current_model.clone(),
                     input_tokens: uncached_inp,
-                    output_tokens: out,
+                    output_tokens: non_reasoning_out,
                     cache_read_tokens: cread,
                     cache_write_tokens: 0,
                     reasoning_tokens: reasoning,
@@ -705,6 +720,7 @@ pub fn read_claude_usage(home: &Path) -> Vec<UsageEvent> {
     let mut files = Vec::new();
     collect_jsonl_files(&projects_dir, &mut files, 4);
     let mut events = Vec::new();
+    let mut by_response_id: BTreeMap<String, usize> = BTreeMap::new();
 
     for path in files {
         let Ok(file) = File::open(&path) else {
@@ -746,7 +762,7 @@ pub fn read_claude_usage(home: &Path) -> Vec<UsageEvent> {
                 .and_then(parse_rfc3339_ts)
                 .unwrap_or_else(now_unix);
             let cost_usd = estimate_cost_usd(&model, inp, out, cread, cwrite);
-            events.push(UsageEvent {
+            let ev = UsageEvent {
                 ts,
                 date: date_for_ts(ts),
                 agent: "claude-code".to_string(),
@@ -762,7 +778,24 @@ pub fn read_claude_usage(home: &Path) -> Vec<UsageEvent> {
                 source: "exact".to_string(),
                 speed_tok_s: None,
                 context_window: None,
-            });
+            };
+            // Deduplicate multi-block streaming records sharing the same response ID.
+            let resp_id = msg
+                .get("id")
+                .or_else(|| v.get("requestId"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            if let Some(id) = resp_id {
+                if let Some(&idx) = by_response_id.get(id) {
+                    events[idx] = ev;
+                } else {
+                    by_response_id.insert(id.to_string(), events.len());
+                    events.push(ev);
+                }
+            } else {
+                events.push(ev);
+            }
         }
     }
     events
@@ -1315,7 +1348,7 @@ pub fn aggregate_usage_paged(
         b.ts.cmp(&a.ts)
             .then_with(|| b.total_tokens().cmp(&a.total_tokens()))
     });
-    let has_more = requests.len() > req_cap;
+    let has_more = requests.len() > req_cap && req_cap < MAX_USAGE_REQUEST_LIMIT;
     requests.truncate(req_cap);
 
     let curr_total_tok = curr_totals.total_tokens();
@@ -1587,7 +1620,13 @@ mod tests {
         .unwrap();
         writeln!(
             cf,
-            r#"{{"timestamp":"2026-05-16T10:00:05Z","type":"event_msg","payload":{{"type":"token_count","info":{{"last_token_usage":{{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":200,"reasoning_output_tokens":50,"total_tokens":1200}},"model_context_window":258400}}}}}}"#
+            r#"{{"timestamp":"2026-05-16T10:00:05Z","type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":200,"reasoning_output_tokens":50}},"last_token_usage":{{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":200,"reasoning_output_tokens":50,"total_tokens":1200}},"model_context_window":258400}}}}}}"#
+        )
+        .unwrap();
+        // Repeated rate-limit snapshot with identical cumulative totals must be skipped.
+        writeln!(
+            cf,
+            r#"{{"timestamp":"2026-05-16T10:00:06Z","type":"event_msg","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":200,"reasoning_output_tokens":50}},"last_token_usage":{{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":200,"reasoning_output_tokens":50,"total_tokens":1200}},"model_context_window":258400}}}}}}"#
         )
         .unwrap();
 
@@ -1596,7 +1635,13 @@ mod tests {
         let mut kf = File::create(claude_dir.join("sess.jsonl")).unwrap();
         writeln!(
             kf,
-            r#"{{"timestamp":"2026-05-16T11:00:00Z","message":{{"model":"claude-sonnet-4","usage":{{"input_tokens":300,"output_tokens":100,"cache_read_input_tokens":700,"cache_creation_input_tokens":50}}}}}}"#
+            r#"{{"timestamp":"2026-05-16T11:00:00Z","message":{{"id":"msg_1","model":"claude-sonnet-4","usage":{{"input_tokens":300,"output_tokens":50,"cache_read_input_tokens":700,"cache_creation_input_tokens":50}}}}}}"#
+        )
+        .unwrap();
+        // Multi-block streaming update for the same response ID keeps latest usage only.
+        writeln!(
+            kf,
+            r#"{{"timestamp":"2026-05-16T11:00:01Z","message":{{"id":"msg_1","model":"claude-sonnet-4","usage":{{"input_tokens":300,"output_tokens":100,"cache_read_input_tokens":700,"cache_creation_input_tokens":50}}}}}}"#
         )
         .unwrap();
 
@@ -1604,8 +1649,9 @@ mod tests {
         assert_eq!(codex.len(), 1);
         assert_eq!(codex[0].input_tokens, 600);
         assert_eq!(codex[0].cache_read_tokens, 400);
-        assert_eq!(codex[0].output_tokens, 200);
+        assert_eq!(codex[0].output_tokens, 150);
         assert_eq!(codex[0].reasoning_tokens, 50);
+        assert_eq!(codex[0].total_tokens(), 1200);
         assert_eq!(codex[0].context_window, Some(258_400));
 
         let claude = read_claude_usage(&dir);

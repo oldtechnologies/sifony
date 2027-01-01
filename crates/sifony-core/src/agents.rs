@@ -359,9 +359,22 @@ fn hermes_plugin_enabled(home: &Path) -> Option<bool> {
             continue;
         }
         if !in_disabled {
-            if trimmed == "disabled:" {
-                in_disabled = true;
-                disabled_indent = indent;
+            if let Some(rest) = trimmed.strip_prefix("disabled:") {
+                let inline = rest.trim();
+                if inline.starts_with('[') && inline.ends_with(']') {
+                    let inner = &inline[1..inline.len() - 1];
+                    for part in inner.split(',') {
+                        let name = part.trim().trim_matches('"').trim_matches('\'');
+                        if name == "sifony" {
+                            return Some(false);
+                        }
+                    }
+                    continue;
+                }
+                if inline.is_empty() {
+                    in_disabled = true;
+                    disabled_indent = indent;
+                }
             }
             continue;
         }

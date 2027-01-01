@@ -175,7 +175,8 @@ async function jumpToSection(view, query) {
   await navigate(view);
   const needle = query.trim().toLowerCase();
   const candidates = Array.from(content.querySelectorAll("h2, .action-title, .pref-title, .stat-label"));
-  const hit = candidates.find((el) => el.textContent.toLowerCase().includes(needle));
+  const hit = candidates.find((el) => el.textContent.trim().toLowerCase() === needle)
+    || candidates.find((el) => el.textContent.toLowerCase().includes(needle));
   const target = hit?.closest(".card, .action-wrap, .pref-row, .stat") || hit;
   if (!target) return;
   target.scrollIntoView({ behavior: "smooth", block: "center" });

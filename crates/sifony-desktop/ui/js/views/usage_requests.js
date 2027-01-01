@@ -12,14 +12,17 @@ const state = {
   limit: 50,
   query: "",
 };
+let renderSeq = 0;
 
 export async function renderUsageRequests(ctx) {
+  const seq = ++renderSeq;
   const summary = await call("get_usage_summary", {
     lastDays: state.days,
     agent: null,
     model: null,
     limit: state.limit,
   });
+  if (seq !== renderSeq) return;
 
   const rows = summary.requests || [];
   const daily = summary.daily || [];
@@ -71,7 +74,7 @@ export async function renderUsageRequests(ctx) {
       emptyIcon: "metrics",
       emptyTitle: "No requests found",
       emptyDetail: q ? "Clear the filter to see all loaded requests." : "Try widening the time window.",
-      onLoadMore: summary.has_more && !q
+      onLoadMore: summary.has_more
         ? () => {
             state.limit += 50;
             ctx.refresh();
