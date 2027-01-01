@@ -39,7 +39,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: crates/sifony-desktop
+          workspaces: .
 
       - name: Build and publish signed desktop installers
         uses: tauri-apps/tauri-action@v0
