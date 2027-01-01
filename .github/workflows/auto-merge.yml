@@ -70,8 +70,20 @@ jobs:
       !github.event.pull_request.draft &&
       startsWith(github.head_ref, 'release-please--branches--master')
     steps:
+      - name: Check for event-producing token
+        id: token
+        env:
+          HAS_PR_UPDATE_TOKEN: ${{ secrets.PR_UPDATE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_PR_UPDATE_TOKEN" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR_UPDATE_TOKEN is not set; skipping release-please auto-merge so master push workflows are not suppressed by GITHUB_TOKEN."
+          fi
       - name: Enable auto-merge for release-please PR
+        if: steps.token.outputs.ready == 'true'
         run: gh pr merge --auto --merge "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
