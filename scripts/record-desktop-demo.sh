@@ -15,8 +15,8 @@ PALETTE="/tmp/sifony-demo-palette.png"
 command -v ffmpeg >/dev/null 2>&1 || { echo "ffmpeg not found (brew install ffmpeg)"; exit 1; }
 
 if [ $# -eq 0 ]; then
-  BIN="$ROOT/crates/sifony-desktop/target/release/sifony-desktop"
-  [ -x "$BIN" ] || { echo "Build first: cargo build --release --manifest-path crates/sifony-desktop/Cargo.toml"; exit 1; }
+  BIN="$ROOT/target/release/sifony-desktop"
+  [ -x "$BIN" ] || { echo "Build first: cargo build --release -p sifony-desktop"; exit 1; }
 
   echo "Recording Sifony desktop window for 14s -> $RAW"
   echo "Tip: ensure Terminal/host has Screen Recording permission in System Settings."
