@@ -7,9 +7,9 @@ function naButton() {
 export async function renderHooks(ctx) {
   const data = await call("get_hooks_info");
 
-  const targetsCard = el("div", { class: "card", style: "flex-shrink:0" },
+  const targetsCard = el("div", { class: "card card-fill" },
     el("div", { class: "card-head" }, el("h2", { text: "Steering rules" })),
-    el("div", { class: "table-wrap" }, el("table", {},
+    el("div", { class: "table-host" }, el("div", { class: "table-area" }, el("table", {},
       el("colgroup", {},
         el("col", { style: "width:22%" }),
         el("col", { style: "width:36%" }),
@@ -35,7 +35,7 @@ export async function renderHooks(ctx) {
             : naButton(),
         ),
       ))),
-    )),
+    ))),
   );
 
   const snippetPanel = codePanel("steering", data.steering_snippet, "Steering snippet", async (next) => {
@@ -49,13 +49,12 @@ export async function renderHooks(ctx) {
   snippetPanel.style.flexDirection = "column";
   for (const node of [preEl, edEl]) {
     if (node) {
-      node.style.maxHeight = "none";
-      node.style.flex = "1";
+      node.style.maxHeight = "180px";
       node.style.overflowY = "auto";
     }
   }
 
-  const snippetCard = el("div", { class: "card card-fill" },
+  const snippetCard = el("div", { class: "card", style: "flex-shrink:0" },
     el("div", { class: "card-head" },
       el("div", {},
         el("h2", { text: "Steering snippet" }),

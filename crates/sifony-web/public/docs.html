@@ -61,7 +61,7 @@
       <div class="docs-main">
         <section id="overview">
           <h1>Documentation</h1>
-          <p>Manages context for your agents - free, local, zero tokens. Manage memory, profile, skills, MCP configs, rules, prompts, backup/restore, and metrics across your AI coding agents.</p>
+          <p>Manages context for your agents - free, local, zero tokens. Manage memory, profile, skills, MCP configs, rules, prompts, backup/restore, token usage, and metrics across Claude Code, Antigravity, Codex, Hermes, OpenClaw, OpenCode, Grok, and VS Code.</p>
           <div class="grid-3" style="margin-top:1.5rem;">
             <div class="card">
               <div class="stat-label">Runtime</div>
@@ -157,6 +157,7 @@ cargo install sifony-cli                  # Cargo (Rust)</code></pre>
                 <tr><td><code>sifony search &lt;query&gt;</code></td><td>Fast local keyword search across recorded work events.</td></tr>
                 <tr><td><code>sifony record --host H --tool T</code></td><td>Append a single event, milestone, or note to daily JSONL logs.</td></tr>
                 <tr><td><code>sifony digest [--date YYYY-MM-DD]</code></td><td>Summarize completed actions, pending items, and errors for a day.</td></tr>
+                <tr><td><code>sifony usage [--last N] [--agent A] [--json]</code></td><td>Show cross-agent real token usage, cache hit rate, spend, and requests (alias: <code>tokens</code>).</td></tr>
                 <tr><td><code>sifony metrics [--last N] [--json]</code></td><td>Show local usage, success/failure rates, host breakdown, and top error types.</td></tr>
                 <tr><td><code>sifony pin &lt;text&gt;</code></td><td>Save an important decision or rule to <code>pinned.jsonl</code>.</td></tr>
                 <tr><td><code>sifony pin --list</code></td><td>List all pinned decisions and project facts.</td></tr>
@@ -259,6 +260,8 @@ cargo install sifony-cli                  # Cargo (Rust)</code></pre>
           <p>Inspect your local reliability and usage counts anytime without sending anything off-device:</p>
           <div class="code-block">
             <pre><code>sifony doctor                  # Health check for files, locks, and hooks
+sifony usage --last 30        # Cross-agent token usage &amp; cache hit rate
+sifony usage --agent hermes    # Filter by agent (opencode, kilocode, codex, claude-code, grok, ...)
 sifony metrics --last 7        # Human-readable 7-day summary
 sifony metrics --last 7 --json # Machine-readable snapshot for bug reports</code></pre>
           </div>

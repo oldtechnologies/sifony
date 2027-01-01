@@ -34,8 +34,12 @@
   "contributes": {
     "commands": [
       {
-        "command": "sifony.helloWorld",
-        "title": "Sifony: Check Status"
+        "command": "sifony.showUsage",
+        "title": "Sifony: Show Token Usage"
+      },
+      {
+        "command": "sifony.openDesktop",
+        "title": "Sifony: Open Desktop App"
       }
     ]
   }

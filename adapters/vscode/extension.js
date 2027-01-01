@@ -4,13 +4,33 @@
 
 'use strict';
 
+const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vscode = require('vscode');
 
-/** Command identifier registered by the sifony extension. */
-const HELLO_COMMAND_ID = 'sifony.helloWorld';
+const SHOW_USAGE_CMD = 'sifony.showUsage';
+const OPEN_DESKTOP_CMD = 'sifony.openDesktop';
+
+function fmtTok(n) {
+  const v = Number(n || 0);
+  if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+  return String(Math.round(v));
+}
+
+function fetchUsageJson(days, cb) {
+  execFile('sifony', ['usage', '--last', String(days), '--json'], { timeout: 5000, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+    if (err || !stdout) return cb(null);
+    try {
+      cb(JSON.parse(stdout));
+    } catch (_) {
+      cb(null);
+    }
+  });
+}
 
 /** Minimum interval (ms) between duplicate save events for the same file. */
 const SAVE_DEBOUNCE_MS = 2000;
@@ -302,13 +322,48 @@ function recordSaveEvent(doc) {
 function activate(context) {
   console.log('[sifony] activated');
 
-  const cmdDisposable = vscode.commands.registerCommand(HELLO_COMMAND_ID, () => {
-    vscode.window.showInformationMessage('SIFONY memory collector is active');
+  const statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
+  statusItem.command = SHOW_USAGE_CMD;
+  statusItem.text = '$(pulse) Sifony';
+  statusItem.tooltip = 'Click to view local 7-day token usage';
+  statusItem.show();
+
+  const refreshStatus = () => {
+    fetchUsageJson(7, (data) => {
+      const tok = data?.kpis?.total_tokens;
+      if (typeof tok === 'number') {
+        statusItem.text = `$(pulse) ${fmtTok(tok)} tok`;
+        statusItem.tooltip = `Sifony (7d): ${fmtTok(tok)} tok · ${data.kpis.requests ?? 0} req · ${Number(data.kpis.cache_hit_rate ?? 0).toFixed(1)}% cache`;
+      }
+    });
+  };
+  refreshStatus();
+
+  const usageCmd = vscode.commands.registerCommand(SHOW_USAGE_CMD, () => {
+    fetchUsageJson(7, (data) => {
+      if (!data?.kpis) {
+        vscode.window.showInformationMessage('Sifony active. Install or update the sifony CLI to view token usage.');
+        return;
+      }
+      const k = data.kpis;
+      statusItem.text = `$(pulse) ${fmtTok(k.total_tokens)} tok`;
+      vscode.window.showInformationMessage(
+        `Sifony (7d): ${fmtTok(k.total_tokens)} tok · ${k.requests ?? 0} req · ${Number(k.cache_hit_rate ?? 0).toFixed(1)}% cache · $${Number(k.total_spend_usd ?? 0).toFixed(4)}`,
+      );
+    });
+  });
+
+  const openCmd = vscode.commands.registerCommand(OPEN_DESKTOP_CMD, () => {
+    if (process.platform === 'darwin') {
+      execFile('open', ['/Applications/Sifony.app'], () => {});
+    } else {
+      vscode.window.showInformationMessage('Run `sifony usage` or launch Sifony Desktop from your app launcher.');
+    }
   });
 
   const saveDisposable = vscode.workspace.onDidSaveTextDocument(recordSaveEvent);
 
-  context.subscriptions.push(cmdDisposable, saveDisposable);
+  context.subscriptions.push(statusItem, usageCmd, openCmd, saveDisposable);
 }
 
 /**

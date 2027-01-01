@@ -52,6 +52,7 @@
         <li>Known secrets and API tokens are redacted before hitting disk.</li>
         <li>Sensitive filenames (<code>.env</code>, <code>*.pem</code>, <code>*.key</code>, etc.) are blocked by <code>.sifonyignore</code>.</li>
         <li>Local metrics live in <code>~/.sifony/metrics/YYYY-MM-DD.jsonl</code> and are viewed with <code>sifony metrics</code>.</li>
+        <li><strong>Local token usage analytics (read-only):</strong> When you run <code>sifony usage</code> or open the Desktop <em>Usage</em> section, Sifony reads only numeric token counts, cache counts, model/provider names, timestamps, and cost from local agent stores (<code>~/.hermes/state.db</code>, <code>~/.local/share/opencode/opencode.db</code>, <code>~/.local/share/kilo/kilo.db</code>, <code>~/.codex/sessions/</code>, <code>~/.claude/projects/</code>, <code>~/.openclaw/agents/</code>, and <code>~/.grok/</code>). Sifony <strong>never</strong> reads <code>.env</code>, <code>auth.json</code>, API keys, credentials, or prompt/message bodies, and nothing leaves your machine unless you explicitly opt into future cloud sync or telemetry.</li>
       </ul>
 
       <h2>2. Optional Anonymous Telemetry &amp; Crash Monitoring</h2>

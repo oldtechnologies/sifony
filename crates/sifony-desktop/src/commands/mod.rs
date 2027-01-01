@@ -13,6 +13,7 @@ pub mod overview;
 pub mod pins;
 pub mod settings;
 pub mod updater;
+pub mod usage;
 
 pub(crate) fn display_path(path: &Path, home: Option<&Path>) -> String {
     let root = sifony_core::home_dir(home);

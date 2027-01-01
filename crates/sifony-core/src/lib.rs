@@ -30,7 +30,9 @@ pub mod agents;
 pub mod backup;
 pub mod hub;
 pub mod metrics;
+pub mod usage;
 pub use metrics::*;
+pub use usage::*;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const SCHEMA_VERSION: u32 = 1;

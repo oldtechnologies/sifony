@@ -81,7 +81,7 @@ fn test_compat_empty_0_1_home() {
     assert_eq!(store.schema_v, 2);
     assert!(store.agents.is_empty());
     let agents = detect_agents(Some(&home), false);
-    assert_eq!(agents.len(), 6);
+    assert_eq!(agents.len(), 8);
     assert!(agents.iter().all(|a| !a.detected));
     let _ = fs::remove_dir_all(&home);
 }
