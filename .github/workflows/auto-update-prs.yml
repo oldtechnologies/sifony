@@ -1,0 +1,32 @@
+name: Auto-Update Beta PRs
+
+on:
+  push:
+    branches: [beta]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-open-prs:
+    name: Update open same-repo PRs targeting beta
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update out-of-date PR branches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Only update non-draft PRs whose head branch lives in this repository (never external forks).
+          PRS="$(gh pr list --repo "$REPO" --base beta --state open --json number,isDraft,headRepository,headRepositoryOwner \
+            --jq '.[] | select(.isDraft == false and .headRepositoryOwner.login + "/" + .headRepository.name == "'"$REPO"'") | .number')"
+          if [ -z "$PRS" ]; then
+            echo "No open same-repo PRs targeting beta."
+            exit 0
+          fi
+          for num in $PRS; do
+            echo "Updating PR #$num..."
+            gh api --method PUT "repos/${REPO}/pulls/${num}/update-branch" >/dev/null || echo "Skipped PR #$num (up-to-date or conflict)."
+          done
