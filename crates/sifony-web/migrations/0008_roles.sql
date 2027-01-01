@@ -1,7 +1,10 @@
 -- Widen users.role CHECK constraint to support 'user', 'dev', 'qa', and 'admin'.
--- SQLite cannot alter CHECK constraints in place, so rebuild the table inside a transaction.
+-- D1 runs migrations inside a transaction where PRAGMA foreign_keys is a no-op,
+-- so preserve child rows (sessions, email_otps) explicitly before dropping users
+-- and recreate the partial unique indexes afterwards.
 
-PRAGMA foreign_keys = OFF;
+CREATE TABLE sessions_bak AS SELECT * FROM sessions;
+CREATE TABLE email_otps_bak AS SELECT * FROM email_otps;
 
 CREATE TABLE users_new (
     id TEXT PRIMARY KEY,
@@ -34,4 +37,14 @@ FROM users;
 DROP TABLE users;
 ALTER TABLE users_new RENAME TO users;
 
-PRAGMA foreign_keys = ON;
+INSERT INTO sessions SELECT * FROM sessions_bak;
+INSERT INTO email_otps SELECT * FROM email_otps_bak;
+DROP TABLE sessions_bak;
+DROP TABLE email_otps_bak;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username
+    ON users (username) WHERE username IS NOT NULL AND username != '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub
+    ON users (google_sub) WHERE google_sub IS NOT NULL AND google_sub != '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_github_id
+    ON users (github_id) WHERE github_id IS NOT NULL AND github_id != '';

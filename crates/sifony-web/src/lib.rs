@@ -1504,6 +1504,7 @@ mod edge {
             path,
             "/api/health"
                 | "/auth.html"
+                | "/auth"
                 | "/styles.css"
                 | "/app.js"
                 | "/favicon.ico"
