@@ -29,6 +29,18 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - run: cargo build --release
+      - name: Coverage report (Rust)
+        continue-on-error: true
+        run: |
+          cargo install cargo-llvm-cov --locked --quiet || true
+          if command -v cargo-llvm-cov >/dev/null 2>&1; then
+            {
+              echo "### Rust Coverage"
+              echo '```'
+              cargo llvm-cov --summary-only || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   python-and-scripts:
     name: Python, Shell & JS checks
@@ -44,6 +56,17 @@ jobs:
       - name: Verify version sync across manifests
         run: make version-check
       - run: python3 -m unittest discover -s tests -v
+      - name: Coverage report (Python)
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet "coverage>=7.0"
+          coverage run -m unittest discover -s tests -q
+          {
+            echo "### Python Coverage"
+            echo '```'
+            coverage report --skip-empty || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Ruff lint
         run: |
           python3 -m pip install --quiet "ruff>=0.4"
@@ -132,4 +155,50 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  desktop:
+    name: Desktop (clippy & test)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check if desktop or core changed
+        id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            DIFF="$(git diff --name-only "${BASE_SHA}...HEAD" -- crates/sifony-desktop crates/sifony-core Cargo.toml Cargo.lock .github/workflows/ci.yml)" || DIFF="crates/sifony-desktop"
+          elif [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            DIFF="$(git diff --name-only "${BASE_SHA}..HEAD" -- crates/sifony-desktop crates/sifony-core Cargo.toml Cargo.lock .github/workflows/ci.yml)" || DIFF="crates/sifony-desktop"
+          else
+            DIFF="crates/sifony-desktop"
+          fi
+          if [ -n "$DIFF" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No desktop/core changes — skipping desktop checks."
+          fi
+      - name: Install Linux Tauri deps
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.changed.outputs.changed == 'true'
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        if: steps.changed.outputs.changed == 'true'
+        with:
+          workspaces: .
+      - name: Clippy & tests (desktop)
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          cargo clippy -p sifony-desktop --all-targets -- -D warnings
+          cargo test -p sifony-desktop
 
