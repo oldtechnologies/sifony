@@ -29,12 +29,24 @@ jobs:
     needs: release-please
     runs-on: ubuntu-latest
     steps:
+      - name: Generate sifony-bot token
+        id: bot-token
+        if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.SIFONY_BOT_APP_ID }}
+          private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-bot token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-bot App token; falling back to PR_UPDATE_TOKEN / GITHUB_TOKEN."
+
       - id: release-pr
         uses: googleapis/release-please-action@v5
         with:
-          # Prefer PR_UPDATE_TOKEN so release PR updates trigger pull_request CI automatically.
+          # Prefer sifony-bot App token so release PRs appear as sifony-bot[bot] and trigger CI natively.
           # Separate job ensures a PR update failure never blocks build-assets or publish.
-          token: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ steps.bot-token.outputs.token || secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
           skip-github-release: true
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
