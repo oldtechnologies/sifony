@@ -168,7 +168,9 @@ for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
   if [[ -f "$rc" ]] && grep -qE "^[[:space:]]*(export[[:space:]]+)?OPENROUTER_API_KEY=" "$rc" 2>/dev/null; then
     cp -p "$rc" "$rc.bak.$(date +%s)"
     tmp_rc="$(mktemp "${rc}.XXXXXX")"
-    if grep -vE "^[[:space:]]*(export[[:space:]]+)?OPENROUTER_API_KEY=" "$rc" > "$tmp_rc"; then
+    grep_rc=0
+    grep -vE "^[[:space:]]*(export[[:space:]]+)?OPENROUTER_API_KEY=" "$rc" > "$tmp_rc" || grep_rc=$?
+    if [[ "$grep_rc" -le 1 ]]; then
       chmod 600 "$tmp_rc" 2>/dev/null || true
       mv -f "$tmp_rc" "$rc"
     else

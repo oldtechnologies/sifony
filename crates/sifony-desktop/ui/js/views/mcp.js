@@ -7,12 +7,14 @@ function naButton() {
 export async function renderMcp(ctx) {
   const data = await call("get_hooks_info");
 
-  const targetsCard = el("div", { class: "card", style: "flex-shrink:0" },
+  const targetsCard = el("div", { class: "card card-fill" },
     el("div", { class: "card-head" },
-      el("h2", { text: "Agent connections" }),
-      el("span", { class: "badge badge-plain mono", text: `${data.tool_count} tools` }),
+      el("div", {},
+        el("h2", { text: "Agent connections" }),
+        el("div", { class: "card-desc", text: "Connect or disconnect Sifony's local MCP server per agent." }),
+      ),
     ),
-    el("div", { class: "table-wrap" }, el("table", {},
+    el("div", { class: "table-host" }, el("div", { class: "table-area" }, el("table", {},
       el("colgroup", {},
         el("col", { style: "width:22%" }),
         el("col", { style: "width:34%" }),
@@ -38,10 +40,10 @@ export async function renderMcp(ctx) {
             : naButton(),
         ),
       ))),
-    )),
+    ))),
   );
 
-  const snippetPanel = codePanel("mcp.json", data.mcp_snippet, "MCP config", async () => {});
+  const snippetPanel = codePanel("mcp.json", data.mcp_snippet, "MCP config");
   const preEl = snippetPanel.querySelector("pre");
   const edEl = snippetPanel.querySelector("textarea");
   snippetPanel.style.flex = "1";
@@ -50,13 +52,12 @@ export async function renderMcp(ctx) {
   snippetPanel.style.flexDirection = "column";
   for (const node of [preEl, edEl]) {
     if (node) {
-      node.style.maxHeight = "none";
-      node.style.flex = "1";
+      node.style.maxHeight = "180px";
       node.style.overflowY = "auto";
     }
   }
 
-  const snippetCard = el("div", { class: "card card-fill" },
+  const snippetCard = el("div", { class: "card", style: "flex-shrink:0" },
     el("div", { class: "card-head" },
       el("div", {},
         el("h2", { text: "MCP config" }),

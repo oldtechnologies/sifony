@@ -52,6 +52,7 @@
         <li>Known secrets and API tokens are redacted before hitting disk.</li>
         <li>Sensitive filenames (<code>.env</code>, <code>*.pem</code>, <code>*.key</code>, etc.) are blocked by <code>.sifonyignore</code>.</li>
         <li>Local metrics live in <code>~/.sifony/metrics/YYYY-MM-DD.jsonl</code> and are viewed with <code>sifony metrics</code>.</li>
+        <li><strong>Local token usage analytics (read-only):</strong> When you run <code>sifony usage</code> (Rust CLI) or open the Desktop <em>Usage</em> section, Sifony scans local agent stores (<code>~/.hermes/state.db</code>, <code>~/.local/share/opencode/opencode.db</code>, <code>~/.local/share/kilo/kilo.db</code>, <code>~/.codex/sessions/</code>, <code>~/.claude/projects/</code>, <code>~/.openclaw/agents/</code>, and <code>~/.grok/</code>). For JSONL transcripts, complete records containing <code>"usage"</code> are read and parsed in memory (which may include message content) solely to extract numeric token counts, cache counts, model/provider names, timestamps, and cost; only that usage metadata is retained in the summary. Sifony does not read <code>.env</code>, <code>auth.json</code>, or API keys, and nothing leaves your machine unless you explicitly opt into future cloud sync or telemetry.</li>
       </ul>
 
       <h2>2. Optional Anonymous Telemetry &amp; Crash Monitoring</h2>

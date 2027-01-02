@@ -11,7 +11,12 @@ export async function renderHub(ctx) {
       el("div", { class: `agent-card${a.detected ? " active" : ""}` },
         el("div", { class: "agent-meta" },
           el("div", { class: "agent-name", text: a.display_name || a.id }),
-          el("div", { class: "agent-sub mono", text: a.id }),
+          el("div", { class: "agent-sub mono" },
+            a.id,
+            a.plugin_enabled === false
+              ? el("span", { class: "usage-pill est", style: "margin-left:6px", text: "plugin off" })
+              : null,
+          ),
         ),
         toggleSwitch(a.managed, async () => {
           try {
@@ -60,7 +65,13 @@ export async function renderHub(ctx) {
     filterTimer = setTimeout(renderItems, 120);
   });
   const itemsCard = el("div", { class: "card card-fill" },
-    el("div", { class: "card-head" }, itemsHeading, el("div", { style: "width:220px" }, filterInput)),
+    el("div", { class: "card-head" },
+      el("div", {},
+        itemsHeading,
+        el("div", { class: "card-desc", text: "Skills, plugins, and MCP servers across detected agents." }),
+      ),
+      el("div", { style: "width:220px" }, filterInput),
+    ),
     itemsHost,
   );
   renderItems();

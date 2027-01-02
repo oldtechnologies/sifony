@@ -1,4 +1,5 @@
-import { call, createTablePager, el, emptyState, statCard } from "../core.js";
+import { call, createTablePager, el, emptyState, icon, statCard } from "../core.js";
+import { fmtTokens, hideTooltip, moveTooltip, showTooltip } from "./usage_shared.js";
 
 let activeDays = 7;
 
@@ -29,7 +30,7 @@ function buildBarChart(items) {
     const labelVal = Math.round(maxVal * (1 - i / 2));
     svg.append(mk("line", { x1: padL, x2: w - 12, y1: y, y2: y, stroke: "var(--border)", "stroke-width": 1 }));
     const txt = mk("text", { x: padL - 6, y: y + 4, "text-anchor": "end", fill: "var(--text-muted)", "font-size": 10, "font-family": "var(--font-mono)" });
-    txt.textContent = String(labelVal);
+    txt.textContent = fmtTokens(labelVal);
     svg.append(txt);
   }
 
@@ -43,9 +44,14 @@ function buildBarChart(items) {
     svg.append(lbl);
     if (item.value > 0) {
       const valTxt = mk("text", { x: cx, y: Math.max(11, y - 4), "text-anchor": "middle", fill: "var(--text-secondary)", "font-size": 10, "font-family": "var(--font-mono)" });
-      valTxt.textContent = String(item.value);
+      valTxt.textContent = fmtTokens(item.value);
       svg.append(valTxt);
     }
+    const hit = mk("rect", { x: padL + step * idx, y: padT, width: step, height: chartH, fill: "transparent", class: "usage-hit-zone" });
+    hit.addEventListener("mouseenter", (e) => showTooltip(e, item.label, [fmtTokens(item.value)]));
+    hit.addEventListener("mousemove", moveTooltip);
+    hit.addEventListener("mouseleave", hideTooltip);
+    svg.append(hit);
   });
 
   return svg;
@@ -98,23 +104,24 @@ export async function renderMetrics(ctx) {
   );
 
   const hostUsage = Object.entries(s.host_usage || {}).sort((a, b) => b[1] - a[1]);
-  const maxHost = Math.max(1, ...hostUsage.map(([, n]) => n));
   const hostCard = el("div", { class: "card", style: "flex-shrink:0" },
-    el("h2", { text: "Usage by agent" }),
+    el("div", { class: "card-head" },
+      el("h2", { text: "Agent usage" }),
+      el("span", { class: "mono muted", text: `${hostUsage.length} agent(s)` }),
+    ),
     hostUsage.length
-      ? el("div", { class: "stack" }, hostUsage.slice(0, 6).map(([h, n]) =>
-          el("div", { class: "bar-row" },
-            el("span", { class: "truncate", text: h }),
-            el("div", { class: "bar-track" }, el("div", { class: "bar-fill", style: `width:${Math.max(4, Math.min(100, Math.round((n / maxHost) * 100)))}%` })),
-            el("span", { class: "mono muted", text: n }),
-          ),
-        ))
+      ? buildBarChart(hostUsage.slice(0, 6).map(([h, n]) => ({ label: h, value: Number(n || 0) })))
       : emptyState("metrics", "No agent usage yet", "Run an agent to see counts."),
   );
 
   const errors = s.top_errors || [];
   const errorsCard = el("div", { class: "card card-equal" },
-    el("div", { class: "card-head" }, el("h2", { text: `Top errors (${errors.length})` })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: `Top errors (${errors.length})` }),
+        el("div", { class: "card-desc", text: "Most frequent error buckets recorded locally." }),
+      ),
+    ),
     createTablePager({
       rows: errors,
       pageSize: 5,
@@ -135,7 +142,12 @@ export async function renderMetrics(ctx) {
     rate: `${Math.min(100, Math.max(0, Number(st.success_rate ?? 0))).toFixed(1)}%`,
   }));
   const opsCard = el("div", { class: "card card-equal" },
-    el("div", { class: "card-head" }, el("h2", { text: `Operations (${opRows.length})` })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: `Operations (${opRows.length})` }),
+        el("div", { class: "card-desc", text: "Success and error counts across Sifony commands." }),
+      ),
+    ),
     createTablePager({
       rows: opRows,
       pageSize: 5,
@@ -151,5 +163,13 @@ export async function renderMetrics(ctx) {
     }),
   );
 
-  ctx.mount([el("div", { class: "card-scroll" }, stats, el("div", { class: "grid-2", style: "flex-shrink:0" }, chartCard, hostCard), errorsCard, opsCard)], [rangeTabs]);
+  const refreshBtn = el("button", {
+    class: "icon-btn refresh-btn-sq",
+    type: "button",
+    title: "Refresh metrics",
+    "aria-label": "Refresh metrics",
+    onclick: () => renderMetrics(ctx),
+  }, icon("refresh", 14));
+
+  ctx.mount([el("div", { class: "card-scroll" }, stats, el("div", { class: "grid-2", style: "flex-shrink:0" }, chartCard, hostCard), errorsCard, opsCard)], [rangeTabs, refreshBtn]);
 }

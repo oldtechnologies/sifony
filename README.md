@@ -39,7 +39,7 @@
 | | Sifony | Self-hosted DB / Docker tools | Cloud memory APIs |
 |---|---|---|---|
 | Manages | **Memory, profile, skills, MCP, rules & prompts** | Varies (mostly memory) | Varies (mostly memory) |
-| Agents | **Antigravity, Claude Code, Codex, Hermes, OpenClaw, VS Code** | Manual setup per tool | SDK / API per app |
+| Agents | **Antigravity, Claude Code, Codex, Hermes, OpenClaw, OpenCode, Grok, VS Code** | Manual setup per tool | SDK / API per app |
 | Price | **Free (MIT)** | Free (infra cost) | Paid tiers / quotas |
 | Storage | **Plain JSONL (`~/.sifony/`)** | Postgres / Qdrant / Neo4j | Remote servers |
 | Setup | **1 command, 0 containers** | Docker + DB migrations | Accounts + API keys |

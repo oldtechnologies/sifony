@@ -394,23 +394,25 @@ pub fn metrics_summary(
 
                 if let Some(ref h) = rec.h {
                     if !h.is_empty() {
-                        *host_usage.entry(h.clone()).or_insert(0) += rec.c;
+                        let hu = host_usage.entry(h.clone()).or_insert(0);
+                        *hu = hu.saturating_add(rec.c);
                         let hs = by_host_raw.entry(h.clone()).or_default();
-                        hs.total_metrics += rec.c;
+                        hs.total_metrics = hs.total_metrics.saturating_add(rec.c);
                         if rec.m.ends_with("_ok") || rec.m.ends_with("_hit") {
-                            hs.ok += rec.c;
+                            hs.ok = hs.ok.saturating_add(rec.c);
                         } else if rec.m.ends_with("_err") || rec.m.ends_with("_miss") {
-                            hs.err += rec.c;
+                            hs.err = hs.err.saturating_add(rec.c);
                         } else if rec.m.ends_with("_skip") {
-                            hs.skip += rec.c;
+                            hs.skip = hs.skip.saturating_add(rec.c);
                         } else if rec.m == "hook_call" {
-                            hs.calls += rec.c;
+                            hs.calls = hs.calls.saturating_add(rec.c);
                         }
                     }
                 }
                 if let Some(ref err_tok) = rec.e {
                     if !err_tok.is_empty() {
-                        *errors_by_type.entry(err_tok.clone()).or_insert(0) += rec.c;
+                        let ec = errors_by_type.entry(err_tok.clone()).or_insert(0);
+                        *ec = ec.saturating_add(rec.c);
                     }
                 }
             }

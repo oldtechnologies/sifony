@@ -227,13 +227,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .copy-btn {
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   width: 32px; height: 32px; padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08); color: #fff;
+  border: 1px solid color-mix(in srgb, var(--code-fg) 22%, transparent);
+  background: color-mix(in srgb, var(--code-fg) 8%, transparent);
+  color: var(--code-fg);
   border-radius: 6px; cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.copy-btn:hover { background: rgba(255, 255, 255, 0.18); }
-.copy-btn.is-copied { border-color: #4ade80; color: #4ade80; }
+.copy-btn:hover { background: color-mix(in srgb, var(--code-fg) 16%, transparent); }
+.copy-btn.is-copied { border-color: #16a34a; color: #16a34a; }
 .copy-btn svg { width: 15px; height: 15px; display: block; }
 .code-block .copy-btn { position: absolute; top: 0.65rem; right: 0.65rem; }
 

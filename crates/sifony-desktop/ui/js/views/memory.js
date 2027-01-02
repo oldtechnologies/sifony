@@ -5,7 +5,7 @@ let memoryLimit = 50;
 export async function renderMemory({ mount }) {
   const heading = el("h2", { text: "Recent events" });
   const subEl = el("div", { class: "card-desc", text: "Recent events captured locally. Click any target to copy." });
-  const queryInput = el("input", { type: "text", placeholder: "Filter events by keyword..." });
+  const queryInput = el("input", { type: "text", placeholder: "Filter events..." });
   const tableHost = el("div", { class: "table-host" });
   const exportWrap = el("div", { class: "hidden" });
 
@@ -19,18 +19,26 @@ export async function renderMemory({ mount }) {
   );
 
   let debounceTimer = null;
+  let loadSeq = 0;
 
   async function loadEvents() {
-    const events = await call("get_events", {
-      limit: memoryLimit,
-      query: queryInput.value || null,
-      host: null,
-      days: 30,
-    });
-    tableHost.replaceChildren(createEventsPager(events, 15, async () => {
-      memoryLimit = Math.min(200, memoryLimit + 50);
-      await loadEvents();
-    }));
+    const seq = ++loadSeq;
+    try {
+      const events = await call("get_events", {
+        limit: memoryLimit,
+        query: queryInput.value || null,
+        host: null,
+        days: 30,
+      });
+      if (seq !== loadSeq) return;
+      const canLoadMore = events.length >= memoryLimit && memoryLimit < 200;
+      tableHost.replaceChildren(createEventsPager(events, 15, canLoadMore ? async () => {
+        memoryLimit = Math.min(200, memoryLimit + 50);
+        await loadEvents();
+      } : null));
+    } catch (err) {
+      if (seq === loadSeq) showToast(String(err), "err");
+    }
   }
 
   queryInput.addEventListener("input", () => {

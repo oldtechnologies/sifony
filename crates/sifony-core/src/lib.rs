@@ -30,7 +30,9 @@ pub mod agents;
 pub mod backup;
 pub mod hub;
 pub mod metrics;
+pub mod usage;
 pub use metrics::*;
+pub use usage::*;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const SCHEMA_VERSION: u32 = 1;
@@ -354,8 +356,9 @@ fn secret_patterns() -> &'static [(Regex, &'static str)] {
     static PATS: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
     PATS.get_or_init(|| {
         vec![
-            (Regex::new(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----").unwrap(), "[REDACTED_PRIVATE_KEY]"),
-            (Regex::new(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{4,}").unwrap(), "${1}[REDACTED]"),
+            (Regex::new(r#"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:.*?-----END [A-Z0-9 ]*PRIVATE KEY-----|(?:[ \t]+[A-Za-z0-9+/=]{8,})?(?:[ \t]*(?:\r?\n|(?:\\r)?\\n)(?:[A-Za-z0-9+/=]{1,100}|Proc-Type:[^\r\n\\"]*|DEK-Info:[^\r\n\\"]*))*)"#).unwrap(), "[REDACTED_PRIVATE_KEY]"),
+            (Regex::new(r"(?i)(bearer\s+)[A-Za-z0-9._\-+/=]{4,}").unwrap(), "${1}[REDACTED]"),
+            (Regex::new(r"(?i)(authorization[\x22']?\s*[:=]\s*[\x22']?basic\s+)[A-Za-z0-9+/=]{8,}").unwrap(), "${1}[REDACTED]"),
             (Regex::new(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)").unwrap(), "${1}[REDACTED]${3}"),
             (Regex::new(r"(?i)([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)").unwrap(), "${1}[REDACTED]"),
             (
@@ -591,8 +594,11 @@ pub fn is_ignored_target(target: &str, home: Option<&Path>) -> bool {
         if glob_match(pat, &base) || glob_match(pat, trimmed) {
             return true;
         }
-        // Also match space-separated tokens (e.g. `vim ".env"`).
-        for raw_tok in trimmed.split_whitespace() {
+        // Match both original whitespace tokens and operator-split tokens (e.g. `cat<.env`, `cp --file=.env`, `private=prod.json`).
+        let ws_tokens = trimmed.split_whitespace();
+        let op_tokens =
+            trimmed.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '=' | '|'));
+        for raw_tok in ws_tokens.chain(op_tokens) {
             let tok = raw_tok
                 .trim_matches(|c: char| matches!(c, '"' | '\'' | ',' | ';' | ':' | ')' | '('));
             if tok.is_empty() {
@@ -2754,6 +2760,22 @@ mod tests {
             assert!(!out.contains(&secret), "leaked in {out}");
             assert!(out.contains("[REDACTED]"), "missing marker in {out}");
         }
+        let pem_begin = format!("{}{}", "-----BEGIN ", "PRIVATE KEY-----");
+        let rsa_begin = format!("{}{}", "-----BEGIN ", "RSA PRIVATE KEY-----");
+        let unterminated =
+            format!("{rsa_begin}\nMIIEpAIBAAKCAQEAsecretline\nsecondline\n\ntrailing prose");
+        assert_eq!(
+            redact_secrets(&unterminated),
+            "[REDACTED_PRIVATE_KEY]\n\ntrailing prose"
+        );
+        assert_eq!(
+            redact_secrets(&format!(r#"{{"data":"{pem_begin}\nQUJDREVGRw=="}}"#)),
+            r#"{"data":"[REDACTED_PRIVATE_KEY]"}"#
+        );
+        assert_eq!(
+            redact_secrets(&format!("{pem_begin} MIIEpAIBAAKCAQEA")),
+            "[REDACTED_PRIVATE_KEY]"
+        );
     }
 
     #[test]

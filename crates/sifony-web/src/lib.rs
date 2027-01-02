@@ -954,30 +954,34 @@ mod edge {
                 .await;
             return json_response(400, &json!({ "ok": false, "error": "otp_expired" }));
         }
-        let attempts = otp.attempts as u32;
-        if attempts >= OTP_MAX_ATTEMPTS {
+        let reserved = db
+            .prepare("UPDATE email_otps SET attempts = attempts + 1 WHERE user_id = ?1 AND attempts < ?2 AND expires_at > ?3 RETURNING code_hash")
+            .bind(&[
+                user.id.clone().into(),
+                (OTP_MAX_ATTEMPTS as f64).into(),
+                (now_secs() as f64).into(),
+            ])?
+            .first::<serde_json::Value>(None)
+            .await?;
+        let Some(row) = reserved else {
             let _ = db
-                .prepare("DELETE FROM email_otps WHERE user_id = ?1")
-                .bind(&[user.id.into()])?
+                .prepare("DELETE FROM email_otps WHERE user_id = ?1 AND attempts >= ?2")
+                .bind(&[user.id.into(), (OTP_MAX_ATTEMPTS as f64).into()])?
                 .run()
                 .await;
             return json_response(429, &json!({ "ok": false, "error": "otp_locked" }));
-        }
+        };
+        let reserved_hash = row
+            .get("code_hash")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&otp.code_hash);
         let candidate_hash = hash_otp(&user.id, code);
-        if !constant_time_eq(&candidate_hash, &otp.code_hash) {
-            let next_attempts = attempts + 1;
+        if !constant_time_eq(&candidate_hash, reserved_hash) {
             let _ = db
-                .prepare("UPDATE email_otps SET attempts = attempts + 1 WHERE user_id = ?1 AND attempts < ?2")
-                .bind(&[user.id.clone().into(), (OTP_MAX_ATTEMPTS as f64).into()])?
+                .prepare("DELETE FROM email_otps WHERE user_id = ?1 AND attempts >= ?2")
+                .bind(&[user.id.into(), (OTP_MAX_ATTEMPTS as f64).into()])?
                 .run()
                 .await;
-            if next_attempts >= OTP_MAX_ATTEMPTS {
-                let _ = db
-                    .prepare("DELETE FROM email_otps WHERE user_id = ?1 AND attempts >= ?2")
-                    .bind(&[user.id.into(), (OTP_MAX_ATTEMPTS as f64).into()])?
-                    .run()
-                    .await;
-            }
             return json_response(400, &json!({ "ok": false, "error": "otp_incorrect" }));
         }
         db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?1")
@@ -1638,7 +1642,7 @@ mod edge {
             (Method::Get, "/api/auth/google/callback") => return handle_google_callback(req, &env).await,
             (Method::Get, "/api/auth/github/start") => return handle_github_start(req, &env).await,
             (Method::Get, "/api/auth/github/callback") => return handle_github_callback(req, &env).await,
-            (Method::Get, "/dashboard.html") => {
+            (Method::Get, "/dashboard.html" | "/dashboard" | "/dashboard/") => {
                 let is_admin = matches!(current_user(&req, &env).await?, Some(u) if u.role == "admin");
                 if !is_admin {
                     let origin = req.url()?.origin().ascii_serialization();

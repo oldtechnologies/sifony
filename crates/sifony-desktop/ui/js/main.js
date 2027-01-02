@@ -12,6 +12,8 @@ import { renderPins } from "./views/pins.js";
 import { renderProfile } from "./views/profile.js";
 import { renderSettings } from "./views/settings.js";
 import { renderSync } from "./views/sync.js";
+import { renderUsageActivity } from "./views/usage_activity.js";
+import { renderUsageRequests } from "./views/usage_requests.js";
 
 const currentWin = window.__TAURI__?.window?.getCurrentWindow?.();
 const content = document.getElementById("content");
@@ -47,9 +49,16 @@ const NAV_SECTIONS = [
     ],
   },
   {
+    title: "Usage",
+    items: [
+      { id: "usage_activity", label: "Activity", sub: "Cross-agent token usage, cache hit rate, and trends", icon: "activity", render: renderUsageActivity },
+      { id: "usage_requests", label: "Requests", sub: "Inspect local requests across connected agents", icon: "requests", render: renderUsageRequests },
+      { id: "metrics", label: "Metrics", sub: "Local usage, success rates, and errors", icon: "metrics", render: renderMetrics },
+    ],
+  },
+  {
     title: "System",
     items: [
-      { id: "metrics", label: "Metrics", sub: "Local usage, success rates, and errors", icon: "metrics", render: renderMetrics },
       { id: "settings", label: "Settings", sub: "Configure sinks, channels, and ignore rules", icon: "settings", render: renderSettings },
     ],
   },
@@ -61,6 +70,7 @@ const VIEWS = Object.fromEntries([
 ]);
 let currentView = "overview";
 let pendingAutoUpdate = false;
+let autoUpdateSubmitting = false;
 
 function mount(nodes, actions = [], restoreScroll = null) {
   viewActions.replaceChildren(...(Array.isArray(actions) ? actions : [actions]));
@@ -88,13 +98,15 @@ async function navigate(view, { silent = false } = {}) {
     viewActions.replaceChildren();
     content.replaceChildren(el("div", { class: "empty", text: "Loading..." }));
   }
+  const autoInstallUpdate = view === "about" && pendingAutoUpdate;
+  if (autoInstallUpdate) pendingAutoUpdate = false;
   try {
     await VIEWS[view].render({
       mount: (nodes, actions) => mount(nodes, actions, savedScroll),
       navigate,
       versionBadge,
       refresh: () => navigate(view, { silent: true }),
-      autoInstallUpdate: view === "about" && pendingAutoUpdate,
+      autoInstallUpdate,
       clearAutoInstall: () => { pendingAutoUpdate = false; },
     });
   } catch (err) {
@@ -166,7 +178,9 @@ async function jumpToSection(view, query) {
   await navigate(view);
   const needle = query.trim().toLowerCase();
   const candidates = Array.from(content.querySelectorAll("h2, .action-title, .pref-title, .stat-label"));
-  const hit = candidates.find((el) => el.textContent.toLowerCase().includes(needle));
+  const hit = candidates.find((el) => el.tagName === "H2" && el.textContent.trim().toLowerCase() === needle)
+    || candidates.find((el) => el.textContent.trim().toLowerCase() === needle)
+    || candidates.find((el) => el.textContent.toLowerCase().includes(needle));
   const target = hit?.closest(".card, .action-wrap, .pref-row, .stat") || hit;
   if (!target) return;
   target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -177,7 +191,7 @@ async function jumpToSection(view, query) {
 }
 
 const SECTION_INDEX = [
-  { view: "overview", label: "Recent activity", hint: "Home", match: "Recent activity" },
+  { view: "overview", label: "Agent overview", hint: "Home", match: "Agent overview" },
   { view: "memory", label: "Recent events", hint: "Memory", match: "Recent events" },
   { view: "memory", label: "Import events", hint: "Memory", match: "Import events" },
   { view: "memory", label: "Export events", hint: "Memory", match: "Export events" },
@@ -185,7 +199,7 @@ const SECTION_INDEX = [
   { view: "pins", label: "Saved pins", hint: "Pins", match: "Saved pins" },
   { view: "profile", label: "About you", hint: "Profile", match: "About you" },
   { view: "profile", label: "Context card", hint: "Profile", match: "Context card" },
-  { view: "hub", label: "Unified items", hint: "Agents", match: "Unified items" },
+  { view: "hub", label: "Shared context", hint: "Agents", match: "Shared context" },
   { view: "backups", label: "Export backup", hint: "Backups", match: "Export backup" },
   { view: "backups", label: "Restore backup", hint: "Backups", match: "Restore backup" },
   { view: "backups", label: "Recent backups", hint: "Backups", match: "Recent backups" },
@@ -198,8 +212,15 @@ const SECTION_INDEX = [
   { view: "sync", label: "Sync to agents (copy)", hint: "Sync", match: "Sync to agents (copy)" },
   { view: "sync", label: "Sync to agents (symlink)", hint: "Sync", match: "Sync to agents (symlink)" },
   { view: "sync", label: "Rollback last sync", hint: "Sync", match: "Rollback last sync" },
+  { view: "usage_activity", label: "Daily spend", hint: "Activity", match: "Daily spend" },
+  { view: "usage_activity", label: "Request volume", hint: "Activity", match: "Request volume" },
+  { view: "usage_activity", label: "Token breakdown", hint: "Activity", match: "Token breakdown" },
+  { view: "usage_activity", label: "Prompt caching", hint: "Activity", match: "Prompt caching" },
+  { view: "usage_activity", label: "Cache hit", hint: "Activity", match: "Cache hit" },
+  { view: "usage_activity", label: "Output tokens", hint: "Activity", match: "Output tokens" },
+  { view: "usage_requests", label: "Requests table", hint: "Requests", match: "Requests (" },
   { view: "metrics", label: "Activity chart", hint: "Metrics", match: "Activity chart" },
-  { view: "metrics", label: "Usage by agent", hint: "Metrics", match: "Usage by agent" },
+  { view: "metrics", label: "Agent usage", hint: "Metrics", match: "Agent usage" },
   { view: "metrics", label: "Operations", hint: "Metrics", match: "Operations" },
   { view: "metrics", label: "Top errors", hint: "Metrics", match: "Top errors" },
   { view: "settings", label: "General settings", hint: "Settings", match: "General" },
@@ -243,10 +264,15 @@ setTimeout(async () => {
           text: `Sifony v${upd.version} is ready to install (you are on v${upd.current_version}).`,
         }),
       ],
-      onSubmit: async (close) => {
-        close();
+      onSubmit: async () => {
+        if (autoUpdateSubmitting || pendingAutoUpdate) return;
+        autoUpdateSubmitting = true;
         pendingAutoUpdate = true;
-        await navigate("about");
+        try {
+          await navigate("about");
+        } finally {
+          autoUpdateSubmitting = false;
+        }
       },
     });
   } catch {

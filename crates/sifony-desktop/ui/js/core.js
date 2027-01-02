@@ -15,6 +15,8 @@ export const ICONS = {
   hooks: '<polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="13.5" y1="5" x2="10.5" y2="19"/>',
   backups: '<path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M21 8H3l2-4h14z"/><path d="M10 12h4"/>',
   metrics: '<polyline points="3 17 8 12 12 15 17 8 21 11"/><polyline points="17 8 21 8 21 12"/>',
+  activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  requests: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><polyline points="20 4 20 11 13 11"/>',
@@ -122,7 +124,13 @@ export function formatTs(ts) {
 
 export function statusBadge(status) {
   const s = String(status || "").trim().toLowerCase();
-  if (s === "ok" || s === "success" || s === "managed" || s === "present" || s === "applied") {
+  if (s === "managed") return el("span", { class: "badge badge-ok", text: "MANAGED" });
+  if (s === "local") return el("span", { class: "badge badge-plain", text: "LOCAL" });
+  if (s === "unsupported") return el("span", { class: "badge badge-warn", text: "UNSUPPORTED" });
+  if (s === "synced") return el("span", { class: "badge badge-ok", text: "SYNCED" });
+  if (s === "drift") return el("span", { class: "badge badge-err", text: "DRIFT" });
+  if (s === "never") return el("span", { class: "badge badge-plain", text: "NEVER" });
+  if (s === "ok" || s === "success" || s === "present" || s === "applied") {
     return el("span", { class: "badge badge-ok", text: "SUCCESS" });
   }
   if (s === "err" || s === "error" || s === "fail" || s === "failure" || s === "missing") {

@@ -80,6 +80,24 @@ class TestConfig(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sifony_core.save_config(sifony_core.SifonyConfig(channel="nightly"), home=Path(tmp))
 
+    def test_bool_flags_round_trip_and_reject_non_bool(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            cfg = sifony_core.SifonyConfig(schema_v=2, auto_update=True, telemetry=True)
+            sifony_core.save_config(cfg, home=home)
+            loaded = sifony_core.load_config(home=home)
+            self.assertEqual(loaded.schema_v, 2)
+            self.assertTrue(loaded.auto_update)
+            self.assertTrue(loaded.telemetry)
+
+            sifony_core.config_path(home).write_text(
+                '{"auto_update": "false", "telemetry": "false"}',
+                encoding="utf-8",
+            )
+            bad = sifony_core.load_config(home=home)
+            self.assertFalse(bad.auto_update)
+            self.assertFalse(bad.telemetry)
+
 
 class TestRecordRecallAndDigest(unittest.TestCase):
     """Tests for O(1) append, Obsidian sink, concurrency, tail recall, and digest."""
