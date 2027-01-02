@@ -378,13 +378,30 @@ pub fn check_for_updates() -> UpdateCheckResult {
     }
 }
 
+fn is_executable_file(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path)
+            .map(|m| m.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
 /// Resolve a CLI executable from `PATH` plus common macOS/Linux user bin dirs
 /// so GUI launches from Finder/Spotlight still find Homebrew, pip3, and IDEs.
 fn resolve_tool(name: &str) -> Option<PathBuf> {
     if let Ok(path_var) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_var) {
             let candidate = dir.join(name);
-            if candidate.is_file() {
+            if is_executable_file(&candidate) {
                 return Some(candidate);
             }
         }
@@ -400,7 +417,7 @@ fn resolve_tool(name: &str) -> Option<PathBuf> {
     }
     for dir in extras {
         let candidate = dir.join(name);
-        if candidate.is_file() {
+        if is_executable_file(&candidate) {
             return Some(candidate);
         }
     }
@@ -435,7 +452,7 @@ fn resolve_tool(name: &str) -> Option<PathBuf> {
         for (bin, full) in app_bins {
             if *bin == name {
                 let p = PathBuf::from(full);
-                if p.is_file() {
+                if is_executable_file(&p) {
                     return Some(p);
                 }
             }
@@ -444,8 +461,37 @@ fn resolve_tool(name: &str) -> Option<PathBuf> {
     None
 }
 
-fn resolve_upgrade_command(prog: &str, args: &[&str]) -> (PathBuf, Vec<String>) {
+fn resolve_upgrade_command(binary: &Path, prog: &str, args: &[&str]) -> (PathBuf, Vec<String>) {
     let base_args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+    if prog == "pip" {
+        let bin_str = binary.to_string_lossy().to_lowercase();
+        let resolved_str = fs::canonicalize(binary)
+            .unwrap_or_else(|_| binary.to_path_buf())
+            .to_string_lossy()
+            .to_lowercase();
+        if bin_str.contains("pipx") || resolved_str.contains("pipx") {
+            if let Some(pipx) = resolve_tool("pipx") {
+                return (pipx, vec!["upgrade".to_string(), "sifony".to_string()]);
+            }
+        }
+        // Prefer pip/python inside the same environment directory as the detected sifony binary.
+        if let Some(bin_dir) = binary.parent() {
+            for candidate_name in ["pip", "pip3"] {
+                let sibling = bin_dir.join(candidate_name);
+                if is_executable_file(&sibling) {
+                    return (sibling, base_args);
+                }
+            }
+            for py_name in ["python3", "python"] {
+                let sibling = bin_dir.join(py_name);
+                if is_executable_file(&sibling) {
+                    let mut next = vec!["-m".to_string(), "pip".to_string()];
+                    next.extend(base_args);
+                    return (sibling, next);
+                }
+            }
+        }
+    }
     if let Some(found) = resolve_tool(prog) {
         return (found, base_args);
     }
@@ -485,7 +531,7 @@ fn run_cli_update_sync() -> CliUpdateResult {
             output: format!("Cannot auto-update CLI managed via {manager}."),
         };
     };
-    let (resolved_prog, resolved_args) = resolve_upgrade_command(prog, args);
+    let (resolved_prog, resolved_args) = resolve_upgrade_command(&binary, prog, args);
     let mut cmd_out = Command::new(&resolved_prog).args(&resolved_args).output();
     // Homebrew/Debian Python rejects bare pip installs under PEP 668; retry safely with --user --break-system-packages.
     if let Ok(ref out) = cmd_out {

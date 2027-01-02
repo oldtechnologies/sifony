@@ -221,6 +221,10 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
         cliSub.textContent = `${base} · up to date`;
         setBtnState(cliBtn, "Check", "refresh");
       }
+    } catch (err) {
+      cliSub.textContent = `${formatCliBase(curEnv)} · check failed`;
+      setBtnState(cliBtn, "Check", "refresh");
+      showToast(String(err), "err");
     } finally {
       cliBtn.disabled = !curEnv.cli_installed;
     }
@@ -281,6 +285,10 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
         extSub.textContent = `${extInfo.text} · up to date`;
         setBtnState(extBtn, "Check", "refresh");
       }
+    } catch (err) {
+      extSub.textContent = `${extInfo.text} · check failed`;
+      setBtnState(extBtn, "Check", "refresh");
+      showToast(String(err), "err");
     } finally {
       extBtn.disabled = !curEnv.extensions.some((e) => e.installed);
     }
