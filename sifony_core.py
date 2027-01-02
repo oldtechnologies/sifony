@@ -316,8 +316,8 @@ def load_config(home: Optional[Path] = None) -> SifonyConfig:
         max_target_len=max_target_len,
         channel=channel,
         schema_v=int(raw.get("schema_v", 1)) if isinstance(raw.get("schema_v"), int) else 1,
-        auto_update=bool(raw.get("auto_update", False)),
-        telemetry=bool(raw.get("telemetry", False)),
+        auto_update=raw.get("auto_update") if isinstance(raw.get("auto_update"), bool) else False,
+        telemetry=raw.get("telemetry") if isinstance(raw.get("telemetry"), bool) else False,
     )
 
 

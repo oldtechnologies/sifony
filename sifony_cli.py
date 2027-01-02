@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -775,15 +775,7 @@ def run_update(
         res = subprocess.run([bash_bin, str(tmp_path), "--yes", f"--{active_channel}"], env=env, check=False)
         rc = int(res.returncode)
         if rc == 0 and channel:
-            sifony_core.save_config(sifony_core.SifonyConfig(
-                sink=cfg.sink,
-                log_dir=cfg.log_dir,
-                obsidian_vault=cfg.obsidian_vault,
-                obsidian_folder=cfg.obsidian_folder,
-                ignore_reads=cfg.ignore_reads,
-                max_target_len=cfg.max_target_len,
-                channel=active_channel,
-            ))
+            sifony_core.save_config(replace(cfg, channel=active_channel))
         if emit_json:
             print(json.dumps({
                 "ok": rc == 0,
@@ -1160,13 +1152,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             v is not None for v in (args.sink, args.vault, args.folder, args.ignore_reads, args.channel)
         )
         if changed:
-            updated = sifony_core.SifonyConfig(
+            updated = replace(
+                current,
                 sink=args.sink if args.sink is not None else current.sink,
-                log_dir=current.log_dir,
                 obsidian_vault=args.vault if args.vault is not None else current.obsidian_vault,
                 obsidian_folder=args.folder if args.folder is not None else current.obsidian_folder,
                 ignore_reads=args.ignore_reads if args.ignore_reads is not None else current.ignore_reads,
-                max_target_len=current.max_target_len,
                 channel=args.channel if args.channel is not None else current.channel,
             )
             sifony_core.save_config(updated)

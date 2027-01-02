@@ -88,16 +88,39 @@ fn print_events(events: &[sifony_core::Event], as_json: bool) {
     }
 }
 
-const MAX_HOOK_STDIN_BYTES: u64 = 1024 * 1024;
+const MAX_HOOK_STDIN_BYTES: usize = 1024 * 1024;
+
+/// Reads at most `limit` bytes; returns `Err(limit)` when the stream exceeds `limit`.
+fn read_bounded_bytes(reader: impl Read, limit: usize) -> Result<Vec<u8>, ()> {
+    let mut buf = Vec::new();
+    let cap = (limit as u64).saturating_add(1);
+    reader.take(cap).read_to_end(&mut buf).map_err(|_| ())?;
+    if buf.len() > limit {
+        return Err(());
+    }
+    Ok(buf)
+}
 
 fn cmd_hook(args: &[String]) -> ExitCode {
     let host = args.first().map(|s| s.as_str()).unwrap_or("antigravity");
-    let mut raw = String::new();
-    if io::stdin()
-        .take(MAX_HOOK_STDIN_BYTES)
-        .read_to_string(&mut raw)
-        .is_ok()
-    {
+    let raw = match read_bounded_bytes(io::stdin(), MAX_HOOK_STDIN_BYTES) {
+        Ok(bytes) => String::from_utf8(bytes).ok(),
+        Err(()) => {
+            let args = json!({ "reason": "hook payload exceeded 1 MiB" });
+            let _ = record_event(
+                host,
+                "hook_overflow",
+                Some(&args),
+                "err",
+                None,
+                None,
+                None,
+                None,
+            );
+            None
+        }
+    };
+    if let Some(raw) = raw {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {
             if let Ok(payload) = serde_json::from_str::<Value>(trimmed) {
@@ -1388,5 +1411,17 @@ fn main() -> ExitCode {
             eprintln!("[sifony] ERROR: unknown command '{other}' (run: sifony help)");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_bounded_bytes;
+
+    #[test]
+    fn read_bounded_bytes_allows_exact_limit_and_rejects_overflow() {
+        let ok = read_bounded_bytes(&b"abcd"[..], 4).expect("exact limit should succeed");
+        assert_eq!(ok, b"abcd");
+        assert!(read_bounded_bytes(&b"abcde"[..], 4).is_err());
     }
 }

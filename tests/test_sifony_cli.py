@@ -195,6 +195,22 @@ class TestSifonyCli(unittest.TestCase):
             self.assertIn("--beta", mock_run.call_args.args[0])
             self.assertEqual(sifony_core.load_config(home=Path(tmp)).channel, "beta")
 
+    def test_config_preserves_extra_fields(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            sifony_core.save_config(
+                sifony_core.SifonyConfig(schema_v=2, auto_update=True, telemetry=True),
+                home=home,
+            )
+            with patch.dict(os.environ, {"HOME": tmp}):
+                rc = sifony_cli.main(["config", "--sink", "both"])
+            self.assertEqual(rc, 0)
+            loaded = sifony_core.load_config(home=home)
+            self.assertEqual(loaded.sink, "both")
+            self.assertEqual(loaded.schema_v, 2)
+            self.assertTrue(loaded.auto_update)
+            self.assertTrue(loaded.telemetry)
+
     def test_update_status_and_channel_flag(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {"HOME": tmp}), \

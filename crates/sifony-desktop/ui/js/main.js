@@ -97,13 +97,15 @@ async function navigate(view, { silent = false } = {}) {
     viewActions.replaceChildren();
     content.replaceChildren(el("div", { class: "empty", text: "Loading..." }));
   }
+  const autoInstallUpdate = view === "about" && pendingAutoUpdate;
+  if (autoInstallUpdate) pendingAutoUpdate = false;
   try {
     await VIEWS[view].render({
       mount: (nodes, actions) => mount(nodes, actions, savedScroll),
       navigate,
       versionBadge,
       refresh: () => navigate(view, { silent: true }),
-      autoInstallUpdate: view === "about" && pendingAutoUpdate,
+      autoInstallUpdate,
       clearAutoInstall: () => { pendingAutoUpdate = false; },
     });
   } catch (err) {
