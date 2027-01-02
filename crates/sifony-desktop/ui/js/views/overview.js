@@ -63,7 +63,6 @@ export async function renderOverview({ mount, navigate, versionBadge }) {
   const summaryCard = el("div", { class: "card card-fill" },
     el("div", { class: "card-head" },
       el("h2", { text: "Agent overview" }),
-      el("span", { class: "mono muted", text: "30d usage & status" }),
     ),
     createTablePager({
       rows,
