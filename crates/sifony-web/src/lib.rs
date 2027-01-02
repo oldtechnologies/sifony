@@ -959,7 +959,7 @@ mod edge {
             .bind(&[
                 user.id.clone().into(),
                 (OTP_MAX_ATTEMPTS as f64).into(),
-                (now as f64).into(),
+                (now_secs() as f64).into(),
             ])?
             .first::<serde_json::Value>(None)
             .await?;
