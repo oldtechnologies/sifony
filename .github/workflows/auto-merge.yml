@@ -64,12 +64,12 @@ jobs:
   release-please:
     name: Auto-merge (release-please PR)
     runs-on: ubuntu-latest
-    # Wait for required approval + checks, then auto-merge release-please PRs on master.
+    # Wait for required approval + checks, then auto-merge release-please and beta -> master PRs.
     if: >-
       github.base_ref == 'master' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--branches--master')
+      (startsWith(github.head_ref, 'release-please--branches--master') || github.head_ref == 'beta')
     steps:
       - name: Check for event-producing token
         id: token

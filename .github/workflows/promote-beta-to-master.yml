@@ -1,0 +1,54 @@
+name: Promote Beta to Master
+
+on:
+  push:
+    branches: [beta]
+  workflow_dispatch:
+
+concurrency:
+  group: promote-beta-to-master
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  promote:
+    name: Open or update beta -> master PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check if beta has changes not in master
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          AHEAD="$(gh api "repos/${REPO}/compare/master...beta" --jq '.ahead_by')"
+          DIFF_FILES="$(gh api "repos/${REPO}/compare/master...beta" --jq '.files | length')"
+          echo "ahead=$AHEAD diff_files=$DIFF_FILES"
+          if [ "${AHEAD:-0}" -gt 0 ] && [ "${DIFF_FILES:-0}" -gt 0 ]; then
+            echo "should_open=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_open=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open rolling beta -> master PR if missing
+        if: steps.check.outputs.should_open == 'true'
+        env:
+          # Prefer PR_UPDATE_TOKEN so pull_request checks and auto-merge trigger natively.
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh pr list -R "$REPO" --base master --head beta --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)][0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            echo "Rolling PR #$EXISTING (beta -> master) already open; GitHub auto-updates it with the latest beta commits."
+            exit 0
+          fi
+          gh pr create -R "$REPO" \
+            --base master \
+            --head beta \
+            --title "chore(release): promote beta to master" \
+            --body "Automated rolling PR keeping \`beta\` ready to promote to \`master\`. Every merge to \`beta\` updates this PR automatically. Use **Merge commit** (not squash) after admin approval."
