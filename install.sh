@@ -16,7 +16,7 @@ case "$REPO_RAW" in
 esac
 INSTALL_DIR="$HOME/.sifony"
 LOG="$INSTALL_DIR/install.log"
-VERSION="${SIFONY_VERSION:-0.2.5}" # x-release-please-version
+VERSION="${SIFONY_VERSION:-0.2.6}" # x-release-please-version
 
 # Resolve directory where this script lives (empty when piped via curl | bash so we never trust $PWD)
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
