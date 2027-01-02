@@ -90,7 +90,7 @@ function loadSifonyConfig() {
 
 /** Patterns for redacting credentials before persisting paths or targets. */
 const SECRET_PATTERNS = [
-  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----|[\s\S]*)/g, '[REDACTED_PRIVATE_KEY]'],
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----|(?:[ \t]*\r?\n(?:[A-Za-z0-9+/=]{1,100}|Proc-Type:[^\r\n]*|DEK-Info:[^\r\n]*))*)/g, '[REDACTED_PRIVATE_KEY]'],
   [/(bearer\s+)[A-Za-z0-9._\-+/=]{4,}/gi, '$1[REDACTED]'],
   [/(authorization["']?\s*[:=]\s*["']?basic\s+)[A-Za-z0-9+/=]{8,}/gi, '$1[REDACTED]'],
   [/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)([^@\s/]+)(@)/g, '$1[REDACTED]$3'],
