@@ -188,7 +188,7 @@ async function jumpToSection(view, query) {
 }
 
 const SECTION_INDEX = [
-  { view: "overview", label: "Recent activity", hint: "Home", match: "Recent activity" },
+  { view: "overview", label: "Agent overview", hint: "Home", match: "Agent overview" },
   { view: "memory", label: "Recent events", hint: "Memory", match: "Recent events" },
   { view: "memory", label: "Import events", hint: "Memory", match: "Import events" },
   { view: "memory", label: "Export events", hint: "Memory", match: "Export events" },
