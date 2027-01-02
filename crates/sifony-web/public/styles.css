@@ -1,4 +1,4 @@
-/* Sifony — Clean, responsive, zero-dependency stylesheet with System / Light / Dark themes */
+/* Sifony - Clean, responsive, zero-dependency stylesheet with System / Light / Dark themes */
 
 :root {
   color-scheme: light dark;
@@ -563,7 +563,7 @@ th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; colo
   gap: 20px;
 }
 .demo-split .demo-frame {
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 2320 / 1600;
   display: flex;
   align-items: center;
   background: var(--bg-elev);
@@ -571,7 +571,7 @@ th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; colo
 .demo-split .demo-frame video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .hero-media .install-card {
   width: 100%;

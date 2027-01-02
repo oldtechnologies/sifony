@@ -366,8 +366,8 @@
 
     const RESERVED_USERNAMES = new Set(['admin', 'user', 'sifony', 'developer', 'root', 'support', 'system', 'api', 'security']);
     const ERR_LABELS = {
-      invalid_full_name: 'Full name must be 2–80 characters.',
-      invalid_username: 'Username must be 4–8 alphanumeric characters (letters & numbers only).',
+      invalid_full_name: 'Full name must be 2-80 characters.',
+      invalid_username: 'Username must be 4-8 alphanumeric characters (letters & numbers only).',
       username_reserved: 'That username is reserved. Please choose another.',
       invalid_email: 'Please enter a valid email address.',
       disposable_email: 'Temporary/disposable email addresses are not allowed.',
