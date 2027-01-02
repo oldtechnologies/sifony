@@ -124,7 +124,13 @@ export function formatTs(ts) {
 
 export function statusBadge(status) {
   const s = String(status || "").trim().toLowerCase();
-  if (s === "ok" || s === "success" || s === "managed" || s === "present" || s === "applied") {
+  if (s === "managed") return el("span", { class: "badge badge-ok", text: "MANAGED" });
+  if (s === "local") return el("span", { class: "badge badge-plain", text: "LOCAL" });
+  if (s === "unsupported") return el("span", { class: "badge badge-warn", text: "UNSUPPORTED" });
+  if (s === "synced") return el("span", { class: "badge badge-ok", text: "SYNCED" });
+  if (s === "drift") return el("span", { class: "badge badge-err", text: "DRIFT" });
+  if (s === "never") return el("span", { class: "badge badge-plain", text: "NEVER" });
+  if (s === "ok" || s === "success" || s === "present" || s === "applied") {
     return el("span", { class: "badge badge-ok", text: "SUCCESS" });
   }
   if (s === "err" || s === "error" || s === "fail" || s === "failure" || s === "missing") {

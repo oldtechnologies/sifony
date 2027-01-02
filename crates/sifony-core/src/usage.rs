@@ -861,7 +861,11 @@ pub fn read_openclaw_usage(home: &Path) -> Vec<UsageEvent> {
                 .get("timestamp")
                 .and_then(Value::as_str)
                 .and_then(parse_rfc3339_ts)
-                .or_else(|| v.get("ts").and_then(Value::as_i64))
+                .or_else(|| {
+                    v.get("ts")
+                        .map(|t| normalize_ts(val_f64(Some(t))))
+                        .filter(|t| *t > 0)
+                })
                 .unwrap_or_else(now_unix);
             let cost_usd = u
                 .get("cost")
@@ -1022,7 +1026,11 @@ pub fn read_grok_usage(home: &Path) -> Vec<UsageEvent> {
                 .get("timestamp")
                 .and_then(Value::as_str)
                 .and_then(parse_rfc3339_ts)
-                .or_else(|| v.get("ts").and_then(Value::as_i64))
+                .or_else(|| {
+                    v.get("ts")
+                        .map(|t| normalize_ts(val_f64(Some(t))))
+                        .filter(|t| *t > 0)
+                })
                 .unwrap_or_else(now_unix);
             let cost_usd = u
                 .get("cost_usd")
@@ -1218,7 +1226,7 @@ pub fn aggregate_usage_paged(
     let until = today.format("%Y-%m-%d").to_string();
     let start_ts = date_to_ts(start_date);
     let prev_start_ts = date_to_ts(prev_start_date);
-    let end_ts = now_ts.max(date_to_ts(today) + 86_399);
+    let end_ts = now_ts.max(date_to_ts(today + Duration::days(1)) - 1);
 
     let norm_agent = agent_filter
         .map(str::trim)
@@ -1348,7 +1356,7 @@ pub fn aggregate_usage_paged(
         b.ts.cmp(&a.ts)
             .then_with(|| b.total_tokens().cmp(&a.total_tokens()))
     });
-    let has_more = requests.len() > req_cap && req_cap < MAX_USAGE_REQUEST_LIMIT;
+    let has_more = requests.len() > req_cap;
     requests.truncate(req_cap);
 
     let curr_total_tok = curr_totals.total_tokens();

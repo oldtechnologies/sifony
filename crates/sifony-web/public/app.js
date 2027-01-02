@@ -571,7 +571,7 @@
       };
       if (oauthMsg && oauthErr && PROFILE_OAUTH_ERRORS[oauthErr]) {
         oauthMsg.textContent = PROFILE_OAUTH_ERRORS[oauthErr];
-        oauthMsg.className = 'form-msg is-err';
+        oauthMsg.className = 'form-msg is-error';
       }
     }
 

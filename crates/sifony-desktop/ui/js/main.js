@@ -70,6 +70,7 @@ const VIEWS = Object.fromEntries([
 ]);
 let currentView = "overview";
 let pendingAutoUpdate = false;
+let autoUpdateSubmitting = false;
 
 function mount(nodes, actions = [], restoreScroll = null) {
   viewActions.replaceChildren(...(Array.isArray(actions) ? actions : [actions]));
@@ -97,13 +98,15 @@ async function navigate(view, { silent = false } = {}) {
     viewActions.replaceChildren();
     content.replaceChildren(el("div", { class: "empty", text: "Loading..." }));
   }
+  const autoInstallUpdate = view === "about" && pendingAutoUpdate;
+  if (autoInstallUpdate) pendingAutoUpdate = false;
   try {
     await VIEWS[view].render({
       mount: (nodes, actions) => mount(nodes, actions, savedScroll),
       navigate,
       versionBadge,
       refresh: () => navigate(view, { silent: true }),
-      autoInstallUpdate: view === "about" && pendingAutoUpdate,
+      autoInstallUpdate,
       clearAutoInstall: () => { pendingAutoUpdate = false; },
     });
   } catch (err) {
@@ -261,10 +264,15 @@ setTimeout(async () => {
           text: `Sifony v${upd.version} is ready to install (you are on v${upd.current_version}).`,
         }),
       ],
-      onSubmit: async (close) => {
-        close();
+      onSubmit: async () => {
+        if (autoUpdateSubmitting || pendingAutoUpdate) return;
+        autoUpdateSubmitting = true;
         pendingAutoUpdate = true;
-        await navigate("about");
+        try {
+          await navigate("about");
+        } finally {
+          autoUpdateSubmitting = false;
+        }
       },
     });
   } catch {

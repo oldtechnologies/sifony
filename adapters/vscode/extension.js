@@ -90,8 +90,9 @@ function loadSifonyConfig() {
 
 /** Patterns for redacting credentials before persisting paths or targets. */
 const SECRET_PATTERNS = [
-  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]'],
-  [/(bearer\s+)[A-Za-z0-9._-]{4,}/gi, '$1[REDACTED]'],
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----|(?:[ \t]+[A-Za-z0-9+/=]{8,})?(?:[ \t]*(?:\r?\n|(?:\\r)?\\n)(?:[A-Za-z0-9+/=]{1,100}|Proc-Type:[^\r\n\\"]*|DEK-Info:[^\r\n\\"]*))*)/g, '[REDACTED_PRIVATE_KEY]'],
+  [/(bearer\s+)[A-Za-z0-9._\-+/=]{4,}/gi, '$1[REDACTED]'],
+  [/(authorization["']?\s*[:=]\s*["']?basic\s+)[A-Za-z0-9+/=]{8,}/gi, '$1[REDACTED]'],
   [/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)([^@\s/]+)(@)/g, '$1[REDACTED]$3'],
   [/([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)/gi, '$1[REDACTED]'],
   [/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[REDACTED]'],
