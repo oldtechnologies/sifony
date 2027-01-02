@@ -409,6 +409,10 @@ fn resolve_tool(name: &str) -> Option<PathBuf> {
         let app_bins: &[(&str, &str)] = &[
             (
                 "antigravity",
+                "/Applications/Antigravity IDE.app/Contents/Resources/app/bin/antigravity-ide",
+            ),
+            (
+                "antigravity",
                 "/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity",
             ),
             (
@@ -476,7 +480,21 @@ pub fn run_cli_update() -> CliUpdateResult {
         };
     };
     let (resolved_prog, resolved_args) = resolve_upgrade_command(prog, args);
-    let res = match Command::new(&resolved_prog).args(&resolved_args).output() {
+    let mut cmd_out = Command::new(&resolved_prog).args(&resolved_args).output();
+    // Homebrew/Debian Python rejects bare pip installs under PEP 668; retry safely with --user --break-system-packages.
+    if let Ok(ref out) = cmd_out {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if !out.status.success()
+            && manager == "pip"
+            && stderr.contains("externally-managed-environment")
+        {
+            let mut retry_args = resolved_args.clone();
+            retry_args.push("--user".to_string());
+            retry_args.push("--break-system-packages".to_string());
+            cmd_out = Command::new(&resolved_prog).args(&retry_args).output();
+        }
+    }
+    let res = match cmd_out {
         Ok(out) => {
             let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
