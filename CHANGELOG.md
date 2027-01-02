@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.2.5](https://github.com/oldtechnologies/sifony/compare/v0.2.4...v0.2.5) (2027-01-02)
+
+
+### Features
+
+* **desktop:** add 30-day subtitle under Agent overview heading ([c68e1f8](https://github.com/oldtechnologies/sifony/commit/c68e1f8a31d67e5f5fe0bbf57da793103e59d074))
+* **desktop:** compact graph axis/label numbers (999 -&gt; 1K -&gt; 1M -&gt; 1B) ([faa7837](https://github.com/oldtechnologies/sifony/commit/faa7837662f979a1f257c439b237f46a5cb5865f))
+* **desktop:** reorder Home columns, label Requests chart, clamp Context card ([1d65f67](https://github.com/oldtechnologies/sifony/commit/1d65f67fdecff642ea2d85ab8c2cbefe080f11f4))
+* **desktop:** replace duplicate Home table with per-agent overview ([36758e2](https://github.com/oldtechnologies/sifony/commit/36758e259a00fb0c781c26b4ccd57f5f235ad103))
+* **desktop:** show daily averages on Activity charts and replace Blended cost ([6b3fdb9](https://github.com/oldtechnologies/sifony/commit/6b3fdb9a66504d1f3d86d2aa3ed6354bc67ce4dc))
+* **release:** promote beta to master (29 commits) ([3651e7c](https://github.com/oldtechnologies/sifony/commit/3651e7cd76bcdcb0e13255f578d42f289acc4c38))
+* **usage:** add cross-agent token analytics, OpenCode, Grok, and Kilo Code ([36630d8](https://github.com/oldtechnologies/sifony/commit/36630d879c9954759320bb3a63d45868b8d246d0))
+* **usage:** add cross-agent token analytics, OpenCode, Grok, and Kilo Code ([97921c9](https://github.com/oldtechnologies/sifony/commit/97921c904e5e4aa533026936f4c704446d576915))
+
+
+### Bug Fixes
+
+* **audit:** bound unterminated PEM redaction to key body lines ([85d688a](https://github.com/oldtechnologies/sifony/commit/85d688a2492ce5ea7b669d162d8b67f0db631a06))
+* **audit:** handle hook overflow, atomic update flag, and config bools ([c6d4643](https://github.com/oldtechnologies/sifony/commit/c6d4643a8946c604e8f294559310af90ecac2ec6))
+* **audit:** redact escaped and same-line PEM bodies ([fa4ff41](https://github.com/oldtechnologies/sifony/commit/fa4ff415f3af91713fcf01a8143d2bf9c320d1b8))
+* **audit:** redact unterminated private keys and guard update submit ([12ef15a](https://github.com/oldtechnologies/sifony/commit/12ef15a0bcab7488143e88d93be6cd3390cd5487))
+* **ci:** gate release auto-merge token and split release-please steps ([28d6608](https://github.com/oldtechnologies/sifony/commit/28d6608ee545669658202ab735b17aff8a6d5b9d))
+* **ci:** isolate release-pr update into separate job ([c236d16](https://github.com/oldtechnologies/sifony/commit/c236d16fb9d83b3972ab09ffac4d6c180f4cca48))
+* **desktop:** check executable bits, bind pip to CLI env, and catch check errors ([1ddb74d](https://github.com/oldtechnologies/sifony/commit/1ddb74db8b7afaa98b2ff2e03d5a505e92abfc4f))
+* **desktop:** fix syncBadge, async Home usage load, backup desc, var_os PATH ([16870ac](https://github.com/oldtechnologies/sifony/commit/16870ac33f2dea558c2eab0582c3ca9463622310))
+* **desktop:** handle PEP 668 pip retry and Antigravity IDE binary path ([dc96c37](https://github.com/oldtechnologies/sifony/commit/dc96c3761b089fbfb5bab6d4562fa13d9050f95d))
+* **desktop:** make updater commands async with smooth spinners and scroll box ([96ce986](https://github.com/oldtechnologies/sifony/commit/96ce9861bb0f7d46287ad06e246bde87eac82288))
+* **desktop:** O(n) UTF-8 clamp, skip unchanged save, bound chart height & ticks ([a069fe7](https://github.com/oldtechnologies/sifony/commit/a069fe7a52e2ace9aee13d3f8c493a4627c0458c))
+* **desktop:** prefer h2 headings in palette jumpToSection ([79407e5](https://github.com/oldtechnologies/sifony/commit/79407e5e6d42c568cae9094f8a3f3a5d31d264ef))
+* **desktop:** remove 30d usage & status label from Home overview ([0d3cddc](https://github.com/oldtechnologies/sifony/commit/0d3cddc5ba6f541b8f911c630d187f46c1a1f97b))
+* **desktop:** report honest extension update status and show phase text ([33346af](https://github.com/oldtechnologies/sifony/commit/33346aff208ed7546a209594ce474659df564938))
+* **desktop:** resolve pip/IDE paths and add Checking spinners in About ([f5ffe18](https://github.com/oldtechnologies/sifony/commit/f5ffe18136e1b0dec12a9fbdeadbf56de32b5765))
+* **desktop:** resolve pip/IDE paths and add Checking spinners in About ([893a0d6](https://github.com/oldtechnologies/sifony/commit/893a0d68bff63987a9dde5149bda6939f659e321))
+* **security:** address PR [#144](https://github.com/oldtechnologies/sifony/issues/144) CodeRabbit review findings ([f3afc95](https://github.com/oldtechnologies/sifony/commit/f3afc954523cbfc4761032162f0c202da5617eb2))
+* **security:** harden core, CLI, desktop, web, adapters, clean.sh, and CI ([6464f3d](https://github.com/oldtechnologies/sifony/commit/6464f3dc536040e01f91cd7acb3f359ce2c7e7ed))
+* **security:** harden core, CLI, desktop, web, adapters, clean.sh, and CI ([1ae9a39](https://github.com/oldtechnologies/sifony/commit/1ae9a39603bf6f71a92ba82cb81b097b7333fd42))
+* **usage:** address CodeRabbit review findings on PR [#142](https://github.com/oldtechnologies/sifony/issues/142) ([3432a7b](https://github.com/oldtechnologies/sifony/commit/3432a7b3c4cbdf1a969f80836eea32e76069ce10))
+* **web,desktop:** fix light copy icon contrast and add table subtitles ([d6ce061](https://github.com/oldtechnologies/sifony/commit/d6ce06119d9ee4b140eb425d1f9d2b70a6661abd))
+* **web:** use now_secs() in atomic OTP verify update ([4d3daef](https://github.com/oldtechnologies/sifony/commit/4d3daeff0e93e103a370b566e9ff1736ad935f04))
+
 ## [0.2.4](https://github.com/oldtechnologies/sifony/compare/v0.2.3...v0.2.4) (2027-01-01)
 
 
