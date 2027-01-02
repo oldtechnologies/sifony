@@ -15,7 +15,7 @@ jobs:
     name: Update open same-repo PRs targeting beta
     runs-on: ubuntu-latest
     steps:
-      - name: Generate sifony-bot token
+      - name: Generate sifony-helper token
         id: bot-token
         if: vars.SIFONY_BOT_APP_ID != ''
         continue-on-error: true
@@ -23,15 +23,15 @@ jobs:
         with:
           app-id: ${{ vars.SIFONY_BOT_APP_ID }}
           private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
-      - name: Warn if sifony-bot token failed
+      - name: Warn if sifony-helper token failed
         if: steps.bot-token.outcome == 'failure'
-        run: echo "::warning::Failed to generate sifony-bot App token; falling back to PR_UPDATE_TOKEN / GITHUB_TOKEN."
+        run: echo "::warning::Failed to generate sifony-helper App token; falling back to GITHUB_TOKEN."
 
       - name: Update out-of-date PR branches
         env:
-          # Prefer sifony-bot App token so updated branches trigger pull_request checks natively.
-          GH_TOKEN: ${{ steps.bot-token.outputs.token || secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
-          HAS_PAT: ${{ steps.bot-token.outputs.token != '' || secrets.PR_UPDATE_TOKEN != '' }}
+          # Prefer sifony-helper App token so updated branches trigger pull_request checks natively.
+          GH_TOKEN: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
+          HAS_PAT: ${{ steps.bot-token.outputs.token != '' }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
