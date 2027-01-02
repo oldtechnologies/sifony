@@ -49,9 +49,14 @@ function mk(tag, attrs = {}) {
 
 export function fmtTokens(n) {
   const v = Number(n || 0);
-  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2)}B`;
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v >= 100_000_000 ? 0 : 1)}M`;
-  if (v >= 1_000) return `${(v / 1_000).toFixed(v >= 10_000 ? 1 : 2)}K`;
+  const compact = (val, unit) => {
+    if (val >= 100) return `${Math.round(val)}${unit}`;
+    const s = val.toFixed(1).replace(/\.0$/, "");
+    return `${s}${unit}`;
+  };
+  if (v >= 1_000_000_000) return compact(v / 1_000_000_000, "B");
+  if (v >= 1_000_000) return compact(v / 1_000_000, "M");
+  if (v >= 1_000) return compact(v / 1_000, "K");
   return String(Math.round(v));
 }
 
