@@ -545,6 +545,12 @@ fn run_cli_update_sync() -> CliUpdateResult {
         };
     };
     let (resolved_prog, resolved_args) = resolve_upgrade_command(&binary, prog, args);
+    if manager == "Homebrew" {
+        // Refresh tap metadata first so newly published releases are visible immediately.
+        let _ = Command::new(&resolved_prog)
+            .args(["update", "--quiet"])
+            .output();
+    }
     let mut cmd_out = Command::new(&resolved_prog).args(&resolved_args).output();
     // Homebrew/Debian Python rejects bare pip installs under PEP 668; retry safely with --user --break-system-packages.
     if let Ok(ref out) = cmd_out {
