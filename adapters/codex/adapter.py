@@ -17,7 +17,7 @@ except Exception:  # pragma: no cover - fail-open if core missing
 
 # Adapter identifier for diagnostics and logging.
 HOST_NAME: str = "codex"
-VERSION: str = "0.2.4"  # x-release-please-version
+VERSION: str = "0.2.5"  # x-release-please-version
 
 
 def before_tool_call(tool_name: str, args: Any) -> Optional[dict[str, str]]:
