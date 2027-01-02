@@ -42,7 +42,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh pr list -R "$REPO" --base master --head beta --state open --json number --jq '.[0].number // empty')"
+          EXISTING="$(gh pr list -R "$REPO" --base master --head beta --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)][0].number // empty')"
           if [ -n "$EXISTING" ]; then
             echo "Rolling PR #$EXISTING (beta -> master) already open; GitHub auto-updates it with the latest beta commits."
             exit 0
