@@ -564,8 +564,15 @@ pub fn run_extension_update() -> CliUpdateResult {
             .output()
         {
             Ok(out) if out.status.success() => {
-                any_ok = true;
-                logs.push(format!("{host}: updated"));
+                let stdout = String::from_utf8_lossy(&out.stdout).to_lowercase();
+                if stdout.contains("already installed") {
+                    logs.push(format!(
+                        "{host}: already installed (no newer version in marketplace)"
+                    ));
+                } else {
+                    any_ok = true;
+                    logs.push(format!("{host}: updated"));
+                }
             }
             Ok(out) => {
                 let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
