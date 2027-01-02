@@ -168,7 +168,7 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
   const cliBtn = actionButton("Check", "refresh", async () => {
     if (!curEnv.cli_installed) return;
     if (cliHasUpdate) {
-      cliBtn.disabled = true;
+      setBtnSpinning(cliBtn, "Updating");
       cliOutput.hidden = false;
       cliOutput.textContent = `Running ${curEnv.cli_upgrade_cmd || "CLI update"}...`;
       try {
@@ -181,28 +181,33 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
         if (res.ok) {
           cliHasUpdate = false;
           setBtnState(cliBtn, "Check", "refresh");
+        } else {
+          setBtnState(cliBtn, "Update", "import");
         }
       } catch (err) {
         cliOutput.textContent = String(err);
+        setBtnState(cliBtn, "Update", "import");
         showToast(String(err), "err");
       } finally {
         cliBtn.disabled = !curEnv.cli_installed || !curEnv.cli_upgrade_cmd;
       }
       return;
     }
-    cliBtn.disabled = true;
+    setBtnSpinning(cliBtn, "Checking");
     try {
       const res = await call("check_for_updates");
       const base = formatCliBase(curEnv);
       if (res.error) {
         cliSub.textContent = `${base} · check failed`;
+        setBtnState(cliBtn, "Check", "refresh");
         showToast(res.error, "err");
       } else if (res.latest_version && isNewer(res.latest_version, curEnv.cli_version)) {
         cliHasUpdate = Boolean(curEnv.cli_upgrade_cmd);
         cliSub.textContent = `${base} · update v${res.latest_version} available`;
-        if (cliHasUpdate) setBtnState(cliBtn, "Update", "import");
+        setBtnState(cliBtn, cliHasUpdate ? "Update" : "Check", cliHasUpdate ? "import" : "refresh");
       } else {
         cliSub.textContent = `${base} · up to date`;
+        setBtnState(cliBtn, "Check", "refresh");
       }
     } finally {
       cliBtn.disabled = !curEnv.cli_installed;
@@ -220,7 +225,7 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
   const extBtn = actionButton("Check", "refresh", async () => {
     if (!curEnv.extensions.some((e) => e.installed)) return;
     if (extHasUpdate) {
-      extBtn.disabled = true;
+      setBtnSpinning(extBtn, "Updating");
       extOutput.hidden = false;
       extOutput.textContent = "Updating extension...";
       try {
@@ -234,20 +239,24 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
         if (res.ok) {
           extHasUpdate = false;
           setBtnState(extBtn, "Check", "refresh");
+        } else {
+          setBtnState(extBtn, "Update", "import");
         }
       } catch (err) {
         extOutput.textContent = String(err);
+        setBtnState(extBtn, "Update", "import");
         showToast(String(err), "err");
       } finally {
         extBtn.disabled = !curEnv.extensions.some((e) => e.installed);
       }
       return;
     }
-    extBtn.disabled = true;
+    setBtnSpinning(extBtn, "Checking");
     try {
       const res = await call("check_for_updates");
       if (res.error) {
         extSub.textContent = `${extInfo.text} · check failed`;
+        setBtnState(extBtn, "Check", "refresh");
         showToast(res.error, "err");
       } else if (res.latest_version && extInfo.version && isNewer(res.latest_version, extInfo.version)) {
         extHasUpdate = true;
@@ -255,6 +264,7 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
         setBtnState(extBtn, "Update", "import");
       } else {
         extSub.textContent = `${extInfo.text} · up to date`;
+        setBtnState(extBtn, "Check", "refresh");
       }
     } finally {
       extBtn.disabled = !curEnv.extensions.some((e) => e.installed);

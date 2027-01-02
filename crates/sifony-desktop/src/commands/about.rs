@@ -378,6 +378,86 @@ pub fn check_for_updates() -> UpdateCheckResult {
     }
 }
 
+/// Resolve a CLI executable from `PATH` plus common macOS/Linux user bin dirs
+/// so GUI launches from Finder/Spotlight still find Homebrew, pip3, and IDEs.
+fn resolve_tool(name: &str) -> Option<PathBuf> {
+    if let Ok(path_var) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    let mut extras = vec![
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/usr/local/bin"),
+        PathBuf::from("/usr/bin"),
+    ];
+    if let Some(h) = user_home() {
+        extras.push(h.join(".local/bin"));
+        extras.push(h.join(".cargo/bin"));
+    }
+    for dir in extras {
+        let candidate = dir.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let app_bins: &[(&str, &str)] = &[
+            (
+                "antigravity",
+                "/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity",
+            ),
+            (
+                "code",
+                "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code",
+            ),
+            (
+                "cursor",
+                "/Applications/Cursor.app/Contents/Resources/app/bin/cursor",
+            ),
+            (
+                "windsurf",
+                "/Applications/Windsurf.app/Contents/Resources/app/bin/windsurf",
+            ),
+            (
+                "codium",
+                "/Applications/VSCodium.app/Contents/Resources/app/bin/codium",
+            ),
+        ];
+        for (bin, full) in app_bins {
+            if *bin == name {
+                let p = PathBuf::from(full);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn resolve_upgrade_command(prog: &str, args: &[&str]) -> (PathBuf, Vec<String>) {
+    let base_args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+    if let Some(found) = resolve_tool(prog) {
+        return (found, base_args);
+    }
+    if prog == "pip" {
+        if let Some(pip3) = resolve_tool("pip3") {
+            return (pip3, base_args);
+        }
+        if let Some(py3) = resolve_tool("python3") {
+            let mut next = vec!["-m".to_string(), "pip".to_string()];
+            next.extend(base_args);
+            return (py3, next);
+        }
+    }
+    (PathBuf::from(prog), base_args)
+}
+
 #[tauri::command]
 pub fn run_cli_update() -> CliUpdateResult {
     let Some(binary) = find_cli_binary() else {
@@ -395,7 +475,8 @@ pub fn run_cli_update() -> CliUpdateResult {
             output: format!("Cannot auto-update CLI managed via {manager}."),
         };
     };
-    let res = match Command::new(prog).args(args).output() {
+    let (resolved_prog, resolved_args) = resolve_upgrade_command(prog, args);
+    let res = match Command::new(&resolved_prog).args(&resolved_args).output() {
         Ok(out) => {
             let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
@@ -456,7 +537,11 @@ pub fn run_extension_update() -> CliUpdateResult {
     let mut logs = Vec::new();
     let mut any_ok = false;
     for (host, cmd) in targets {
-        match Command::new(cmd)
+        let Some(resolved) = resolve_tool(cmd) else {
+            logs.push(format!("{host}: CLI '{cmd}' not found in PATH"));
+            continue;
+        };
+        match Command::new(resolved)
             .args(["--install-extension", "oldtechnologies.sifony", "--force"])
             .output()
         {
