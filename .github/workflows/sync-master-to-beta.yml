@@ -14,7 +14,7 @@ jobs:
   sync-master-to-beta:
     runs-on: ubuntu-latest
     steps:
-      - name: Generate sifony-bot token
+      - name: Generate sifony-helper token
         id: bot-token
         if: vars.SIFONY_BOT_APP_ID != ''
         continue-on-error: true
@@ -22,15 +22,15 @@ jobs:
         with:
           app-id: ${{ vars.SIFONY_BOT_APP_ID }}
           private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
-      - name: Warn if sifony-bot token failed
+      - name: Warn if sifony-helper token failed
         if: steps.bot-token.outcome == 'failure'
-        run: echo "::warning::Failed to generate sifony-bot App token; falling back to PR_UPDATE_TOKEN / GITHUB_TOKEN."
+        run: echo "::warning::Failed to generate sifony-helper App token; falling back to GITHUB_TOKEN."
 
       - name: Checkout full history
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ steps.bot-token.outputs.token || secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
 
       - name: Check if beta is behind master
         id: check
@@ -49,7 +49,7 @@ jobs:
       - name: Open or update sync PR into beta
         if: steps.check.outputs.behind != '0'
         env:
-          GH_TOKEN: ${{ steps.bot-token.outputs.token || secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
