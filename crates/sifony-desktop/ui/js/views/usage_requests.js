@@ -1,7 +1,7 @@
 // Usage -> Requests view: 2x volume strip + inline-filtered paginated table with Load more.
 import { call, createTablePager, el, formatFullTs } from "../core.js";
 import {
-  buildMiniVolumeStrip,
+  buildStackedBarChart,
   buildUsageControls,
   fmtTokens,
   fmtUsd,
@@ -43,7 +43,13 @@ export async function renderUsageRequests(ctx) {
       el("h2", { text: `Request volume (${summary.kpis?.requests ?? 0} total)` }),
       el("span", { class: "mono muted", text: `${summary.since} → ${summary.until}` }),
     ),
-    buildMiniVolumeStrip(daily),
+    buildStackedBarChart({
+      daily,
+      showLegend: false,
+      height: 150,
+      series: [{ label: "Requests", color: "var(--text)", opacity: 0.88, get: (d) => d.requests || 0 }],
+      fmtAxis: fmtTokens,
+    }),
   );
 
   const filterInput = el("input", {
