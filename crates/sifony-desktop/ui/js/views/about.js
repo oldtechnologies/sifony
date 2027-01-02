@@ -130,14 +130,23 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
       showToast(String(err), "err");
     }
   };
+  const withMinDelay = async (promise, ms = 350) => {
+    const start = Date.now();
+    const res = await promise;
+    const wait = ms - (Date.now() - start);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    return res;
+  };
+
   const versionBtn = actionButton("Check", "refresh", async () => {
     if (uiUpdateVersion) {
       await runUiInstall();
       return;
     }
     setBtnSpinning(versionBtn, "Checking");
+    versionSub.textContent = `${uiBase} · checking...`;
     try {
-      const upd = await call("check_app_update");
+      const upd = await withMinDelay(call("check_app_update"), 350);
       if (upd?.version) {
         uiUpdateVersion = upd.version;
         versionSub.textContent = `${uiBase} · update v${upd.version} available`;
@@ -173,7 +182,7 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
       cliOutput.hidden = false;
       cliOutput.textContent = `Running ${curEnv.cli_upgrade_cmd || "CLI update"}...`;
       try {
-        const res = await call("run_cli_update");
+        const res = await withMinDelay(call("run_cli_update"), 400);
         cliOutput.textContent = res.output;
         if (!res.ok) showToast("CLI update failed.", "err");
         curEnv = await call("get_about_env");
@@ -198,7 +207,7 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
     setBtnSpinning(cliBtn, "Checking");
     cliSub.textContent = `${formatCliBase(curEnv)} · checking...`;
     try {
-      const res = await call("check_for_updates");
+      const res = await withMinDelay(call("check_for_updates"), 350);
       const base = formatCliBase(curEnv);
       if (res.error) {
         cliSub.textContent = `${base} · check failed`;
@@ -233,7 +242,7 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
       extOutput.hidden = false;
       extOutput.textContent = "Updating extension...";
       try {
-        const res = await call("run_extension_update");
+        const res = await withMinDelay(call("run_extension_update"), 400);
         extOutput.textContent = res.output;
         if (!res.ok) showToast("Extension update did not install a newer version.", "err");
         curEnv = await call("get_about_env");
@@ -259,7 +268,7 @@ export async function renderAbout({ mount, versionBadge, autoInstallUpdate = fal
     setBtnSpinning(extBtn, "Checking");
     extSub.textContent = `${extInfo.text} · checking...`;
     try {
-      const res = await call("check_for_updates");
+      const res = await withMinDelay(call("check_for_updates"), 350);
       if (res.error) {
         extSub.textContent = `${extInfo.text} · check failed`;
         setBtnState(extBtn, "Check", "refresh");

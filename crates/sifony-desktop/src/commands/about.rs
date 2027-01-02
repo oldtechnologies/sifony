@@ -463,7 +463,13 @@ fn resolve_upgrade_command(prog: &str, args: &[&str]) -> (PathBuf, Vec<String>) 
 }
 
 #[tauri::command]
-pub fn run_cli_update() -> CliUpdateResult {
+pub async fn run_cli_update() -> Result<CliUpdateResult, String> {
+    tauri::async_runtime::spawn_blocking(run_cli_update_sync)
+        .await
+        .map_err(|e| format!("CLI update task failed: {e}"))
+}
+
+fn run_cli_update_sync() -> CliUpdateResult {
     let Some(binary) = find_cli_binary() else {
         return CliUpdateResult {
             ok: false,
@@ -529,7 +535,13 @@ pub fn run_cli_update() -> CliUpdateResult {
 }
 
 #[tauri::command]
-pub fn run_extension_update() -> CliUpdateResult {
+pub async fn run_extension_update() -> Result<CliUpdateResult, String> {
+    tauri::async_runtime::spawn_blocking(run_extension_update_sync)
+        .await
+        .map_err(|e| format!("Extension update task failed: {e}"))
+}
+
+fn run_extension_update_sync() -> CliUpdateResult {
     let exts = detect_extensions();
     let targets: Vec<(&str, &str)> = exts
         .iter()
