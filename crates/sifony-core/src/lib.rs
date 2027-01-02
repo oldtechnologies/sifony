@@ -356,7 +356,7 @@ fn secret_patterns() -> &'static [(Regex, &'static str)] {
     static PATS: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
     PATS.get_or_init(|| {
         vec![
-            (Regex::new(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----").unwrap(), "[REDACTED_PRIVATE_KEY]"),
+            (Regex::new(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:.*?-----END [A-Z0-9 ]*PRIVATE KEY-----|.*)").unwrap(), "[REDACTED_PRIVATE_KEY]"),
             (Regex::new(r"(?i)(bearer\s+)[A-Za-z0-9._\-+/=]{4,}").unwrap(), "${1}[REDACTED]"),
             (Regex::new(r"(?i)(authorization[\x22']?\s*[:=]\s*[\x22']?basic\s+)[A-Za-z0-9+/=]{8,}").unwrap(), "${1}[REDACTED]"),
             (Regex::new(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)").unwrap(), "${1}[REDACTED]${3}"),
@@ -2760,6 +2760,10 @@ mod tests {
             assert!(!out.contains(&secret), "leaked in {out}");
             assert!(out.contains("[REDACTED]"), "missing marker in {out}");
         }
+        let unterminated =
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAsecretline\nsecondline";
+        let out = redact_secrets(unterminated);
+        assert_eq!(out, "[REDACTED_PRIVATE_KEY]");
     }
 
     #[test]

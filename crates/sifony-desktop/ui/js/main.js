@@ -70,6 +70,7 @@ const VIEWS = Object.fromEntries([
 ]);
 let currentView = "overview";
 let pendingAutoUpdate = false;
+let autoUpdateSubmitting = false;
 
 function mount(nodes, actions = [], restoreScroll = null) {
   viewActions.replaceChildren(...(Array.isArray(actions) ? actions : [actions]));
@@ -264,9 +265,14 @@ setTimeout(async () => {
         }),
       ],
       onSubmit: async () => {
-        if (pendingAutoUpdate) return;
+        if (autoUpdateSubmitting || pendingAutoUpdate) return;
+        autoUpdateSubmitting = true;
         pendingAutoUpdate = true;
-        await navigate("about");
+        try {
+          await navigate("about");
+        } finally {
+          autoUpdateSubmitting = false;
+        }
       },
     });
   } catch {
