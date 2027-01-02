@@ -92,11 +92,11 @@ function loadSifonyConfig() {
 const SECRET_PATTERNS = [
   [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----|.*$)/g, '[REDACTED_PRIVATE_KEY]'],
   [/(bearer\s+)[A-Za-z0-9._\-+/=]{4,}/gi, '$1[REDACTED]'],
-  [/(basic\s+)[A-Za-z0-9+/=]{8,}/gi, '$1[REDACTED]'],
+  [/(authorization["']?\s*[:=]\s*["']?basic\s+)[A-Za-z0-9+/=]{8,}/gi, '$1[REDACTED]'],
   [/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)([^@\s/]+)(@)/g, '$1[REDACTED]$3'],
   [/([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)/gi, '$1[REDACTED]'],
   [/\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[REDACTED]'],
-  [/("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"]+)(")/gi, '$1[REDACTED]$3'],
+  [/("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"$][^"]*)(")/gi, '$1[REDACTED]$3'],
   [/\b([A-Z0-9_]*(?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PAT)\s*=\s*)([^\s"']+|"[^"]*"|'[^']*')/gi, '$1[REDACTED]'],
 ];
 

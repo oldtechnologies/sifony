@@ -315,6 +315,9 @@ def load_config(home: Optional[Path] = None) -> SifonyConfig:
         ignore_reads=ignore_reads,
         max_target_len=max_target_len,
         channel=channel,
+        schema_v=int(raw.get("schema_v", 1)) if isinstance(raw.get("schema_v"), int) else 1,
+        auto_update=bool(raw.get("auto_update", False)),
+        telemetry=bool(raw.get("telemetry", False)),
     )
 
 
@@ -401,6 +404,7 @@ def save_config(config: SifonyConfig, home: Optional[Path] = None) -> Path:
     cfg_file = config_path(home)
     cfg_file.parent.mkdir(parents=True, exist_ok=True)
     payload = {
+        "schema_v": int(config.schema_v),
         "sink": config.sink,
         "log_dir": config.log_dir or str(default_log_dir(home)),
         "obsidian_vault": config.obsidian_vault,
@@ -408,6 +412,8 @@ def save_config(config: SifonyConfig, home: Optional[Path] = None) -> Path:
         "ignore_reads": bool(config.ignore_reads),
         "max_target_len": int(config.max_target_len),
         "channel": config.channel,
+        "auto_update": bool(config.auto_update),
+        "telemetry": bool(config.telemetry),
     }
 
     tmp_file = cfg_file.with_name(f".config.{os.getpid()}.{threading.get_ident()}.tmp")

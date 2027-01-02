@@ -103,6 +103,7 @@ jobs:
             exit 1
           fi
           export TAP_DIR
+          gh auth setup-git
           gh repo clone oldtechnologies/homebrew-tap "$TAP_DIR"
           python3 - <<'PY'
           import os, textwrap

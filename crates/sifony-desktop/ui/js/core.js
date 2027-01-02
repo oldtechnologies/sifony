@@ -152,7 +152,7 @@ export function createTablePager({ rows, columns, emptyIcon = "memory", emptyTit
   const tableArea = el("div", { class: "table-area" });
   const info = el("span", { class: "pager-info" });
   const prevBtn = el("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Prev" });
-  const loadMoreBtn = onLoadMore && rows.length > 0
+  const loadMoreBtn = onLoadMore
     ? el("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Load more", onclick: onLoadMore })
     : el("span", {});
   const nextBtn = el("button", { class: "btn btn-secondary btn-sm", type: "button", text: "Next" });

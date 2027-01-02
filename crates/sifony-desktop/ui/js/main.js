@@ -262,6 +262,7 @@ setTimeout(async () => {
         }),
       ],
       onSubmit: async () => {
+        if (pendingAutoUpdate) return;
         pendingAutoUpdate = true;
         await navigate("about");
       },

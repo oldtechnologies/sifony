@@ -358,7 +358,7 @@ fn secret_patterns() -> &'static [(Regex, &'static str)] {
         vec![
             (Regex::new(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----").unwrap(), "[REDACTED_PRIVATE_KEY]"),
             (Regex::new(r"(?i)(bearer\s+)[A-Za-z0-9._\-+/=]{4,}").unwrap(), "${1}[REDACTED]"),
-            (Regex::new(r"(?i)(basic\s+)[A-Za-z0-9+/=]{8,}").unwrap(), "${1}[REDACTED]"),
+            (Regex::new(r"(?i)(authorization[\x22']?\s*[:=]\s*[\x22']?basic\s+)[A-Za-z0-9+/=]{8,}").unwrap(), "${1}[REDACTED]"),
             (Regex::new(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)").unwrap(), "${1}[REDACTED]${3}"),
             (Regex::new(r"(?i)([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)").unwrap(), "${1}[REDACTED]"),
             (
@@ -368,7 +368,7 @@ fn secret_patterns() -> &'static [(Regex, &'static str)] {
                 "[REDACTED]",
             ),
             (
-                Regex::new(r#"(?i)("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"]+)(")"#).unwrap(),
+                Regex::new(r#"(?i)("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"$][^"]*)(")"#).unwrap(),
                 "${1}[REDACTED]${3}",
             ),
             (
@@ -594,10 +594,11 @@ pub fn is_ignored_target(target: &str, home: Option<&Path>) -> bool {
         if glob_match(pat, &base) || glob_match(pat, trimmed) {
             return true;
         }
-        // Also match whitespace/operator-separated tokens (e.g. `vim ".env"`, `cat<.env`, `cp --file=.env`).
-        for raw_tok in
-            trimmed.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '=' | '|'))
-        {
+        // Match both original whitespace tokens and operator-split tokens (e.g. `cat<.env`, `cp --file=.env`, `private=prod.json`).
+        let ws_tokens = trimmed.split_whitespace();
+        let op_tokens =
+            trimmed.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '=' | '|'));
+        for raw_tok in ws_tokens.chain(op_tokens) {
             let tok = raw_tok
                 .trim_matches(|c: char| matches!(c, '"' | '\'' | ',' | ';' | ':' | ')' | '('));
             if tok.is_empty() {
