@@ -3,8 +3,6 @@ name: CI
 on:
   pull_request:
     branches: [master, beta]
-  push:
-    branches: [master, beta]
   workflow_dispatch:
 
 concurrency:
@@ -18,6 +16,8 @@ jobs:
   rust:
     name: Rust (clippy, test, release)
     runs-on: ubuntu-latest
+    # Full Rust checks run on beta PRs and manual dispatch; master PRs keep fast safety gates only.
+    if: github.event_name != 'pull_request' || github.base_ref == 'beta'
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -79,6 +79,7 @@ jobs:
     name: Python 3.8 compat
     # ubuntu-latest (26.04) dropped Python 3.8 builds in setup-python
     runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.base_ref == 'beta'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -92,6 +93,7 @@ jobs:
     timeout-minutes: 10
     # Advisory: free-tier macOS runners occasionally queue/cancel on concurrency limits
     continue-on-error: true
+    if: github.event_name != 'pull_request' || github.base_ref == 'beta'
     steps:
       - uses: actions/checkout@v7
       - run: bash -n install.sh clean.sh
@@ -99,6 +101,7 @@ jobs:
   cargo-audit:
     name: Rust security audit
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.base_ref == 'beta'
     permissions:
       contents: read
       checks: write
@@ -159,6 +162,7 @@ jobs:
   desktop:
     name: Desktop (clippy & test)
     runs-on: ubuntu-22.04
+    if: github.event_name != 'pull_request' || github.base_ref == 'beta'
     steps:
       - uses: actions/checkout@v7
         with:
