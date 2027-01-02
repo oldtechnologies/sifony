@@ -53,7 +53,8 @@ Measured locally on macOS (`arm64`) with the Rust release binary:
 
 | Metric | Result |
 |---|---|
-| Rust binary size | **1.4 MB** |
+| CLI binary size | **1.6 MB** |
+| CLI memory (peak RSS) | **4.8 MB** |
 | `sifony record` latency (median / p95) | **6.8 ms / 7.8 ms** |
 | `sifony recall --last 10` latency (median) | **5.3 ms** |
 | Python fallback `record` (median) | **86.6 ms** |

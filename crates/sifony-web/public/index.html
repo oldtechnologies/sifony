@@ -134,28 +134,28 @@
         </div>
         <div class="grid-4">
           <div class="card">
-            <div class="stat-label">Binary size</div>
-            <div class="stat-value">1.4 MB</div>
+            <div class="stat-label">CLI binary</div>
+            <div class="stat-value">1.6 MB</div>
             <div class="stat-sub">Single Rust release binary</div>
           </div>
           <div class="card">
-            <div class="stat-label">Record latency</div>
+            <div class="stat-label">CLI memory</div>
+            <div class="stat-value">4.8 MB</div>
+            <div class="stat-sub">Peak RSS (<code>recall --last 10</code>)</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">CLI record</div>
             <div class="stat-value">6.8 ms</div>
             <div class="stat-sub">Median (p95: 7.8 ms)</div>
           </div>
           <div class="card">
-            <div class="stat-label">Recall latency</div>
+            <div class="stat-label">CLI recall</div>
             <div class="stat-value">5.3 ms</div>
             <div class="stat-sub"><code>recall --last 10</code> median</div>
           </div>
           <div class="card">
-            <div class="stat-label">Compacted storage</div>
-            <div class="stat-value">6 KB</div>
-            <div class="stat-sub">1,000 events (.gz archive)</div>
-          </div>
-          <div class="card">
-            <div class="stat-label">Desktop binary</div>
-            <div class="stat-value">5.7 MB</div>
+            <div class="stat-label">Desktop size</div>
+            <div class="stat-value">5.8 MB</div>
             <div class="stat-sub">Tauri v2 + signed updater</div>
           </div>
           <div class="card">
@@ -164,14 +164,14 @@
             <div class="stat-sub">Physical footprint (peak 29.5 MB)</div>
           </div>
           <div class="card">
-            <div class="stat-label">Desktop UI framework</div>
-            <div class="stat-value">None</div>
-            <div class="stat-sub">Vanilla ES modules, strict CSP</div>
+            <div class="stat-label">Desktop latency</div>
+            <div class="stat-value">5.3 ms</div>
+            <div class="stat-sub">Shared Rust core (in-process)</div>
           </div>
           <div class="card">
-            <div class="stat-label">In-place updates</div>
-            <div class="stat-value">Signed</div>
-            <div class="stat-sub">App, CLI &amp; extensions in one place</div>
+            <div class="stat-label">Compacted storage</div>
+            <div class="stat-value">6 KB</div>
+            <div class="stat-sub">1,000 events (.gz archive)</div>
           </div>
         </div>
       </div>
