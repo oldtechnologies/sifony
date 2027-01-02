@@ -68,7 +68,7 @@ Measured locally on macOS (`arm64`) with the stripped release binary (`crates/si
 
 | Metric | Result |
 |---|---|
-| Desktop binary size (with signed updater) | **5.7 MB** |
+| Desktop binary size (with signed updater) | **5.8 MB** |
 | Desktop binary size (without updater) | **4.6 MB** |
 | Physical memory footprint (`vmmap`, idle / peak) | **29.2 MB / 29.5 MB** |
 | Frontend JS framework | **None (vanilla ES modules)** |
