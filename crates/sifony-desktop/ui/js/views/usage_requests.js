@@ -47,8 +47,12 @@ export async function renderUsageRequests(ctx) {
       daily,
       showLegend: false,
       height: 150,
+      maxCssHeight: 150,
       series: [{ label: "Requests", color: "var(--text)", opacity: 0.88, get: (d) => d.requests || 0 }],
       fmtAxis: fmtTokens,
+      tooltipLines: (d) => Number(d.requests || 0) > 0
+        ? [`${d.requests} requests`, `${fmtTokens(d.total_tokens)} tokens`, `${fmtUsd(d.cost_usd)} spend`]
+        : ["No requests"],
     }),
   );
 

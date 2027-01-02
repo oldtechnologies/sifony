@@ -100,26 +100,33 @@ export async function renderProfile(ctx) {
   const MAX_CARD_BYTES = 1024;
   const encoder = new TextEncoder();
   const clampUtf8Bytes = (text, maxBytes) => {
-    let s = String(text || "");
+    const s = String(text || "");
     if (encoder.encode(s).length <= maxBytes) return s;
-    const chars = Array.from(s);
-    while (chars.length && encoder.encode(chars.join("")).length > maxBytes) {
-      chars.pop();
+    let used = 0;
+    let out = "";
+    for (const ch of s) {
+      const len = encoder.encode(ch).length;
+      if (used + len > maxBytes) break;
+      out += ch;
+      used += len;
     }
-    return chars.join("");
+    return out;
   };
 
+  let lastSavedMd = cardMd || "";
   const meterHost = el("div", { class: "row" });
   const updateMeter = (text) => {
     const usedBytes = encoder.encode(text || "").length;
     const pct = Math.min(100, Math.round((usedBytes / MAX_CARD_BYTES) * 100));
     meterHost.replaceChildren(circularMeter(pct), el("span", { class: "mono muted", text: `${usedBytes}/${MAX_CARD_BYTES}` }));
   };
-  updateMeter(cardMd || "");
+  updateMeter(lastSavedMd);
 
-  const previewPanel = codePanel("profile.md", cardMd || "(empty)", "Context card", async (next) => {
+  const previewPanel = codePanel("profile.md", lastSavedMd || "(empty)", "Context card", async (next) => {
+    if (next === lastSavedMd) return;
     const clamped = clampUtf8Bytes(next, MAX_CARD_BYTES);
     await call("save_profile_card", { content: clamped });
+    lastSavedMd = clamped;
     updateMeter(clamped);
     showToast(clamped.length < next.length ? "Saved (trimmed to 1024 limit)." : "Context card saved.");
   });
