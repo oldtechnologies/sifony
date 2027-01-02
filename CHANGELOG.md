@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.6](https://github.com/oldtechnologies/sifony/compare/v0.2.5...v0.2.6) (2027-01-02)
+
+
+### Bug Fixes
+
+* **release:** promote beta to master (1 commits) ([e2c3539](https://github.com/oldtechnologies/sifony/commit/e2c3539c9154651b89f1629b83f7ba58e0c83bba))
+* shorten MCP description and refresh Homebrew tap before upgrade ([4a6583b](https://github.com/oldtechnologies/sifony/commit/4a6583b256ae449584ff453fcece464ce8c80c96))
+* shorten MCP description and refresh Homebrew tap before upgrade ([c8cfb4e](https://github.com/oldtechnologies/sifony/commit/c8cfb4eca829d44ba06634666c9adc8b38964c1f))
+
 ## [0.2.5](https://github.com/oldtechnologies/sifony/compare/v0.2.4...v0.2.5) (2027-01-02)
 
 
