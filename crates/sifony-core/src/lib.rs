@@ -357,7 +357,8 @@ fn secret_patterns() -> &'static [(Regex, &'static str)] {
     PATS.get_or_init(|| {
         vec![
             (Regex::new(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----").unwrap(), "[REDACTED_PRIVATE_KEY]"),
-            (Regex::new(r"(?i)(bearer\s+)[A-Za-z0-9._\-]{4,}").unwrap(), "${1}[REDACTED]"),
+            (Regex::new(r"(?i)(bearer\s+)[A-Za-z0-9._\-+/=]{4,}").unwrap(), "${1}[REDACTED]"),
+            (Regex::new(r"(?i)(basic\s+)[A-Za-z0-9+/=]{8,}").unwrap(), "${1}[REDACTED]"),
             (Regex::new(r"([a-zA-Z][a-zA-Z0-9+.\-]*://[^:/\s@]+:)([^@\s/]+)(@)").unwrap(), "${1}[REDACTED]${3}"),
             (Regex::new(r"(?i)([?&](?:api[_-]?key|token|access_token|secret|password|key)=)([^&\s#]+)").unwrap(), "${1}[REDACTED]"),
             (
@@ -367,7 +368,7 @@ fn secret_patterns() -> &'static [(Regex, &'static str)] {
                 "[REDACTED]",
             ),
             (
-                Regex::new(r#"(?i)("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"$][^"]*)(")"#).unwrap(),
+                Regex::new(r#"(?i)("(?:[a-z0-9_]*(?:api[_-]?key|secret|token|password|passwd|auth|pat))"\s*:\s*")([^"]+)(")"#).unwrap(),
                 "${1}[REDACTED]${3}",
             ),
             (
@@ -593,8 +594,10 @@ pub fn is_ignored_target(target: &str, home: Option<&Path>) -> bool {
         if glob_match(pat, &base) || glob_match(pat, trimmed) {
             return true;
         }
-        // Also match space-separated tokens (e.g. `vim ".env"`).
-        for raw_tok in trimmed.split_whitespace() {
+        // Also match whitespace/operator-separated tokens (e.g. `vim ".env"`, `cat<.env`, `cp --file=.env`).
+        for raw_tok in
+            trimmed.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '=' | '|'))
+        {
             let tok = raw_tok
                 .trim_matches(|c: char| matches!(c, '"' | '\'' | ',' | ';' | ':' | ')' | '('));
             if tok.is_empty() {

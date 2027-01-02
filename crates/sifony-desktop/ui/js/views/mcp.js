@@ -43,7 +43,7 @@ export async function renderMcp(ctx) {
     ))),
   );
 
-  const snippetPanel = codePanel("mcp.json", data.mcp_snippet, "MCP config", async () => {});
+  const snippetPanel = codePanel("mcp.json", data.mcp_snippet, "MCP config");
   const preEl = snippetPanel.querySelector("pre");
   const edEl = snippetPanel.querySelector("textarea");
   snippetPanel.style.flex = "1";

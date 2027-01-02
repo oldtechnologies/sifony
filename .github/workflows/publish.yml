@@ -63,9 +63,9 @@ jobs:
             echo "CARGO_REGISTRY_TOKEN not set — skipping crates.io publish."
             exit 0
           fi
-          cargo publish -p sifony-core --allow-dirty
+          cargo publish -p sifony-core
           sleep 20
-          cargo publish -p sifony-cli --allow-dirty
+          cargo publish -p sifony-cli
 
   homebrew:
     name: Update Homebrew tap (brew)
@@ -82,21 +82,28 @@ jobs:
           fi
           export VER="${TAG#v}"
           export TAG
-          mkdir -p /tmp/sums
+          SUMS_DIR="$(mktemp -d)"
+          TAP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SUMS_DIR" "$TAP_DIR"' EXIT
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            gh release download "$TAG" -R "${{ github.repository }}" -p "*.sha256" -D /tmp/sums --clobber && \
-              [ -s /tmp/sums/sifony-linux-x86_64.tar.gz.sha256 ] && \
-              [ -s /tmp/sums/sifony-macos-arm64.tar.gz.sha256 ] && break
+            gh release download "$TAG" -R "${{ github.repository }}" -p "*.sha256" -D "$SUMS_DIR" --clobber && \
+              [ -s "$SUMS_DIR/sifony-linux-x86_64.tar.gz.sha256" ] && \
+              [ -s "$SUMS_DIR/sifony-macos-arm64.tar.gz.sha256" ] && break
             echo "Waiting for release checksums (attempt $attempt/10)..."
             sleep 30
           done
-          if [ ! -s /tmp/sums/sifony-linux-x86_64.tar.gz.sha256 ] || [ ! -s /tmp/sums/sifony-macos-arm64.tar.gz.sha256 ]; then
+          if [ ! -s "$SUMS_DIR/sifony-linux-x86_64.tar.gz.sha256" ] || [ ! -s "$SUMS_DIR/sifony-macos-arm64.tar.gz.sha256" ]; then
             echo "Release checksums not ready yet — skipping Homebrew tap update."
             exit 0
           fi
-          export LINUX_SHA=$(awk '{print $1}' /tmp/sums/sifony-linux-x86_64.tar.gz.sha256)
-          export MAC_SHA=$(awk '{print $1}' /tmp/sums/sifony-macos-arm64.tar.gz.sha256)
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/oldtechnologies/homebrew-tap.git" /tmp/tap
+          export LINUX_SHA=$(awk '{print $1}' "$SUMS_DIR/sifony-linux-x86_64.tar.gz.sha256")
+          export MAC_SHA=$(awk '{print $1}' "$SUMS_DIR/sifony-macos-arm64.tar.gz.sha256")
+          if ! [[ "$LINUX_SHA" =~ ^[0-9a-f]{64}$ ]] || ! [[ "$MAC_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Invalid SHA-256 format in release checksum files."
+            exit 1
+          fi
+          export TAP_DIR
+          gh repo clone oldtechnologies/homebrew-tap "$TAP_DIR"
           python3 - <<'PY'
           import os, textwrap
           from pathlib import Path
@@ -130,9 +137,9 @@ jobs:
             end
           end
           """
-          Path("/tmp/tap/Formula/sifony.rb").write_text(textwrap.dedent(content).lstrip())
+          Path(os.environ["TAP_DIR"], "Formula", "sifony.rb").write_text(textwrap.dedent(content).lstrip())
           PY
-          cd /tmp/tap
+          cd "$TAP_DIR"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/sifony.rb
@@ -141,7 +148,7 @@ jobs:
   mcp-registry:
     name: Publish to MCP Registry (OIDC)
     needs: pypi
-    if: always()
+    if: success()
     runs-on: ubuntu-latest
     permissions:
       id-token: write

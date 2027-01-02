@@ -261,8 +261,7 @@ setTimeout(async () => {
           text: `Sifony v${upd.version} is ready to install (you are on v${upd.current_version}).`,
         }),
       ],
-      onSubmit: async (close) => {
-        close();
+      onSubmit: async () => {
         pendingAutoUpdate = true;
         await navigate("about");
       },

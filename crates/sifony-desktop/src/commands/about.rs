@@ -223,6 +223,9 @@ fn detect_extensions() -> Vec<ExtensionHost> {
 }
 
 fn is_allowed_url(url: &str) -> bool {
+    if url.contains("..") || url.contains('\\') || url.chars().any(char::is_whitespace) {
+        return false;
+    }
     url == "https://www.sifony.com"
         || url == "https://www.sifony.com/"
         || url == "https://www.oldtechnologies.com"

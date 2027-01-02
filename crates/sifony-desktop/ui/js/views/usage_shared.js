@@ -198,51 +198,6 @@ export function buildStackedBarChart({ daily, series, fmtAxis, height = 185, sho
   return el("div", { class: "usage-chart-wrap" }, nodes);
 }
 
-export function buildMiniVolumeStrip(daily) {
-  const w = 880;
-  const h = 108;
-  const pad = 4;
-  const svg = mk("svg", { viewBox: `0 0 ${w} ${h}`, class: "usage-mini-strip" });
-  const maxReq = Math.max(1, ...daily.map((d) => Number(d.requests || 0)));
-  const n = Math.max(1, daily.length);
-  const step = (w - pad * 2) / n;
-  const barW = Math.max(4, Math.min(34, step * 0.72));
-
-  daily.forEach((d, i) => {
-    const req = Number(d.requests || 0);
-    if (req > 0) {
-      const bh = Math.max(4, (req / maxReq) * (h - 10));
-      const x = pad + step * i + (step - barW) / 2;
-      const y = h - 4 - bh;
-      svg.append(mk("rect", {
-        x: x.toFixed(1),
-        y: y.toFixed(1),
-        width: barW.toFixed(1),
-        height: bh.toFixed(1),
-        rx: 2,
-        fill: "var(--text)",
-        opacity: 0.85,
-      }));
-    }
-    const hit = mk("rect", {
-      x: (pad + step * i).toFixed(1),
-      y: 0,
-      width: step.toFixed(1),
-      height: h,
-      fill: "transparent",
-      class: "usage-hit-zone",
-    });
-    const lines = req > 0
-      ? [`${req} requests`, `${fmtTokens(d.total_tokens)} tokens`, `${fmtUsd(d.cost_usd)} spend`]
-      : ["No requests"];
-    hit.addEventListener("mouseenter", (e) => showTooltip(e, shortDate(d.date), lines));
-    hit.addEventListener("mousemove", moveTooltip);
-    hit.addEventListener("mouseleave", hideTooltip);
-    svg.append(hit);
-  });
-  return svg;
-}
-
 export function buildUsageControls({ state, onChange, onRefresh }) {
   const ranges = [
     { days: 1, label: "1D" },

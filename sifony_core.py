@@ -155,6 +155,9 @@ class SifonyConfig:
     ignore_reads: bool = True
     max_target_len: int = DEFAULT_MAX_TARGET_LEN
     channel: str = "stable"
+    schema_v: int = 1
+    auto_update: bool = False
+    telemetry: bool = False
 
 
 @runtime_checkable

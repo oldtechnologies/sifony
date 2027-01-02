@@ -88,10 +88,16 @@ fn print_events(events: &[sifony_core::Event], as_json: bool) {
     }
 }
 
+const MAX_HOOK_STDIN_BYTES: u64 = 1024 * 1024;
+
 fn cmd_hook(args: &[String]) -> ExitCode {
     let host = args.first().map(|s| s.as_str()).unwrap_or("antigravity");
     let mut raw = String::new();
-    if io::stdin().read_to_string(&mut raw).is_ok() {
+    if io::stdin()
+        .take(MAX_HOOK_STDIN_BYTES)
+        .read_to_string(&mut raw)
+        .is_ok()
+    {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {
             if let Ok(payload) = serde_json::from_str::<Value>(trimmed) {
