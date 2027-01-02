@@ -1,7 +1,7 @@
 // Usage -> Requests view: 2x volume strip + inline-filtered paginated table with Load more.
 import { call, createTablePager, el, formatFullTs } from "../core.js";
 import {
-  buildMiniVolumeStrip,
+  buildStackedBarChart,
   buildUsageControls,
   fmtTokens,
   fmtUsd,
@@ -43,7 +43,17 @@ export async function renderUsageRequests(ctx) {
       el("h2", { text: `Request volume (${summary.kpis?.requests ?? 0} total)` }),
       el("span", { class: "mono muted", text: `${summary.since} → ${summary.until}` }),
     ),
-    buildMiniVolumeStrip(daily),
+    buildStackedBarChart({
+      daily,
+      showLegend: false,
+      height: 150,
+      maxCssHeight: 150,
+      series: [{ label: "Requests", color: "var(--text)", opacity: 0.88, get: (d) => d.requests || 0 }],
+      fmtAxis: fmtTokens,
+      tooltipLines: (d) => Number(d.requests || 0) > 0
+        ? [`${d.requests} requests`, `${fmtTokens(d.total_tokens)} tokens`, `${fmtUsd(d.cost_usd)} spend`]
+        : ["No requests"],
+    }),
   );
 
   const filterInput = el("input", {
@@ -100,7 +110,13 @@ export async function renderUsageRequests(ctx) {
   });
 
   const tableCard = el("div", { class: "card card-fill" },
-    el("div", { class: "card-head" }, heading, el("div", { style: "width:220px" }, filterInput)),
+    el("div", { class: "card-head" },
+      el("div", {},
+        heading,
+        el("div", { class: "card-desc", text: "Per-request token usage read from local agent stores." }),
+      ),
+      el("div", { style: "width:220px" }, filterInput),
+    ),
     tableHost,
   );
   renderTable();

@@ -97,21 +97,52 @@ export async function renderProfile(ctx) {
     el("div", { class: "form-row-2" }, quickInputs.map((f) => el("label", { class: "field" }, f.label, f.input))),
   );
 
+  const MAX_CARD_BYTES = 1024;
+  const encoder = new TextEncoder();
+  const clampUtf8Bytes = (text, maxBytes) => {
+    const s = String(text || "");
+    if (encoder.encode(s).length <= maxBytes) return s;
+    let used = 0;
+    let out = "";
+    for (const ch of s) {
+      const len = encoder.encode(ch).length;
+      if (used + len > maxBytes) break;
+      out += ch;
+      used += len;
+    }
+    return out;
+  };
+
+  let lastSavedMd = cardMd || "";
   const meterHost = el("div", { class: "row" });
   const updateMeter = (text) => {
-    const usedBytes = new TextEncoder().encode(text || "").length;
-    const pct = Math.min(100, Math.round((usedBytes / 1024) * 100));
-    meterHost.replaceChildren(circularMeter(pct), el("span", { class: "mono muted", text: `${usedBytes} / 1024 B` }));
+    const usedBytes = encoder.encode(text || "").length;
+    const pct = Math.min(100, Math.round((usedBytes / MAX_CARD_BYTES) * 100));
+    meterHost.replaceChildren(circularMeter(pct), el("span", { class: "mono muted", text: `${usedBytes}/${MAX_CARD_BYTES}` }));
   };
-  updateMeter(cardMd || "");
+  updateMeter(lastSavedMd);
 
-  const previewPanel = codePanel("profile.md", cardMd || "(empty)", "Context card", async (next) => {
-    await call("save_profile_card", { content: next });
-    updateMeter(next);
-    showToast("Context card saved.");
+  const previewPanel = codePanel("profile.md", lastSavedMd || "(empty)", "Context card", async (next) => {
+    if (next === lastSavedMd) return;
+    const clamped = clampUtf8Bytes(next, MAX_CARD_BYTES);
+    await call("save_profile_card", { content: clamped });
+    lastSavedMd = clamped;
+    updateMeter(clamped);
+    showToast(clamped.length < next.length ? "Saved (trimmed to 1024 limit)." : "Context card saved.");
   });
   const preEl = previewPanel.querySelector("pre");
   const edEl = previewPanel.querySelector("textarea");
+  if (edEl) {
+    edEl.addEventListener("input", () => {
+      const clamped = clampUtf8Bytes(edEl.value, MAX_CARD_BYTES);
+      if (clamped !== edEl.value) {
+        const pos = Math.min(edEl.selectionStart || 0, clamped.length);
+        edEl.value = clamped;
+        edEl.setSelectionRange(pos, pos);
+      }
+      updateMeter(edEl.value);
+    });
+  }
   previewPanel.style.flex = "1";
   previewPanel.style.minHeight = "180px";
   previewPanel.style.display = "flex";

@@ -33,7 +33,12 @@ export async function renderPins(ctx) {
   };
 
   const listCard = el("div", { class: "card card-fill" },
-    el("div", { class: "card-head" }, el("h2", { text: `Saved pins (${pins.length})` })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: `Saved pins (${pins.length})` }),
+        el("div", { class: "card-desc", text: "Durable facts and decisions recalled across agents." }),
+      ),
+    ),
     createTablePager({
       rows: pins,
       pageSize: 15,

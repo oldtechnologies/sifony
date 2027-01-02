@@ -1,5 +1,5 @@
 import { call, createTablePager, el, emptyState, icon, statCard } from "../core.js";
-import { hideTooltip, moveTooltip, showTooltip } from "./usage_shared.js";
+import { fmtTokens, hideTooltip, moveTooltip, showTooltip } from "./usage_shared.js";
 
 let activeDays = 7;
 
@@ -30,7 +30,7 @@ function buildBarChart(items) {
     const labelVal = Math.round(maxVal * (1 - i / 2));
     svg.append(mk("line", { x1: padL, x2: w - 12, y1: y, y2: y, stroke: "var(--border)", "stroke-width": 1 }));
     const txt = mk("text", { x: padL - 6, y: y + 4, "text-anchor": "end", fill: "var(--text-muted)", "font-size": 10, "font-family": "var(--font-mono)" });
-    txt.textContent = String(labelVal);
+    txt.textContent = fmtTokens(labelVal);
     svg.append(txt);
   }
 
@@ -44,11 +44,11 @@ function buildBarChart(items) {
     svg.append(lbl);
     if (item.value > 0) {
       const valTxt = mk("text", { x: cx, y: Math.max(11, y - 4), "text-anchor": "middle", fill: "var(--text-secondary)", "font-size": 10, "font-family": "var(--font-mono)" });
-      valTxt.textContent = String(item.value);
+      valTxt.textContent = fmtTokens(item.value);
       svg.append(valTxt);
     }
     const hit = mk("rect", { x: padL + step * idx, y: padT, width: step, height: chartH, fill: "transparent", class: "usage-hit-zone" });
-    hit.addEventListener("mouseenter", (e) => showTooltip(e, item.label, [`${item.value}`]));
+    hit.addEventListener("mouseenter", (e) => showTooltip(e, item.label, [fmtTokens(item.value)]));
     hit.addEventListener("mousemove", moveTooltip);
     hit.addEventListener("mouseleave", hideTooltip);
     svg.append(hit);
@@ -116,7 +116,12 @@ export async function renderMetrics(ctx) {
 
   const errors = s.top_errors || [];
   const errorsCard = el("div", { class: "card card-equal" },
-    el("div", { class: "card-head" }, el("h2", { text: `Top errors (${errors.length})` })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: `Top errors (${errors.length})` }),
+        el("div", { class: "card-desc", text: "Most frequent error buckets recorded locally." }),
+      ),
+    ),
     createTablePager({
       rows: errors,
       pageSize: 5,
@@ -137,7 +142,12 @@ export async function renderMetrics(ctx) {
     rate: `${Math.min(100, Math.max(0, Number(st.success_rate ?? 0))).toFixed(1)}%`,
   }));
   const opsCard = el("div", { class: "card card-equal" },
-    el("div", { class: "card-head" }, el("h2", { text: `Operations (${opRows.length})` })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: `Operations (${opRows.length})` }),
+        el("div", { class: "card-desc", text: "Success and error counts across Sifony commands." }),
+      ),
+    ),
     createTablePager({
       rows: opRows,
       pageSize: 5,

@@ -211,7 +211,7 @@
   border-bottom: 1px solid var(--border);
 }
 .pref-row-group > .pref-row { border-bottom: 0; }
-.cli-output { font-size: 12px; padding: 0 0 9px; white-space: pre-wrap; word-break: break-word; }
+.cli-output { font-size: 12px; padding: 6px 8px; margin-bottom: 8px; white-space: pre-wrap; word-break: break-word; max-height: 92px; overflow-y: auto; border-radius: var(--r-sm); background: var(--surface-alt); border: 1px solid var(--border); }
 .cli-output[hidden] { display: none; }
 .about-site-link {
   display: inline-flex;

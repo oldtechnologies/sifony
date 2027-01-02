@@ -65,7 +65,13 @@ export async function renderHub(ctx) {
     filterTimer = setTimeout(renderItems, 120);
   });
   const itemsCard = el("div", { class: "card card-fill" },
-    el("div", { class: "card-head" }, itemsHeading, el("div", { style: "width:220px" }, filterInput)),
+    el("div", { class: "card-head" },
+      el("div", {},
+        itemsHeading,
+        el("div", { class: "card-desc", text: "Skills, plugins, and MCP servers across detected agents." }),
+      ),
+      el("div", { style: "width:220px" }, filterInput),
+    ),
     itemsHost,
   );
   renderItems();

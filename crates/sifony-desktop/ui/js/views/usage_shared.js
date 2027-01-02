@@ -49,9 +49,14 @@ function mk(tag, attrs = {}) {
 
 export function fmtTokens(n) {
   const v = Number(n || 0);
-  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2)}B`;
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v >= 100_000_000 ? 0 : 1)}M`;
-  if (v >= 1_000) return `${(v / 1_000).toFixed(v >= 10_000 ? 1 : 2)}K`;
+  const compact = (val, unit) => {
+    if (val >= 100) return `${Math.round(val)}${unit}`;
+    const s = val.toFixed(1).replace(/\.0$/, "");
+    return `${s}${unit}`;
+  };
+  if (v >= 1_000_000_000) return compact(v / 1_000_000_000, "B");
+  if (v >= 1_000_000) return compact(v / 1_000_000, "M");
+  if (v >= 1_000) return compact(v / 1_000, "K");
   return String(Math.round(v));
 }
 
@@ -83,7 +88,7 @@ export function buildLegend(series) {
 function drawAxes(svg, { w, h, padL, padR, padT, padB, maxVal, daily, fmtAxis }) {
   const chartW = w - padL - padR;
   const chartH = h - padT - padB;
-  const ticks = 4;
+  const ticks = maxVal > 0 && Number.isInteger(maxVal) && maxVal < 4 ? Math.max(1, maxVal) : 4;
   for (let i = 0; i <= ticks; i += 1) {
     const ratio = 1 - i / ticks;
     const y = padT + chartH * (i / ticks);
@@ -125,7 +130,7 @@ function drawAxes(svg, { w, h, padL, padR, padT, padB, maxVal, daily, fmtAxis })
   });
 }
 
-export function buildStackedBarChart({ daily, series, fmtAxis, height = 185, showLegend = true }) {
+export function buildStackedBarChart({ daily, series, fmtAxis, height = 185, showLegend = true, maxCssHeight = null, tooltipLines: customTooltip = null }) {
   const w = 560;
   const h = height;
   const padL = 48;
@@ -135,6 +140,7 @@ export function buildStackedBarChart({ daily, series, fmtAxis, height = 185, sho
   const chartW = w - padL - padR;
   const chartH = h - padT - padB;
   const svg = mk("svg", { viewBox: `0 0 ${w} ${h}`, class: "usage-chart-svg" });
+  if (maxCssHeight) svg.style.maxHeight = `${maxCssHeight}px`;
 
   const totals = daily.map((d) => series.reduce((acc, s) => acc + Math.max(0, Number(s.get(d) || 0)), 0));
   const maxVal = Math.max(1e-9, ...totals);
@@ -178,7 +184,9 @@ export function buildStackedBarChart({ daily, series, fmtAxis, height = 185, sho
       fill: "transparent",
       class: "usage-hit-zone",
     });
-    const lines = tooltipLines.length ? tooltipLines : ["No data"];
+    const lines = customTooltip
+      ? customTooltip(d)
+      : (tooltipLines.length ? tooltipLines : ["No data"]);
     hit.addEventListener("mouseenter", (e) => showTooltip(e, shortDate(d.date), lines));
     hit.addEventListener("mousemove", moveTooltip);
     hit.addEventListener("mouseleave", hideTooltip);

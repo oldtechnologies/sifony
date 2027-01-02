@@ -378,8 +378,154 @@ pub fn check_for_updates() -> UpdateCheckResult {
     }
 }
 
+fn is_executable_file(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path)
+            .map(|m| m.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+/// Resolve a CLI executable from `PATH` plus common macOS/Linux user bin dirs
+/// so GUI launches from Finder/Spotlight still find Homebrew, pip3, and IDEs.
+fn resolve_tool(name: &str) -> Option<PathBuf> {
+    if let Some(path_var) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join(name);
+            if is_executable_file(&candidate) {
+                return Some(candidate);
+            }
+        }
+    }
+    let mut extras = vec![
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/usr/local/bin"),
+        PathBuf::from("/usr/bin"),
+    ];
+    if let Some(h) = user_home() {
+        extras.push(h.join(".local/bin"));
+        extras.push(h.join(".cargo/bin"));
+    }
+    for dir in extras {
+        let candidate = dir.join(name);
+        if is_executable_file(&candidate) {
+            return Some(candidate);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let app_bins: &[(&str, &str)] = &[
+            (
+                "antigravity",
+                "/Applications/Antigravity IDE.app/Contents/Resources/app/bin/antigravity-ide",
+            ),
+            (
+                "antigravity",
+                "/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity",
+            ),
+            (
+                "code",
+                "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code",
+            ),
+            (
+                "cursor",
+                "/Applications/Cursor.app/Contents/Resources/app/bin/cursor",
+            ),
+            (
+                "windsurf",
+                "/Applications/Windsurf.app/Contents/Resources/app/bin/windsurf",
+            ),
+            (
+                "codium",
+                "/Applications/VSCodium.app/Contents/Resources/app/bin/codium",
+            ),
+        ];
+        for (bin, full) in app_bins {
+            if *bin == name {
+                let p = PathBuf::from(full);
+                if is_executable_file(&p) {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn resolve_upgrade_command(binary: &Path, prog: &str, args: &[&str]) -> (PathBuf, Vec<String>) {
+    let base_args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+    if prog == "pip" {
+        let bin_str = binary.to_string_lossy().to_lowercase();
+        let resolved_str = fs::canonicalize(binary)
+            .unwrap_or_else(|_| binary.to_path_buf())
+            .to_string_lossy()
+            .to_lowercase();
+        if bin_str.contains("pipx") || resolved_str.contains("pipx") {
+            if let Some(pipx) = resolve_tool("pipx") {
+                return (pipx, vec!["upgrade".to_string(), "sifony".to_string()]);
+            }
+        }
+        // Prefer pip/python inside the canonicalized or symlink binary's own environment directory.
+        let mut candidate_dirs: Vec<PathBuf> = Vec::new();
+        let canonical = fs::canonicalize(binary).unwrap_or_else(|_| binary.to_path_buf());
+        if let Some(d) = canonical.parent() {
+            candidate_dirs.push(d.to_path_buf());
+        }
+        if let Some(d) = binary.parent() {
+            if !candidate_dirs.iter().any(|p| p == d) {
+                candidate_dirs.push(d.to_path_buf());
+            }
+        }
+        for bin_dir in candidate_dirs {
+            for candidate_name in ["pip", "pip3"] {
+                let sibling = bin_dir.join(candidate_name);
+                if is_executable_file(&sibling) {
+                    return (sibling, base_args);
+                }
+            }
+            for py_name in ["python3", "python"] {
+                let sibling = bin_dir.join(py_name);
+                if is_executable_file(&sibling) {
+                    let mut next = vec!["-m".to_string(), "pip".to_string()];
+                    next.extend(base_args);
+                    return (sibling, next);
+                }
+            }
+        }
+    }
+    if let Some(found) = resolve_tool(prog) {
+        return (found, base_args);
+    }
+    if prog == "pip" {
+        if let Some(pip3) = resolve_tool("pip3") {
+            return (pip3, base_args);
+        }
+        if let Some(py3) = resolve_tool("python3") {
+            let mut next = vec!["-m".to_string(), "pip".to_string()];
+            next.extend(base_args);
+            return (py3, next);
+        }
+    }
+    (PathBuf::from(prog), base_args)
+}
+
 #[tauri::command]
-pub fn run_cli_update() -> CliUpdateResult {
+pub async fn run_cli_update() -> Result<CliUpdateResult, String> {
+    tauri::async_runtime::spawn_blocking(run_cli_update_sync)
+        .await
+        .map_err(|e| format!("CLI update task failed: {e}"))
+}
+
+fn run_cli_update_sync() -> CliUpdateResult {
     let Some(binary) = find_cli_binary() else {
         return CliUpdateResult {
             ok: false,
@@ -395,7 +541,22 @@ pub fn run_cli_update() -> CliUpdateResult {
             output: format!("Cannot auto-update CLI managed via {manager}."),
         };
     };
-    let res = match Command::new(prog).args(args).output() {
+    let (resolved_prog, resolved_args) = resolve_upgrade_command(&binary, prog, args);
+    let mut cmd_out = Command::new(&resolved_prog).args(&resolved_args).output();
+    // Homebrew/Debian Python rejects bare pip installs under PEP 668; retry safely with --user --break-system-packages.
+    if let Ok(ref out) = cmd_out {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        if !out.status.success()
+            && manager == "pip"
+            && stderr.contains("externally-managed-environment")
+        {
+            let mut retry_args = resolved_args.clone();
+            retry_args.push("--user".to_string());
+            retry_args.push("--break-system-packages".to_string());
+            cmd_out = Command::new(&resolved_prog).args(&retry_args).output();
+        }
+    }
+    let res = match cmd_out {
         Ok(out) => {
             let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
@@ -430,7 +591,13 @@ pub fn run_cli_update() -> CliUpdateResult {
 }
 
 #[tauri::command]
-pub fn run_extension_update() -> CliUpdateResult {
+pub async fn run_extension_update() -> Result<CliUpdateResult, String> {
+    tauri::async_runtime::spawn_blocking(run_extension_update_sync)
+        .await
+        .map_err(|e| format!("Extension update task failed: {e}"))
+}
+
+fn run_extension_update_sync() -> CliUpdateResult {
     let exts = detect_extensions();
     let targets: Vec<(&str, &str)> = exts
         .iter()
@@ -456,13 +623,24 @@ pub fn run_extension_update() -> CliUpdateResult {
     let mut logs = Vec::new();
     let mut any_ok = false;
     for (host, cmd) in targets {
-        match Command::new(cmd)
+        let Some(resolved) = resolve_tool(cmd) else {
+            logs.push(format!("{host}: CLI '{cmd}' not found in PATH"));
+            continue;
+        };
+        match Command::new(resolved)
             .args(["--install-extension", "oldtechnologies.sifony", "--force"])
             .output()
         {
             Ok(out) if out.status.success() => {
-                any_ok = true;
-                logs.push(format!("{host}: updated"));
+                let stdout = String::from_utf8_lossy(&out.stdout).to_lowercase();
+                if stdout.contains("already installed") {
+                    logs.push(format!(
+                        "{host}: already installed (no newer version in marketplace)"
+                    ));
+                } else {
+                    any_ok = true;
+                    logs.push(format!("{host}: updated"));
+                }
             }
             Ok(out) => {
                 let err = String::from_utf8_lossy(&out.stderr).trim().to_string();

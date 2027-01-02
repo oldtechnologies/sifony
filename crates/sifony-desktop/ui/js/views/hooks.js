@@ -8,7 +8,12 @@ export async function renderHooks(ctx) {
   const data = await call("get_hooks_info");
 
   const targetsCard = el("div", { class: "card card-fill" },
-    el("div", { class: "card-head" }, el("h2", { text: "Steering rules" })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: "Steering rules" }),
+        el("div", { class: "card-desc", text: "Toggle Sifony instructions in each agent's rules file." }),
+      ),
+    ),
     el("div", { class: "table-host" }, el("div", { class: "table-area" }, el("table", {},
       el("colgroup", {},
         el("col", { style: "width:22%" }),

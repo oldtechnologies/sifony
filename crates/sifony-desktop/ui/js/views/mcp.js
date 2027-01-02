@@ -9,7 +9,10 @@ export async function renderMcp(ctx) {
 
   const targetsCard = el("div", { class: "card card-fill" },
     el("div", { class: "card-head" },
-      el("h2", { text: "Agent connections" }),
+      el("div", {},
+        el("h2", { text: "Agent connections" }),
+        el("div", { class: "card-desc", text: "Connect or disconnect Sifony's local MCP server per agent." }),
+      ),
     ),
     el("div", { class: "table-host" }, el("div", { class: "table-area" }, el("table", {},
       el("colgroup", {},
