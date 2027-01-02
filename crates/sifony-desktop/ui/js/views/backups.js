@@ -111,7 +111,7 @@ export async function renderBackups({ mount }) {
     el("div", { class: "card-head" },
       el("div", {},
         el("h2", { text: "Recent backups" }),
-        el("div", { class: "card-desc", text: "Secret-redacted archives saved under ~/.sifony/backups." }),
+        el("div", { class: "card-desc", text: "Secret-redacted archives exported to your chosen path." }),
       ),
     ),
     histHost,

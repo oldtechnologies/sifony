@@ -398,7 +398,7 @@ fn is_executable_file(path: &Path) -> bool {
 /// Resolve a CLI executable from `PATH` plus common macOS/Linux user bin dirs
 /// so GUI launches from Finder/Spotlight still find Homebrew, pip3, and IDEs.
 fn resolve_tool(name: &str) -> Option<PathBuf> {
-    if let Ok(path_var) = std::env::var("PATH") {
+    if let Some(path_var) = std::env::var_os("PATH") {
         for dir in std::env::split_paths(&path_var) {
             let candidate = dir.join(name);
             if is_executable_file(&candidate) {
@@ -474,8 +474,18 @@ fn resolve_upgrade_command(binary: &Path, prog: &str, args: &[&str]) -> (PathBuf
                 return (pipx, vec!["upgrade".to_string(), "sifony".to_string()]);
             }
         }
-        // Prefer pip/python inside the same environment directory as the detected sifony binary.
-        if let Some(bin_dir) = binary.parent() {
+        // Prefer pip/python inside the canonicalized or symlink binary's own environment directory.
+        let mut candidate_dirs: Vec<PathBuf> = Vec::new();
+        let canonical = fs::canonicalize(binary).unwrap_or_else(|_| binary.to_path_buf());
+        if let Some(d) = canonical.parent() {
+            candidate_dirs.push(d.to_path_buf());
+        }
+        if let Some(d) = binary.parent() {
+            if !candidate_dirs.iter().any(|p| p == d) {
+                candidate_dirs.push(d.to_path_buf());
+            }
+        }
+        for bin_dir in candidate_dirs {
             for candidate_name in ["pip", "pip3"] {
                 let sibling = bin_dir.join(candidate_name);
                 if is_executable_file(&sibling) {
