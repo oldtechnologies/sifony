@@ -21,10 +21,14 @@ jobs:
       - name: Generate sifony-bot token
         id: bot-token
         if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.SIFONY_BOT_APP_ID }}
           private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-bot token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-bot App token; falling back to PR_UPDATE_TOKEN / GITHUB_TOKEN."
       - name: Dependabot metadata
         id: metadata
         uses: dependabot/fetch-metadata@v3
@@ -52,10 +56,14 @@ jobs:
       - name: Generate sifony-bot token
         id: bot-token
         if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.SIFONY_BOT_APP_ID }}
           private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-bot token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-bot App token; falling back to PR_UPDATE_TOKEN / GITHUB_TOKEN."
       - name: Check for event-producing token
         id: token
         env:
@@ -87,10 +95,14 @@ jobs:
       - name: Generate sifony-bot token
         id: bot-token
         if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.SIFONY_BOT_APP_ID }}
           private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-bot token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-bot App token; falling back to PR_UPDATE_TOKEN / GITHUB_TOKEN."
       - name: Check for event-producing token
         id: token
         env:
