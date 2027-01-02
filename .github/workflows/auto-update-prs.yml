@@ -3,6 +3,9 @@ name: Auto-Update Beta PRs
 on:
   push:
     branches: [beta]
+  pull_request:
+    branches: [beta]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
