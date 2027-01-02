@@ -21,7 +21,7 @@
       if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=5">
 </head>
 <body data-track-view="true">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -86,10 +86,10 @@
         </div>
         <div class="demo-split">
           <div class="demo-frame">
-            <video data-theme-video src="/assets/demo-cli-light.mp4" data-src-dark="/assets/demo-cli-dark.mp4" data-src-light="/assets/demo-cli-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony CLI install and cross-agent recall demo"></video>
+            <video data-theme-video src="/assets/demo-cli-light.mp4?v=5" data-src-dark="/assets/demo-cli-dark.mp4?v=5" data-src-light="/assets/demo-cli-light.mp4?v=5" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" style="object-fit:contain" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony CLI install and cross-agent recall demo"></video>
           </div>
           <div class="demo-frame">
-            <video data-theme-video src="/assets/demo-desktop-light.mp4" data-src-dark="/assets/demo-desktop-dark.mp4" data-src-light="/assets/demo-desktop-light.mp4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony desktop app demo"></video>
+            <video data-theme-video src="/assets/demo-desktop-light.mp4?v=4" data-src-dark="/assets/demo-desktop-dark.mp4?v=4" data-src-light="/assets/demo-desktop-light.mp4?v=4" data-poster-dark="/assets/social-preview-dark.png" data-poster-light="/assets/social-preview-light.png" style="object-fit:contain" autoplay loop muted playsinline preload="metadata" poster="/assets/social-preview-light.png" aria-label="Sifony desktop app demo"></video>
           </div>
         </div>
       </div>
@@ -134,28 +134,28 @@
         </div>
         <div class="grid-4">
           <div class="card">
-            <div class="stat-label">Binary size</div>
-            <div class="stat-value">1.4 MB</div>
+            <div class="stat-label">CLI binary</div>
+            <div class="stat-value">1.6 MB</div>
             <div class="stat-sub">Single Rust release binary</div>
           </div>
           <div class="card">
-            <div class="stat-label">Record latency</div>
+            <div class="stat-label">CLI memory</div>
+            <div class="stat-value">4.8 MB</div>
+            <div class="stat-sub">Peak RSS (<code>recall --last 10</code>)</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">CLI record</div>
             <div class="stat-value">6.8 ms</div>
             <div class="stat-sub">Median (p95: 7.8 ms)</div>
           </div>
           <div class="card">
-            <div class="stat-label">Recall latency</div>
+            <div class="stat-label">CLI recall</div>
             <div class="stat-value">5.3 ms</div>
             <div class="stat-sub"><code>recall --last 10</code> median</div>
           </div>
           <div class="card">
-            <div class="stat-label">Compacted storage</div>
-            <div class="stat-value">6 KB</div>
-            <div class="stat-sub">1,000 events (.gz archive)</div>
-          </div>
-          <div class="card">
-            <div class="stat-label">Desktop binary</div>
-            <div class="stat-value">5.7 MB</div>
+            <div class="stat-label">Desktop size</div>
+            <div class="stat-value">5.8 MB</div>
             <div class="stat-sub">Tauri v2 + signed updater</div>
           </div>
           <div class="card">
@@ -164,14 +164,14 @@
             <div class="stat-sub">Physical footprint (peak 29.5 MB)</div>
           </div>
           <div class="card">
-            <div class="stat-label">Desktop UI framework</div>
-            <div class="stat-value">None</div>
-            <div class="stat-sub">Vanilla ES modules, strict CSP</div>
+            <div class="stat-label">Desktop latency</div>
+            <div class="stat-value">5.2 ms</div>
+            <div class="stat-sub">Shared core (50 events, 30d median)</div>
           </div>
           <div class="card">
-            <div class="stat-label">In-place updates</div>
-            <div class="stat-value">Signed</div>
-            <div class="stat-sub">App, CLI &amp; extensions in one place</div>
+            <div class="stat-label">Compacted storage</div>
+            <div class="stat-value">6 KB</div>
+            <div class="stat-sub">1,000 events (.gz archive)</div>
           </div>
         </div>
       </div>

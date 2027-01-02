@@ -3,6 +3,9 @@ name: Auto-Update Beta PRs
 on:
   push:
     branches: [beta]
+  pull_request:
+    branches: [beta]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -15,12 +18,23 @@ jobs:
     name: Update open same-repo PRs targeting beta
     runs-on: ubuntu-latest
     steps:
+      - name: Generate sifony-helper token
+        id: bot-token
+        if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.SIFONY_BOT_APP_ID }}
+          private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-helper token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-helper App token; falling back to GITHUB_TOKEN."
+
       - name: Update out-of-date PR branches
         env:
-          # Prefer optional PR_UPDATE_TOKEN so GitHub triggers pull_request checks natively;
-          # fall back to GITHUB_TOKEN and dispatch ci.yml once the updated head commit lands.
-          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
-          HAS_PAT: ${{ secrets.PR_UPDATE_TOKEN != '' }}
+          # Prefer sifony-helper App token so updated branches trigger pull_request checks natively.
+          GH_TOKEN: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
+          HAS_PAT: ${{ steps.bot-token.outputs.token != '' }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail

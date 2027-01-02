@@ -18,6 +18,17 @@ jobs:
       github.base_ref == 'beta' &&
       github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
+      - name: Generate sifony-helper token
+        id: bot-token
+        if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.SIFONY_BOT_APP_ID }}
+          private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-helper token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-helper App token; falling back to GITHUB_TOKEN."
       - name: Dependabot metadata
         id: metadata
         uses: dependabot/fetch-metadata@v3
@@ -30,8 +41,7 @@ jobs:
         run: gh pr merge --auto --merge --delete-branch "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          # Prefer optional PR_UPDATE_TOKEN (also add as Dependabot secret) so beta push workflows trigger natively.
-          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.bot-token.outputs.token || secrets.GITHUB_TOKEN }}
 
   same-repo:
     name: Auto-merge (same-repo PR)
@@ -43,48 +53,70 @@ jobs:
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     steps:
+      - name: Generate sifony-helper token
+        id: bot-token
+        if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.SIFONY_BOT_APP_ID }}
+          private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-helper token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-helper App token; falling back to GITHUB_TOKEN."
       - name: Check for event-producing token
         id: token
         env:
-          HAS_PR_UPDATE_TOKEN: ${{ secrets.PR_UPDATE_TOKEN != '' }}
+          HAS_EVENT_TOKEN: ${{ steps.bot-token.outputs.token != '' }}
         run: |
-          if [ "$HAS_PR_UPDATE_TOKEN" = "true" ]; then
+          if [ "$HAS_EVENT_TOKEN" = "true" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PR_UPDATE_TOKEN is not set; skipping auto-merge so beta push workflows are not suppressed by GITHUB_TOKEN."
+            echo "::notice::No sifony-helper token available; skipping auto-merge so beta push workflows are not suppressed by GITHUB_TOKEN."
           fi
       - name: Enable auto-merge for trusted same-repo PR
         if: steps.token.outputs.ready == 'true'
         run: gh pr merge --auto --merge --delete-branch "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
 
   release-please:
     name: Auto-merge (release-please PR)
     runs-on: ubuntu-latest
-    # Wait for required approval + checks, then auto-merge release-please PRs on master.
+    # Wait for required approval + checks, then auto-merge release-please and beta -> master PRs.
     if: >-
       github.base_ref == 'master' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.head_ref, 'release-please--branches--master')
+      (startsWith(github.head_ref, 'release-please--branches--master') || github.head_ref == 'beta')
     steps:
+      - name: Generate sifony-helper token
+        id: bot-token
+        if: vars.SIFONY_BOT_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.SIFONY_BOT_APP_ID }}
+          private-key: ${{ secrets.SIFONY_BOT_PRIVATE_KEY }}
+      - name: Warn if sifony-helper token failed
+        if: steps.bot-token.outcome == 'failure'
+        run: echo "::warning::Failed to generate sifony-helper App token; falling back to GITHUB_TOKEN."
       - name: Check for event-producing token
         id: token
         env:
-          HAS_PR_UPDATE_TOKEN: ${{ secrets.PR_UPDATE_TOKEN != '' }}
+          HAS_EVENT_TOKEN: ${{ steps.bot-token.outputs.token != '' }}
         run: |
-          if [ "$HAS_PR_UPDATE_TOKEN" = "true" ]; then
+          if [ "$HAS_EVENT_TOKEN" = "true" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PR_UPDATE_TOKEN is not set; skipping release-please auto-merge so master push workflows are not suppressed by GITHUB_TOKEN."
+            echo "::notice::No sifony-helper token available; skipping release-please/promote auto-merge so master push workflows are not suppressed by GITHUB_TOKEN."
           fi
       - name: Enable auto-merge for release-please PR
         if: steps.token.outputs.ready == 'true'
         run: gh pr merge --auto --merge "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
