@@ -116,7 +116,12 @@ export async function renderMetrics(ctx) {
 
   const errors = s.top_errors || [];
   const errorsCard = el("div", { class: "card card-equal" },
-    el("div", { class: "card-head" }, el("h2", { text: `Top errors (${errors.length})` })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: `Top errors (${errors.length})` }),
+        el("div", { class: "card-desc", text: "Most frequent error buckets recorded locally." }),
+      ),
+    ),
     createTablePager({
       rows: errors,
       pageSize: 5,
@@ -137,7 +142,12 @@ export async function renderMetrics(ctx) {
     rate: `${Math.min(100, Math.max(0, Number(st.success_rate ?? 0))).toFixed(1)}%`,
   }));
   const opsCard = el("div", { class: "card card-equal" },
-    el("div", { class: "card-head" }, el("h2", { text: `Operations (${opRows.length})` })),
+    el("div", { class: "card-head" },
+      el("div", {},
+        el("h2", { text: `Operations (${opRows.length})` }),
+        el("div", { class: "card-desc", text: "Success and error counts across Sifony commands." }),
+      ),
+    ),
     createTablePager({
       rows: opRows,
       pageSize: 5,

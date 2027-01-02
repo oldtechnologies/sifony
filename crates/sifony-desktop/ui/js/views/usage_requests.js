@@ -100,7 +100,13 @@ export async function renderUsageRequests(ctx) {
   });
 
   const tableCard = el("div", { class: "card card-fill" },
-    el("div", { class: "card-head" }, heading, el("div", { style: "width:220px" }, filterInput)),
+    el("div", { class: "card-head" },
+      el("div", {},
+        heading,
+        el("div", { class: "card-desc", text: "Per-request token usage read from local agent stores." }),
+      ),
+      el("div", { style: "width:220px" }, filterInput),
+    ),
     tableHost,
   );
   renderTable();
